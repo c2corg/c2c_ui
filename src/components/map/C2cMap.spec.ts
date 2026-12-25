@@ -3601,10 +3601,15 @@ describe('C2cMap', () => {
         globalThis.requestAnimationFrame = requestAnimationFrame;
       });
 
-      it('is offered for the track of an outing only', async () => {
+      it('is offered for the track of a single outing or route only', async () => {
+        const routeTrack = { ...route, geometry: outing.geometry };
         for (const [documents, offered] of [
           [[outing], true],
+          [[routeTrack], true],
+          // no track, only a point
           [[route], false],
+          [[{ ...outing, type: 'w' }], false],
+          [[routeTrack, { ...routeTrack, document_id: 3 }], false],
           [[{ ...outing, geometry: { geom: point(6.28, 45.9) } }], false],
           [[outing, { ...outing, document_id: 2 }], false],
         ] as const) {
@@ -3740,6 +3745,40 @@ describe('C2cMap', () => {
           }
           wrapper.unmount();
         }
+      });
+
+      it('is not offered over a geometry being edited: the route of the outing edited', async () => {
+        const routeTrack = { ...route, geometry: outing.geometry };
+        const { wrapper } = await mountMap({ documents: [routeTrack], show3d: true });
+        expect(wrapper.find('.ol-control-play').exists()).toBe(true);
+        const geometry = { point: null, lines: [] };
+        await wrapper.setProps({ edit: { geometry, pointEditable: false, linesEditable: true, key: 'new' } });
+        await flushPromises();
+        expect(wrapper.find('.ol-control-play').exists()).toBe(false);
+        wrapper.unmount();
+      });
+
+      it('plays the track of a route, in several lines', async () => {
+        const lines = {
+          type: 'MultiLineString',
+          coordinates: [
+            [fromLonLat([6.28, 45.9]), fromLonLat([6.29, 45.91])],
+            [fromLonLat([6.3, 45.92]), fromLonLat([6.31, 45.93])],
+          ],
+        };
+        const variants = { ...route, geometry: { ...route.geometry, geom_detail: JSON.stringify(lines) } };
+        const { wrapper, map } = await mountMap({ documents: [variants], show3d: true });
+        await play(wrapper);
+
+        // each line on its own: none drawn between them
+        const ahead = map.data['flyover-ahead'] as { features: { geometry: { coordinates: unknown[] } }[] };
+        expect(ahead.features[0].geometry.coordinates).toHaveLength(2);
+
+        await wrapper.find('.map-flyover-close button').trigger('click');
+        await flushPromises();
+        expect(wrapper.find('.map-flyover').exists()).toBe(false);
+        expect(map.terrain).toBeNull();
+        wrapper.unmount();
       });
 
       it('shows the elevation profile over the bar when the track has elevations', async () => {
