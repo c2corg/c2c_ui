@@ -901,6 +901,7 @@ import { TrackEditor, type TrackEditorState } from './track-editor';
 import { trackTimeElement, trackTimePoints } from './track-times';
 import {
   defaultWaypointsOverlay,
+  isResultsScope,
   overlayWaypoints,
   storedWaypointsOverlay,
   storeWaypointsOverlay,
@@ -2738,8 +2739,7 @@ function onPointerMove(event: MapMouseEvent) {
     !!key && !!outing && featuresByKey.get(key)?.document === outing && documentHit?.geometry.type !== 'Point';
   moveTrackCursor(onOutingTrack ? event.lngLat : null);
   // a click opens a document, but the one of the page; the tracks of the overlays
-  const opens =
-    !!track || (!!key && !(props.documents?.length === 1 && featuresByKey.get(key)?.document === props.documents[0]));
+  const opens = !!track || (!!key && featuresByKey.get(key)?.document !== pageDocument());
   pointerCursor.value = onOutingTrack ? 'crosshair' : opens || userTrack ? 'pointer' : null;
   // not over the panel of the tracks, which tells it all
   if (track && !trackPanelEntries.value.length) {
@@ -3023,13 +3023,18 @@ function closeSheet() {
 }
 
 // whether a click on this document goes to its page (not a lookup in the page, a stop, the document shown)
+// the document of the page the map is on: a click does not open it
+function pageDocument() {
+  return props.documents?.length === 1 && !isResultsScope(props.overlayScope) ? props.documents[0] : null;
+}
+
 function isNavigable(document: C2cDocument) {
   const properties = document.properties as { nonInteractive?: boolean } | undefined;
   return (
     !properties?.nonInteractive &&
     (document.type as string) !== 'z' &&
     document.type !== 's' &&
-    !(props.documents?.length === 1 && document.document_id === props.documents[0].document_id)
+    !(pageDocument() && document.document_id === pageDocument()!.document_id)
   );
 }
 
