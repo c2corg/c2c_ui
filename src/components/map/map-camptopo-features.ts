@@ -174,6 +174,8 @@ export type CampTopoFeature = {
   ref: string | null;
   private: boolean;
   osmUrl: string | null;
+  // [longitude, latitude] of a point, null for a line
+  lonLat: [number, number] | null;
 };
 
 const OSM_TYPES: Record<string, string> = { n: 'node', w: 'way', r: 'relation' };
@@ -218,5 +220,6 @@ export function describeCampTopoFeature(
     ref: text(properties.ref),
     private: properties.access === 'private',
     osmUrl: osmUrl(hit, properties),
+    lonLat: hit.geometry.type === 'Point' ? (hit.geometry.coordinates as [number, number]) : null,
   };
 }

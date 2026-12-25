@@ -95,6 +95,7 @@ describe('what the sheet of a feature tells', () => {
       ref: null,
       private: false,
       osmUrl: 'https://www.openstreetmap.org/node/12',
+      lonLat: [6.8, 45.9],
     });
   });
   it('a spring apart from the drinking water', () => {

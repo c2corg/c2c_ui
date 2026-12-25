@@ -438,6 +438,8 @@ function onLinkClick(event: MouseEvent) {
 
 .document-sheet-buttons {
   display: flex;
+  /* one under the other where their labels do not fit side by side */
+  flex-wrap: wrap;
   gap: 0.6rem;
 
   :deep(.button) {

@@ -77,6 +77,30 @@ describe('prefillFromQuery', () => {
     expect(dateTime('2026-10-24T24:00:00Z')).toBeUndefined();
   });
 
+  it('places a new waypoint at its longitude and latitude, both or neither', () => {
+    const waypointFields = constants.objectDefinitions.waypoint.fields;
+    const place = (query: Record<string, string>, type = 'w') => {
+      const document: C2cDocument = { type, locales: [{ lang: 'fr' }], geometry: { geom: null } };
+      prefillFromQuery(document, waypointFields, query);
+      return document.geometry!.geom;
+    };
+
+    const point = JSON.parse(place({ lon: '6.85', lat: '46.0254' })!);
+    expect(point.type).toBe('Point');
+    expect(point.coordinates.map(Math.round)).toEqual([762539, 5784421]);
+    expect(place({ lon: '-180', lat: '0' })).not.toBeNull();
+
+    expect(place({ lon: '6.85' })).toBeNull();
+    expect(place({ lat: '46' })).toBeNull();
+    expect(place({ lon: '181', lat: '46' })).toBeNull();
+    expect(place({ lon: '6.85', lat: '89' })).toBeNull();
+    expect(place({ lon: ' ', lat: '46' })).toBeNull();
+    expect(place({ lon: '6,85', lat: '46' })).toBeNull();
+    expect(place({ lon: 'Infinity', lat: '46' })).toBeNull();
+    // the place of another document comes from its track or its map
+    expect(place({ lon: '6.85', lat: '46' }, 'o')).toBeNull();
+  });
+
   it('takes "true" and "false" alone for a boolean', () => {
     expect(prefilled({ partial_trip: 'constructor' })).not.toHaveProperty('partial_trip');
     expect(prefilled({ partial_trip: 'toString' })).not.toHaveProperty('partial_trip');

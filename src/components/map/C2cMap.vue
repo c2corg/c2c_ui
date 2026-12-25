@@ -2924,10 +2924,16 @@ function followShownSheet() {
 }
 
 function openSheet(document: C2cDocument, key: string | null, touch: boolean) {
-  hideTrackTooltip();
-  // one sheet at a time, and no more answer for the ski routes asked before
+  // no more answer for the ski routes asked before
   resetCount++;
   clearRoutes();
+  showSheet(document, key, touch);
+}
+
+// the sheet of a document in the place of the one shown
+function showSheet(document: C2cDocument, key: string | null, touch: boolean) {
+  hideTrackTooltip();
+  // one sheet at a time
   closeProtectionSheet();
   sheetDocument.value = document;
   sheetKey.value = key;
@@ -2975,7 +2981,10 @@ useEscapeLayer(
   () => (sheetFromChooser.value ? backToTrackPanel() : closeSheet())
 );
 function onSheetOutsideClick(event: MouseEvent) {
-  if (!sheetBelow.value || rootElementEl.value?.contains(event.target as Node)) return;
+  const target = event.target as Node;
+  // gone from the page with its own click: a button of a sheet which opens another one. A click of the user is heard here
+  // after the page is drawn again
+  if (!sheetBelow.value || !target.isConnected || rootElementEl.value?.contains(target)) return;
   if (sheetDocument.value) closeSheet();
   else closeTrackPanel();
   if (routeSheetShown.value) closeRouteSheet();
@@ -3341,7 +3350,14 @@ function openCampTopoCard(event: MapMouseEvent, { hit, kind }: { hit: CampTopoHi
   if (routeSheetShown.value) clearRoutes();
   openProtectionCard(
     CampTopoFeatureSheet,
-    { feature: describeCampTopoFeature(hit, kind, named?.properties) },
+    {
+      feature: describeCampTopoFeature(hit, kind, named?.properties),
+      openInNewTab: props.openInNewTab,
+      // the waypoint of the point takes the place of the card. Not a click: a ski route still asked for under the one
+      // which opened the card comes all the same
+      onWaypointFound: (waypoint: C2cDocument) => showSheet(waypoint, null, false),
+      onOpenWaypoint: openDocumentSheet,
+    },
     isTouch(event),
     CAMPTOPO_CARD
   );
