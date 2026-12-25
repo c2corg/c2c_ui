@@ -1322,6 +1322,60 @@ describe('C2cMap', () => {
       wrapper.unmount();
     });
 
+    it('lists them under the airspaces of the same click, in one sheet', async () => {
+      let answer: () => void = () => undefined;
+      mockLookups(
+        () =>
+          new Promise((resolve) => {
+            answer = () => resolve({ data: { documents: [recentOuting('Recent hike')], truncated: true } });
+          })
+      );
+      const { wrapper, map } = await showDensity({ documents: [], airspacesOverlay: true });
+      useYetixStore().setShowAirspaces(true, false);
+      const airspace = {
+        layer: { id: 'airspaces-fill' },
+        geometry: { type: 'Polygon' },
+        properties: { openaip_id: 'ctr', name: 'CTR Annecy', type: 4 },
+      };
+      vi.spyOn(map, 'queryRenderedFeatures').mockImplementation((_box, { layers }) =>
+        layers.includes('airspaces-fill') ? [airspace] : []
+      );
+      await flushPromises();
+      const sheets = () => wrapper.findAll('.map-document-sheet');
+
+      // the airspaces are known at once, the tracks later
+      clickAt(map);
+      await flushPromises();
+      expect(sheets()).toHaveLength(1);
+      expect(sheets()[0].text()).not.toContain('Tracks here');
+      answer();
+      await flushPromises();
+      expect(sheets()).toHaveLength(1);
+      expect(sheets()[0].text()).toContain('CTR Annecy');
+      expect(sheets()[0].text()).toContain('Recent hike');
+      expect(sheets()[0].find('.track-panel-link').text()).toBe('Tracks here (1)');
+
+      // the airspaces hidden: the tracks stay
+      useYetixStore().setShowAirspaces(false, false);
+      await flushPromises();
+      expect(sheets()).toHaveLength(1);
+      expect(sheets()[0].find('h2').text()).toBe('Tracks here');
+      expect(sheets()[0].text()).not.toContain('CTR Annecy');
+
+      // closed before the tracks come: they do not open it again
+      useYetixStore().setShowAirspaces(true, false);
+      await flushPromises();
+      clickAt(map);
+      await flushPromises();
+      expect(sheets()).toHaveLength(1);
+      await sheets()[0].find('button[aria-label="Close"]').trigger('click');
+      answer();
+      await flushPromises();
+      expect(sheets()).toHaveLength(0);
+      useYetixStore().setShowAirspaces(false, false);
+      wrapper.unmount();
+    });
+
     it('goes on to identify the protection areas under the click', async () => {
       mockLookups(() => Promise.resolve({ data: { documents: [recentOuting('Recent hike')], truncated: true } }));
       vi.mocked(biodivSportsService.fetchData).mockResolvedValue({ data: { results: [] } } as never);

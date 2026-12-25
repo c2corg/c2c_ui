@@ -556,27 +556,33 @@
       </template>
     </div>
 
-    <!-- the tracks under a click or a tap, in the sheet of the map: the most recent outings first. Kept, hidden, behind the
-         sheet of one of them -->
-    <document-sheet
+    <!-- the tracks under a click or a tap, in the sheet of the map: the most recent outings first. Under the
+         airspaces when the click is on some too. Kept, hidden, behind the sheet of one of them -->
+    <component
+      :is="trackPanelAirspaces ? AirspaceInformation : DocumentSheet"
       v-if="showDensityOverlays && trackPanelEntries.length"
       v-show="!sheetFromChooser"
       class="map-document-sheet ol-track-panel"
       :class="sheetClass"
       :style="sheetBelow ? sheetStyle : undefined"
-      :title="$gettext('Tracks here')"
+      v-bind="trackPanelAirspaces ? { airspaces: trackPanelAirspaces } : { title: $gettext('Tracks here') }"
       :opening="!trackPanelReady"
       @close="closeTrackPanel"
     >
       <template #icon><fa-icon icon="route" /></template>
-      <template v-if="trackPanelTruncated" #meta>
-        <span>
-          {{ $gettext('Only the most recent ones are listed') }}
-          <template v-if="trackPanelCount"
-            >({{ trackPanelCount.count }}{{ trackPanelCount.capped ? '+' : '' }})</template
-          >
-        </span>
+      <!-- the airspaces may fill the sheet: the way to the tracks under them -->
+      <template v-if="trackPanelAirspaces" #before>
+        <button type="button" class="track-panel-link" @click="scrollToTracks">
+          {{ $gettext('Tracks here') }} ({{ trackPanelEntries.length }}) <fa-icon icon="chevron-down" />
+        </button>
       </template>
+      <h3 v-if="trackPanelAirspaces" ref="trackPanelHeading" class="track-panel-heading">
+        {{ $gettext('Tracks here') }}
+      </h3>
+      <p v-if="trackPanelTruncated" class="track-panel-truncated">
+        {{ $gettext('Only the most recent ones are listed') }}
+        <template v-if="trackPanelCount">({{ trackPanelCount.count }}{{ trackPanelCount.capped ? '+' : '' }})</template>
+      </p>
       <ul>
         <li
           v-for="entry of trackPanelEntries"
@@ -625,7 +631,7 @@
           />
         </li>
       </ul>
-    </document-sheet>
+    </component>
 
     <!-- the document clicked or tapped: what it is, its first image, links to its page -->
     <map-document-sheet
@@ -731,6 +737,7 @@ import {
 import { useRoute, useRouter, type LocationQueryRaw, type RouteLocationRaw } from 'vue-router';
 
 import './map-controls.css';
+import AirspaceInformation from './AirspaceInformation.vue';
 import BiodivInformation from './BiodivInformation.vue';
 import CampTopoFeatureSheet from './CampTopoFeatureSheet.vue';
 import DocumentSheet from './DocumentSheet.vue';
@@ -740,6 +747,7 @@ import MapEditToolbar, { type MapEditAction } from './MapEditToolbar.vue';
 import OverlayChip from './OverlayChip.vue';
 import SwissProtectionAreaInformation from './SwissProtectionAreaInformation.vue';
 import WinterRouteSheet from './WinterRouteSheet.vue';
+import type { AirspaceProperties } from './airspaces';
 import { airspacesOverlay as newAirspacesOverlay } from './airspaces-overlay';
 import {
   BIODIV_STATUSES,
@@ -944,6 +952,7 @@ import { formatDistance } from '@/js/length-format';
 import { canHover } from '@/js/link-preview-loader';
 import { opensInNewTab } from '@/js/new-tab';
 import { httpUrl, isOtherSite, sourceColor } from '@/js/partner-sources';
+import { prefersReducedMotion } from '@/js/reduced-motion';
 import { replaceRoute } from '@/js/replace-route';
 import { dayIn, formatTimeOfDay, timeZoneOf } from '@/js/time-zone';
 import { notify, toast } from '@/js/toast';
@@ -2854,6 +2863,11 @@ const protectionSheet = shallowRef<{
 } | null>(null);
 // the tracks under a click or a tap, to choose from ("Tracks here")
 const trackPanelEntries = shallowRef<TrackEntry[]>([]);
+// the airspaces under the same click, in the same sheet: their card was open when the list came
+const trackPanelAirspaces = shallowRef<AirspaceProperties[] | null>(null);
+const trackPanelHeading = useTemplateRef<HTMLElement>('trackPanelHeading');
+const scrollToTracks = () =>
+  trackPanelHeading.value?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
 // a map too low for the sheet (the box of a document page): it hangs below it, over what follows (the elevation
 // profile), and the map stays in sight
 const SHEET_BELOW_MAX_HEIGHT = 450;
@@ -3135,8 +3149,10 @@ function closeProtectionSheet() {
   sheetReady.value = true;
   protectionSheet.value = null;
 }
-// closed by the user. That of CampTopo takes with it what was asked for a ski route under the same click
+// closed by the user. That of CampTopo takes with it what was asked for a ski route under the same click, any of them the
+// list of tracks still asked for
 function dismissProtectionSheet() {
+  if (protectionSheet.value) recentRequest?.abort();
   if (protectionSheet.value?.owner === CAMPTOPO_CARD) resetCount++;
   closeProtectionSheet();
 }
@@ -3491,6 +3507,8 @@ function notifyLoaded(created: MapLibreMap) {
     },
     close: (owner) => {
       if (protectionSheet.value?.owner === owner) closeProtectionSheet();
+      // the airspaces are hidden: the tracks listed with them stay
+      if (owner === AirspaceInformation) trackPanelAirspaces.value = null;
     },
     isOpen: (owner) => protectionSheet.value?.owner === owner,
   };
@@ -4119,6 +4137,9 @@ let trackPanelTimeout: ReturnType<typeof setTimeout> | undefined;
 let recentRequest: AbortController | undefined;
 
 function openTrackPanel(entries: TrackEntry[], touch: boolean) {
+  const card = protectionSheet.value;
+  trackPanelAirspaces.value =
+    card?.owner === AirspaceInformation ? (card.props.airspaces as AirspaceProperties[]) : null;
   // one of them at a time, and no more answer for the ski routes asked before
   closeRouteSheet();
   closeSheet();
@@ -4139,6 +4160,7 @@ function closeTrackPanel() {
   // the list behind a sheet is gone: the sheet has no way back to it
   sheetFromChooser.value = false;
   trackPanelEntries.value = [];
+  trackPanelAirspaces.value = null;
   trackPanelTruncated.value = false;
   trackPanelCount.value = null;
   highlightTrack(null);
@@ -6829,6 +6851,40 @@ button.ol-control-layer-switcher-close {
 }
 
 .ol-track-panel {
+  .track-panel-link {
+    align-self: flex-start;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--c2c-primary-text);
+    font: inherit;
+    font-size: 0.9rem;
+    cursor: pointer;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  .track-panel-heading {
+    margin: 0;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--c2c-grey-lighter);
+    font-size: 1.1rem;
+    font-weight: 700;
+  }
+
+  /* below a low map, the page scrolls: not under the navigation */
+  &.is-below .track-panel-heading {
+    scroll-margin-top: var(--c2c-navbar-height);
+  }
+
+  .track-panel-truncated {
+    margin: 0;
+    color: var(--c2c-grey-darker);
+    font-size: 0.9rem;
+  }
+
   ul {
     margin: 0 -1rem;
     padding: 0;
