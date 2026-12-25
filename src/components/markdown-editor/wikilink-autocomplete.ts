@@ -1,10 +1,13 @@
 // The autocomplete of `[[` in a text field of the editor (MarkdownEditor.vue): typing `[[` opens a list of documents
 // at the caret, the documents associated in the editor first (no call), then the site search in the language edited;
-// picking one writes [[type/id|title]]. docs/link-suggestions.md of v6_api, step 4.
+// picking one writes [[type/id|title]] (without the prefix of a route when the words typed are all in its title). docs/link-suggestions.md of v6_api, step 4.
 //
 // It opens on typing only (not on a caret moved back into an unfinished `[[`), or on Ctrl+Space. `]`, `|`, a link
 // written by hand (`routes/123`), a newline, a query too long, the caret leaving it, Esc, and a space typed after no
 // match close it; Esc and the space keep it closed for this `[[`, until Ctrl+Space.
+//
+// Ctrl+Space on selected words opens it too, on these words: they are searched first, then what is typed in the search
+// field of the list (WikilinkList.vue), and stay the label of the link.
 
 import { computed, ref, watch } from 'vue';
 
@@ -14,6 +17,7 @@ import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import constants from '@/js/constants';
 import debounce from '@/js/debounce';
+import { LINK_RE } from '@/js/link-suggestions';
 import { isSearchable } from '@/js/search-text';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
@@ -61,6 +65,30 @@ export function inCode(text: string, position: number): boolean {
     .filter((l) => l.trimStart().startsWith('```')).length;
   const ticks = (text.slice(line, position).match(/`/g) ?? []).length;
   return fences % 2 === 1 || ticks % 2 === 1;
+}
+
+// an address in the text, not to search nor to cut
+const ADDRESS_RE = /(?:https?:\/\/|www\.)\S+/gi;
+
+/** Selected words, where they are in the text */
+export type SelectedWords = { start: number; end: number; words: string };
+
+/**
+ * The selected words a link can be written on, without the spaces around them (a double click takes the one after a
+ * word); null when none can: nothing, several lines, too long, code, a link or an address (whole or in part)
+ */
+export function selectedWords(text: string, from: number, to: number): SelectedWords | null {
+  const selected = text.slice(from, to);
+  const words = selected.trim();
+  const start = from + selected.length - selected.trimStart().length;
+  const end = start + words.length;
+  if (!words || words.length > MAX_QUERY || /[\n[\]|`]/.test(words) || inCode(text, start)) {
+    return null;
+  }
+  const inLink = [...text.matchAll(LINK_RE), ...text.matchAll(ADDRESS_RE)].some(
+    (link) => start < link.index + link[0].length && end > link.index
+  );
+  return inLink ? null : { start, end, words };
 }
 
 const normalize = (text: string) =>
@@ -124,6 +152,8 @@ export function useWikilinkAutocomplete(options: {
   const start = ref(-1);
   const query = ref('');
   const active = ref(0);
+  // opened on selected words, not on a `[[`: the label of the link, whatever is searched
+  const selected = ref<SelectedWords | null>(null);
   // the `[[` closed by Esc or a space after no match: not opened again by typing
   let dismissed = -1;
 
@@ -233,13 +263,16 @@ export function useWikilinkAutocomplete(options: {
     open.value = false;
     start.value = -1;
     query.value = '';
+    selected.value = null;
     active.value = 0;
     answers.value = new Map();
   }
 
   /** Closed for this `[[` until Ctrl+Space (Esc) */
   function dismiss() {
-    dismissed = start.value;
+    if (!selected.value) {
+      dismissed = start.value;
+    }
     close();
   }
 
@@ -282,6 +315,29 @@ export function useWikilinkAutocomplete(options: {
     query.value = found.query;
   }
 
+  /** Ctrl+Space on a selection: opened on its words, searched; false when no link can be written there */
+  function openOn(text: string, from: number, to: number): boolean {
+    const words = selectedWords(text, from, to);
+    if (!words) {
+      return false;
+    }
+    close();
+    openings.value++;
+    open.value = true;
+    selected.value = words;
+    start.value = words.start;
+    query.value = words.words;
+    return true;
+  }
+
+  /** Other words searched for the selected ones */
+  function searchFor(words: string) {
+    if (selected.value) {
+      active.value = 0;
+      query.value = words;
+    }
+  }
+
   function move(delta: number) {
     const count = flat.value.length;
     if (count) {
@@ -293,12 +349,15 @@ export function useWikilinkAutocomplete(options: {
     open,
     start,
     query,
+    selected,
     active,
     activeId,
     groups,
     options: flat,
     status,
     update,
+    openOn,
+    searchFor,
     move,
     close,
     dismiss,

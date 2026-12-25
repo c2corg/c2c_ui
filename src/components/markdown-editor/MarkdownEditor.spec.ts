@@ -7,6 +7,7 @@ import MarkdownEditor from './MarkdownEditor.vue';
 import { ApiData } from '@/js/apis/BaseApi';
 import { LINK_SUGGESTIONS } from '@/js/composables/link-suggestions';
 import cooker from '@/js/cooker';
+import type { NameElsewhere } from '@/js/link-suggestions';
 
 const api = vi.hoisted(() => ({ getDocumentLink: vi.fn(), search: vi.fn(), outing: { getAll: vi.fn() } }));
 vi.mock('@/js/apis/c2c', () => ({ default: api }));
@@ -285,12 +286,14 @@ describe('MarkdownEditor, Missing links', () => {
       field?: string | null;
       provided?: boolean;
       underlines?: boolean;
+      elsewhere?: NameElsewhere[];
     } = {}
   ) {
     const list = ref(options.list ?? [suggestion]);
     const provided = {
       status: ref(options.status ?? 'ready'),
       forField: (field: string) => list.value.filter((s) => s.field === field),
+      elsewhere: vi.fn(() => options.elsewhere ?? []),
       drop: vi.fn((s: typeof suggestion) => (list.value = list.value.filter((x) => x !== s))),
       retry: vi.fn(),
       underlines: ref(options.underlines ?? true),
@@ -370,6 +373,27 @@ describe('MarkdownEditor, Missing links', () => {
     expect(wrapper.find('[aria-live]').text()).toBe('Linked to Refuge des Écrins. 0 left.');
     expect(wrapper.find('.missing-links .note').text()).toBe('No missing link found in this text.');
     wrapper.unmount();
+  });
+
+  it('tells where the names of the field are linked or suggested, when it has no suggestion', async () => {
+    const elsewhere = [
+      { name: 'Taoudeni', field: 'description', linked: true },
+      { name: 'singes en hiver', field: 'remarks', linked: false },
+    ];
+    const { wrapper } = mountWithSuggestions({ list: [], field: 'summary', elsewhere });
+    await button(wrapper).trigger('click');
+    expect(wrapper.findAll('.elsewhere li').map((li) => li.text())).toEqual([
+      '“Taoudeni” is already linked in “description”',
+      '“singes en hiver” is suggested in “remarks”',
+    ]);
+    wrapper.unmount();
+
+    for (const options of [{ elsewhere }, { list: [], elsewhere, status: 'loading' }, { list: [] }]) {
+      const other = mountWithSuggestions(options).wrapper;
+      await button(other).trigger('click');
+      expect(other.find('.elsewhere').exists()).toBe(false);
+      other.unmount();
+    }
   });
 
   it('shows the words in the text', async () => {
@@ -754,6 +778,7 @@ describe('MarkdownEditor, [[ autocomplete', () => {
     const provided = {
       status: ref('skipped'),
       forField: () => [],
+      elsewhere: () => [],
       drop: vi.fn(),
       retry: vi.fn(),
       underlines: ref(true),
@@ -848,6 +873,19 @@ describe('MarkdownEditor, [[ autocomplete', () => {
     await nextTick();
     expect(wrapper.find('[aria-live]').text()).toBe('Linked to Aiguille du Midi.');
     wrapper.unmount();
+  });
+
+  it('writes the title of a route without its prefix when the words typed are all in it', async () => {
+    for (const [typed, label] of [
+      ['eperon', 'Éperon des Cosmiques'],
+      ['midi eperon', 'Aiguille du Midi : Éperon des Cosmiques'],
+    ]) {
+      const wrapper = mountAutocomplete({ edited: { lang: 'fr', type: 'r', id: 1 } });
+      await type(wrapper, `[[${typed}`);
+      await key(wrapper, 'Enter');
+      expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual([`[[routes/53872|${label}]]`]);
+      wrapper.unmount();
+    }
   });
 
   it('replaces a ]] already after the words, and links with a tap on an option', async () => {
@@ -949,6 +987,93 @@ describe('MarkdownEditor, [[ autocomplete', () => {
     expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual([
       'Un lien. Voir [[waypoints/37614|Refuge des Cosmiques]]',
     ]);
+    wrapper.unmount();
+  });
+
+  // words of the text selected, then Ctrl+Space
+  async function openOnSelection(wrapper: Wrapper, words: string) {
+    const textarea = area(wrapper);
+    textarea.focus();
+    const start = textarea.value.indexOf(words);
+    textarea.setSelectionRange(start, start + words.length);
+    await key(wrapper, ' ', { ctrlKey: true });
+    await nextTick();
+  }
+  const search = (wrapper: Wrapper) => wrapper.get('.wikilink-list input');
+
+  it('on selected words, Ctrl+Space searches them, then what is typed, and links them as they are', async () => {
+    const wrapper = mountAutocomplete({ text: 'Dormir au refuge ce soir' });
+    await openOnSelection(wrapper, 'refuge ');
+    const input = search(wrapper).element as HTMLInputElement;
+    expect(document.activeElement).toBe(input);
+    expect(input.value).toBe('refuge');
+    expect([input.selectionStart, input.selectionEnd]).toEqual([0, 6]);
+    expect(search(wrapper).attributes('aria-activedescendant')).toBe(wrapper.get('[role="option"]').attributes('id'));
+    expect(wrapper.get('mark.is-linked').text()).toBe('refuge');
+
+    await search(wrapper).setValue('midi');
+    expect(area(wrapper).value).toBe('Dormir au refuge ce soir');
+    expect(wrapper.findAll('[role="option"] strong').map((o) => o.text())).toEqual(['Aiguille du Midi']);
+    await search(wrapper).trigger('keydown', { key: 'Enter' });
+    expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual(['Dormir au [[waypoints/37323|refuge]] ce soir']);
+    expect(document.activeElement).toBe(area(wrapper));
+    expect(wrapper.find('.wikilink-list').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('gives the text and its selection back on Esc', async () => {
+    const wrapper = mountAutocomplete({ text: 'Dormir au refuge ce soir' });
+    const outside = vi.fn();
+    document.addEventListener('keydown', outside);
+    await openOnSelection(wrapper, 'refuge');
+    outside.mockClear();
+    await search(wrapper).trigger('keydown', { key: 'Escape' });
+    expect(outside).not.toHaveBeenCalled();
+    expect(wrapper.find('.wikilink-list').exists()).toBe(false);
+    expect(document.activeElement).toBe(area(wrapper));
+    expect([area(wrapper).selectionStart, area(wrapper).selectionEnd]).toEqual([10, 16]);
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+    document.removeEventListener('keydown', outside);
+    wrapper.unmount();
+  });
+
+  it('closes when the text changes under it, the same word now at the place of the selected one', async () => {
+    const wrapper = mountAutocomplete({ text: 'Long. refuge refuge' });
+    await openOnSelection(wrapper, 'refuge');
+    await wrapper.setProps({ modelValue: 'refuge refuge' });
+    expect(wrapper.find('.wikilink-list').exists()).toBe(false);
+    expect(document.activeElement).toBe(area(wrapper));
+    wrapper.unmount();
+  });
+
+  it('closes on Esc from its close button on a phone', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('max-width'), media: query }));
+    const wrapper = mountAutocomplete({ text: 'Dormir au refuge' });
+    await openOnSelection(wrapper, 'refuge');
+    const close = wrapper.get('.wikilink-list button.close');
+    (close.element as HTMLElement).focus();
+    await close.trigger('keydown', { key: 'Escape' });
+    expect(wrapper.find('.wikilink-list').exists()).toBe(false);
+    expect(document.activeElement).toBe(area(wrapper));
+    wrapper.unmount();
+    vi.unstubAllGlobals();
+  });
+
+  it('does not send the form on Enter without a document, and closes when the search loses the focus', async () => {
+    const wrapper = mountAutocomplete({ text: 'La voie xyz' });
+    await openOnSelection(wrapper, 'xyz');
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true, bubbles: true });
+    search(wrapper).element.dispatchEvent(enter);
+    expect(enter.defaultPrevented).toBe(true);
+    expect(wrapper.find('.wikilink-list').exists()).toBe(true);
+
+    area(wrapper).focus();
+    await nextTick();
+    expect(wrapper.find('.wikilink-list').exists()).toBe(false);
+
+    // typed in the text: no search field
+    await type(wrapper, 'Voir [[ref');
+    expect(wrapper.find('.wikilink-list input').exists()).toBe(false);
     wrapper.unmount();
   });
 

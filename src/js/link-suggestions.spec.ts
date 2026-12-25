@@ -5,6 +5,7 @@ import {
   excerptParts,
   fromMatched,
   lineTokens,
+  namesElsewhere,
   pickWord,
   remap,
   toUnits,
@@ -105,6 +106,52 @@ describe('wikiLinkFor', () => {
     expect(wikiLinkFor({ document_id: 53811, document_type: 'r' }, 'la voie [normale]')).toBe(
       '[[routes/53811|la voie normale]]'
     );
+  });
+});
+
+describe('namesElsewhere', () => {
+  // the texts of https://www.camptocamp.org/routes/169199 reported on the forum
+  const summary = 'Attaquer par Taoudeni ou par Les singes en hiver (relais commun à la vire).';
+  const description = 'Par [[routes/57196|Taoudeni]]. Commun avec Les singes en hiver.';
+  const singes = suggestion({
+    matched: 'singes en hiver',
+    target: { ...hut, document_id: 57240, document_type: 'r', title: 'Singes en hiver' },
+  });
+
+  it('gives the names of the field linked or suggested in another one', () => {
+    expect(namesElsewhere('summary', { summary, description }, [singes])).toEqual([
+      { name: 'Taoudeni', field: 'description', linked: true },
+      { name: 'singes en hiver', field: 'description', linked: false },
+    ]);
+  });
+
+  it('leaves out its own suggestions, the names not written, or written in a longer word', () => {
+    expect(namesElsewhere('description', { summary, description }, [singes])).toEqual([]);
+    expect(namesElsewhere('summary', { summary: 'Rien ici', description }, [singes])).toEqual([]);
+    expect(namesElsewhere('summary', { summary: 'Taoudenis', description }, [])).toEqual([]);
+    expect(namesElsewhere('gear', { summary, description }, [singes])).toEqual([]);
+  });
+
+  it('leaves out a document the field links too, and a word of every day', () => {
+    const linked = 'Taoudeni, voir [[routes/57196|cette voie]]';
+    expect(namesElsewhere('summary', { summary: linked, description }, [])).toEqual([]);
+    const parking = 'Du [[waypoints/1|parking]]';
+    expect(namesElsewhere('summary', { summary: 'Un autre parking', description: parking }, [])).toEqual([]);
+  });
+
+  it('counts the links by address, as the API', () => {
+    const address = 'https://www.camptocamp.org/routes/57196';
+    const linked = `Taoudeni [voir](${address})`;
+    expect(namesElsewhere('summary', { summary: linked, description }, [])).toEqual([]);
+    expect(namesElsewhere('summary', { summary: 'Taoudeni', description: `[Taoudeni](${address}/fr)` }, [])).toEqual([
+      { name: 'Taoudeni', field: 'description', linked: true },
+    ]);
+  });
+
+  it('ignores accents and case, and does not find a name in the words of a link', () => {
+    const texts = { summary: 'Rappels de Torquemada', description: '[[routes/54879|Torquémada]]' };
+    expect(namesElsewhere('summary', texts, [])).toHaveLength(1);
+    expect(namesElsewhere('summary', { ...texts, summary: '[[routes/1|Torquemada]]' }, [])).toEqual([]);
   });
 });
 

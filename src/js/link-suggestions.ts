@@ -129,6 +129,69 @@ export function wikiLinkFor(target: { document_id: number; document_type?: strin
   return wikilink(`${path}/${target.document_id}`, null, words);
 }
 
+/** A name of a field which gets no suggestion there: a link of another field is enough, or is suggested there */
+export type NameElsewhere = { name: string; field: string; linked: boolean };
+
+// a document linked by its address, which the API counts as linked too: [label](https://www.camptocamp.org/routes/1)
+const ADDRESS_LINK_RE = /\[([^[\]]+)\]\([^()\s]*camptocamp\.org\/(?:waypoints|routes)\/(\d+)[^()]*\)/gi;
+const ADDRESS_RE = /camptocamp\.org\/(?:waypoints|routes)\/(\d+)/gi;
+
+const linksTo = (text: string): [id: number, label: string][] => [
+  ...[...text.matchAll(TARGET_LINK_RE)].map((m): [number, string] => [Number(m[1]), m[2]!]),
+  ...[...text.matchAll(ADDRESS_LINK_RE)].map((m): [number, string] => [Number(m[2]), m[1]!]),
+];
+
+const MAX_ELSEWHERE = 5;
+// the documents suggested: waypoints and routes
+const TARGET_LINK_RE = /\[\[(?:waypoints|routes)\/(\d+)[^|[\]]*\|([^[\]]+)\]\]/g;
+
+// accents and case ignored, the words separated by one space
+const wordsOf = (text: string) =>
+  (
+    text
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .match(/[\p{L}\p{N}]+/gu) ?? []
+  ).join(' ');
+
+/**
+ * Why names written in a field are not suggested: a document is linked once for all the fields, so they are linked, or
+ * suggested, in another one. A single word in lower case (parking) is left out: it may mean another place there.
+ */
+export function namesElsewhere(
+  field: string,
+  texts: Record<string, string>,
+  suggestions: EditorSuggestion[]
+): NameElsewhere[] {
+  const text = texts[field] ?? '';
+  const here = new Set([...text.matchAll(TARGET_LINK_RE), ...text.matchAll(ADDRESS_RE)].map((m) => Number(m[1])));
+  // the words of a link do not touch those around it
+  const words = ` ${text.split(LINK_RE).map(wordsOf).join(' | ')} `;
+  const found = new Map<number, NameElsewhere>();
+  const add = (id: number, name: string, other: string, linked: boolean) => {
+    const key = wordsOf(name);
+    const common = !key.includes(' ') && name === name.toLowerCase();
+    if (key && !common && !here.has(id) && !found.has(id) && words.includes(` ${key} `)) {
+      found.set(id, { name, field: other, linked });
+    }
+  };
+  for (const [other, otherText] of Object.entries(texts)) {
+    if (other !== field) {
+      // in code too: the API counts them as links, and does not suggest their names
+      for (const [id, label] of linksTo(otherText)) {
+        add(id, label.trim(), other, true);
+      }
+    }
+  }
+  for (const suggestion of suggestions) {
+    if (suggestion.field !== field) {
+      add(suggestion.target.document_id, suggestion.matched, suggestion.field, false);
+    }
+  }
+  return [...found.values()].slice(0, MAX_ELSEWHERE);
+}
+
 /** The text around some words, cut between words, "…" where it is cut */
 export function excerptParts(
   text: string,
@@ -158,7 +221,8 @@ export function excerptParts(
 export type Token = { text: string; start: number; end: number; word: boolean; inLink: boolean };
 
 const WORD_RE = /[\p{L}\p{N}]+(?:[-‑'’][\p{L}\p{N}]+)*/gu;
-const LINK_RE = /\[\[[^\]]*\]\]|\[[^\]]*\]\([^)]*\)/g;
+/** The links of a text: [[type/id|label]] and [label](url), a url(with parentheses) too, as the API reads them */
+export const LINK_RE = /\[\[[^\]]*\]\]|\[[^\]]*\]\((?:[^()]|\([^()]*\))*\)/g;
 
 /** The line of some words, in tokens: the words of a link already there cannot be picked */
 export function lineTokens(text: string, start: number, end: number): Token[] {

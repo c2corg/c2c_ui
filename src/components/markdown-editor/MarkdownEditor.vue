@@ -32,7 +32,12 @@
           @click="togglePanel('image')"
           :tooltip="$gettext('Insert image')"
         />
-        <editor-button icon="link" :disabled="preview" @click="handleLink" :tooltip="$gettext('Insert link')" />
+        <editor-button
+          icon="link"
+          :disabled="preview"
+          @click="handleLink"
+          :tooltip="$gettext('Insert link (Ctrl+Space on selected words)')"
+        />
         <!-- the names of waypoints and routes to link in this text (a button, not a link: focusable, expanded) -->
         <button
           v-if="hasLinkSuggestions"
@@ -120,13 +125,22 @@
           {{ $gettext('Retry') }}
         </button>
       </p>
-      <p v-else-if="!fieldSuggestions.length" class="note">
-        {{
-          suggestionsStatus === 'loading'
-            ? $gettext('Looking for the names to link…')
-            : $gettext('No missing link found in this text.')
-        }}
-      </p>
+      <template v-else-if="!fieldSuggestions.length">
+        <p class="note">
+          {{
+            suggestionsStatus === 'loading'
+              ? $gettext('Looking for the names to link…')
+              : $gettext('No missing link found in this text.')
+          }}
+        </p>
+        <!-- one link by document for all the fields: where that of a name written here is -->
+        <template v-if="suggestionsStatus === 'ready' && elsewhere.length">
+          <p class="note">{{ $gettext('One link per document is enough:') }}</p>
+          <ul class="note elsewhere">
+            <li v-for="name of elsewhere" :key="`${name.field}-${name.name}`">{{ elsewhereText(name) }}</li>
+          </ul>
+        </template>
+      </template>
       <ul v-else class="suggestion-list">
         <li v-for="suggestion of fieldSuggestions" :key="suggestionKey(suggestion)" class="suggestion">
           <p class="excerpt">
@@ -229,6 +243,13 @@
         </template>
       </div>
 
+      <!-- the selected words to link, while the focus is in the search field of the list: a browser may then not show
+           the selection of the textarea -->
+      <div v-if="listSelected" ref="selectionOverlay" class="link-underlines" aria-hidden="true" :style="overlayStyle">
+        {{ text.slice(0, listSelected.start) }}<mark class="is-linked">{{ listSelected.words }}</mark
+        >{{ text.slice(listSelected.end) }}
+      </div>
+
       <!-- clicked or Alt+Enter on underlined words: what they would link to. On a phone, a bar above the keyboard -->
       <div
         v-if="card"
@@ -267,7 +288,7 @@
         <p v-if="!isPhone" class="hint">{{ $gettext('Alt+Enter in the text, Esc to close') }}</p>
       </div>
 
-      <!-- [[ typed: the documents to link (wikilink-autocomplete.ts). On a phone, a bar above the keyboard -->
+      <!-- [[ typed, or Ctrl+Space on selected words: the documents to link (wikilink-autocomplete.ts). On a phone, a bar above the keyboard -->
       <wikilink-list
         v-if="listOpen"
         ref="wikilinkList"
@@ -276,11 +297,15 @@
         :active-id="listActiveId"
         :status="listStatus"
         :query="listQuery"
+        :searchable="!!listSelected"
         :phone="isPhone"
         :title="listTitle"
         :style="isPhone ? barStyle : listStyle"
         @pick="pickFromList"
         @close="closeListToText"
+        @search="searchList"
+        @keydown="onSearchKeydown"
+        @focusout="onSearchBlur"
       />
 
       <!-- over the text at once, before the animation appears: a change made meanwhile would not be in the preview -->
@@ -323,7 +348,7 @@ import { activities, smileys, toCharacter } from './emojis';
 import type { PendingDocumentLink } from './link-helper';
 import Selection from './selection';
 import { mirrorStyle, overlayParts } from './underline-overlay';
-import { caretBox, useWikilinkAutocomplete } from './wikilink-autocomplete';
+import { caretBox, titleMatches, useWikilinkAutocomplete, type SelectedWords } from './wikilink-autocomplete';
 
 import c2c from '@/js/apis/c2c';
 import { useGlobalProperties } from '@/js/composables/global-properties';
@@ -331,7 +356,7 @@ import { LINK_SUGGESTIONS } from '@/js/composables/link-suggestions';
 import { readVisibleArea, useVisibleArea } from '@/js/composables/visible-area';
 import cooker from '@/js/cooker';
 import type { Image } from '@/js/image-urls';
-import { excerptParts, remap, wikiLinkFor, type EditorSuggestion } from '@/js/link-suggestions';
+import { excerptParts, remap, wikiLinkFor, type EditorSuggestion, type NameElsewhere } from '@/js/link-suggestions';
 import { parseSiteDocumentAddress, wikilink, type SiteDocumentAddress } from '@/js/site-links';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
@@ -366,7 +391,7 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue']);
 
-const { $gettext, $ngettext, $documentUtils, $language, $user } = useGlobalProperties();
+const { $gettext, $ngettext, $documentUtils, $filters, $language, $user } = useGlobalProperties();
 
 const focus = ref(false);
 const preview = ref(false);
@@ -601,6 +626,16 @@ const hasLinkSuggestions = computed(
 const fieldSuggestions = computed(() =>
   linkSuggestions && props.suggestionField ? linkSuggestions.forField(props.suggestionField) : []
 );
+const elsewhere = computed(() =>
+  linkSuggestions && props.suggestionField ? linkSuggestions.elsewhere(props.suggestionField) : []
+);
+function elsewhereText({ name, field, linked }: NameElsewhere): string {
+  // the label of the field in the form (FormField.vue)
+  const params = { name, field: $filters.uppercaseFirstLetter($gettext(field)) };
+  return linked
+    ? $gettext('“%{name}” is already linked in “%{field}”', params)
+    : $gettext('“%{name}” is suggested in “%{field}”', params);
+}
 const missingLinksLabel = computed(() =>
   suggestionsStatus.value === 'error'
     ? $gettext('Missing links: unavailable')
@@ -708,6 +743,7 @@ function changeSuggestion(suggestion: EditorSuggestion) {
 // The underlines and the card (docs/link-suggestions.md of v6_api, step 3): the text, as typed
 const text = ref(props.modelValue);
 const overlay = useTemplateRef<HTMLElement>('overlay');
+const selectionOverlay = useTemplateRef<HTMLElement>('selectionOverlay');
 const cardElement = useTemplateRef<HTMLElement>('cardElement');
 const cardLink = useTemplateRef<HTMLButtonElement>('cardLink');
 let resizeObserver: ResizeObserver | null = null;
@@ -723,8 +759,8 @@ const overlayTextParts = computed(() =>
     fieldSuggestions.value.filter(
       (s) =>
         text.value.slice(s.start, s.end) === s.matched &&
-        // not in the [[ being typed: its words are searched, not to link
-        !(listOpen.value && s.start < listStart.value + 2 + listQuery.value.length && s.end > listStart.value)
+        // not in the [[ being typed, nor in the selected words being linked
+        !(listOpen.value && s.start < listEnd() && s.end > listStart.value)
     )
   )
 );
@@ -740,9 +776,10 @@ function placeOverlay() {
   if (!area) {
     return;
   }
-  if (overlay.value) {
+  const copies = [overlay.value, selectionOverlay.value].filter((copy) => copy !== null);
+  if (copies.length) {
     overlayStyle.value = mirrorStyle(area);
-    overlay.value.scrollTop = area.scrollTop;
+    copies.forEach((copy) => (copy.scrollTop = area.scrollTop));
   }
   placeCard();
   placeList();
@@ -798,6 +835,10 @@ function placeCard() {
   };
 }
 
+// in the text, or in the search field of the list
+const focusInEditor = () =>
+  document.activeElement === textarea.value || (!!listSelected.value && inList(document.activeElement));
+
 // the bar of a phone: at the bottom of what the keyboard leaves visible
 function placeBar() {
   // read even without a bar: it notes the sizes without a keyboard
@@ -811,7 +852,7 @@ function placeBar() {
   // page over the keyboard (the visual viewport shorter) or shrinks the page above it (the app's bottom bar then
   // above the keyboard): the text focused tells the keyboard in both cases. Without one, above the bottom bar of the
   // app (the CSS)
-  const keyboard = document.activeElement === textarea.value || window.innerHeight - visible.height - visible.top > 1;
+  const keyboard = focusInEditor() || window.innerHeight - visible.height - visible.top > 1;
   barStyle.value = keyboard
     ? { top: `${visible.top + visible.height}px`, bottom: 'auto', transform: 'translateY(-100%)' }
     : {};
@@ -917,6 +958,10 @@ function openCardAtCaret() {
 
 function onTextareaFocus() {
   focus.value = true;
+  // back in the text from the search field of the list
+  if (listSelected.value) {
+    closeList();
+  }
   focusedAt = Date.now();
   checkTheCaretLater();
 }
@@ -1020,12 +1065,15 @@ const {
   open: listOpen,
   start: listStart,
   query: listQuery,
+  selected: listSelected,
   active: listActive,
   activeId: listActiveId,
   groups: listGroups,
   options: listOptions,
   status: listStatus,
   update: updateList,
+  openOn: openListOn,
+  searchFor: searchList,
   move: moveInList,
   close: closeList,
   dismiss: dismissList,
@@ -1039,6 +1087,9 @@ const {
   title: listTitle,
 });
 const wikilinkList = useTemplateRef<ComponentPublicInstance>('wikilinkList');
+const inList = (node: EventTarget | null) =>
+  !!(wikilinkList.value?.$el as HTMLElement | undefined)?.contains(node as Node);
+const listEnd = () => listSelected.value?.end ?? listStart.value + 2 + listQuery.value.length;
 const listStyle = ref<Record<string, string>>({});
 
 // typed: opens or follows the list; pasted, the caret only moved
@@ -1054,7 +1105,10 @@ function listFollows(how: 'typed' | 'moved' | 'forced') {
     return;
   }
   if (area.selectionStart !== area.selectionEnd) {
-    closeList();
+    // Ctrl+Space on selected words: the list opens on them
+    if (how !== 'forced' || !openListOn(area.value, area.selectionStart, area.selectionEnd)) {
+      closeList();
+    }
     return;
   }
   updateList(area.value, area.selectionStart, how);
@@ -1067,7 +1121,10 @@ function listFollows(how: 'typed' | 'moved' | 'forced') {
 
 // a click, an arrow: the list closes when the caret leaves the [[ being typed
 function caretMoved() {
-  if (listOpen.value) {
+  if (listSelected.value) {
+    // the text changed, the focus in the search field: back to the text
+    closeListToText();
+  } else if (listOpen.value) {
     listFollows('moved');
   }
 }
@@ -1081,13 +1138,55 @@ function onTextareaKeyup(event: KeyboardEvent) {
   }
 }
 
-function onTextareaBlur() {
+function onTextareaBlur(event: FocusEvent) {
+  // to the search field of the list
+  if (listSelected.value && inList(event.relatedTarget)) {
+    return;
+  }
   focus.value = false;
   // a press on the list keeps the focus in the text: this is leaving the text
   closeList();
 }
 
-// the keys of the list, while it is open; Ctrl+Space opens it again in an unfinished [[. True when handled
+function onSearchBlur(event: FocusEvent) {
+  if (listSelected.value && !inList(event.relatedTarget)) {
+    focus.value = event.relatedTarget === textarea.value;
+    closeList();
+  }
+}
+
+// the text changed under the list of selected words (a pasted address became a link): their place is no longer sure
+watch(
+  text,
+  () => {
+    if (listSelected.value) {
+      closeListToText();
+    }
+  },
+  { flush: 'sync' }
+);
+
+// the keys of the list of selected words: Esc anywhere in it, the others in its search field, whose Enter never sends
+// the form of the document
+function onSearchKeydown(event: KeyboardEvent) {
+  if (event.isComposing || event.keyCode === 229) {
+    return;
+  }
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    event.stopPropagation();
+    closeListToText();
+  } else if (event.target instanceof HTMLInputElement) {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+    }
+    if (event.key !== 'Enter' || listOptions.value.length) {
+      onListKeydown(event);
+    }
+  }
+}
+
+// the keys of the list, while it is open; Ctrl+Space opens it again in an unfinished [[, or on selected words. True when handled
 function onListKeydown(event: KeyboardEvent): boolean {
   // the keys of an input method composing a word (its Enter confirms the word) are its own
   if (event.isComposing || event.keyCode === 229) {
@@ -1135,10 +1234,22 @@ function onListKeydown(event: KeyboardEvent): boolean {
   return false;
 }
 
+// the words of the link: the title of a route without its prefix (its summit, its crag) when the words typed are all in
+// it ("[[ula" gives "ULA"); the full title when they are not ("[[verdon ula"), or without any
+function pickedLabel(document: C2cDocument, query: string): string {
+  const locale = document.locales ? $documentUtils.getLocaleSmart(document, listLang()) : document;
+  const title = locale?.title;
+  return title && query.trim() && titleMatches(title, query) ? title : listTitle(document);
+}
+
 // the [[ and the words typed become [[type/id|title]] (a ]] already after them too), the caret after it
 function pickFromList(document: C2cDocument) {
   const area = textarea.value;
   if (!area || !listOpen.value) {
+    return;
+  }
+  if (listSelected.value) {
+    linkSelected(document, listSelected.value);
     return;
   }
   // the [[ and the words as they are now in the text (moved by a change of the text not typed): none, nothing written
@@ -1152,9 +1263,21 @@ function pickFromList(document: C2cDocument) {
     end += 2;
   }
   const title = listTitle(document);
+  const label = pickedLabel(document, listQuery.value);
   closeList();
-  replaceText(start, end, wikiLinkFor({ document_id: document.document_id!, document_type: document.type }, title));
+  replaceText(start, end, wikiLinkFor({ document_id: document.document_id!, document_type: document.type }, label));
   announce($gettext('Linked to %{title}.', { title }));
+}
+
+// the selected words stay the label of the link, whatever was searched; nothing is written if the text changed there
+function linkSelected(document: C2cDocument, { start, end, words }: SelectedWords) {
+  closeList();
+  if (textarea.value!.value.slice(start, end) !== words) {
+    focusTextarea();
+    return;
+  }
+  replaceText(start, end, wikiLinkFor({ document_id: document.document_id!, document_type: document.type }, words));
+  announce($gettext('Linked to %{title}.', { title: listTitle(document) }));
 }
 
 function closeListToText() {
@@ -1195,7 +1318,7 @@ watch(listOpen, (opened) => {
     closeCard(false);
   }
   nextTick(() => {
-    placeList();
+    placeOverlay();
     placeBar();
     followTheKeyboard();
   });
@@ -1386,6 +1509,11 @@ function handleQuote() {
       &.is-current {
         background: color-mix(in srgb, var(--c2c-link) 18%, transparent);
       }
+
+      &.is-linked {
+        background: color-mix(in srgb, var(--c2c-link) 30%, transparent);
+        text-decoration: none;
+      }
     }
   }
 
@@ -1485,6 +1613,12 @@ function handleQuote() {
   }
 
   .missing-links {
+    .elsewhere {
+      padding-left: 1.25rem;
+      list-style: disc;
+      overflow-wrap: anywhere;
+    }
+
     .suggestion-list {
       display: grid;
       gap: 0.375rem;
