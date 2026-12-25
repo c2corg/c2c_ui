@@ -65,8 +65,8 @@ anchors.lines)`) and the sheet of the map (`OverlaySheet`: the cards of the over
   does not come. Its settings (Base, Ski, Hike, MTB) are part of the id in the URL (`?layer=camptopo-ski`).
 - A click on a peak, a pass, a hut, a spring, a path, a lift... of CampTopo opens its card (`map-camptopo-features.ts`,
   `CampTopoFeatureSheet.vue`): invisible `camptopo-hit:` layers with the source and filter of the symbols and lines of
-  the style, whose feature states highlight the feature under the pointer and the one of the card. What has a click or
-  the pointer first, from the top (`map-extension.ts`, lower priorities first):
+  the style, whose feature states highlight the feature under the pointer and the one of the card (those the tiles give
+  an id). What has a click or the pointer first, from the top (`map-extension.ts`, lower priorities first):
   - the editor, the icons of Yeti's overlays, the point of the forecast, the diamonds of the bulletins;
   - the points of CampTopo (51), not over a document or a track (`hasDocumentAt()`; the page's own document takes no
     click);

@@ -58,7 +58,7 @@ const feature = (layer: string, sourceLayer: string, id: number, properties: Rec
   sourceLayer,
   id,
   properties,
-  geometry: layer.startsWith('p') && layer !== 'path' ? geometry : { type: 'LineString' },
+  geometry: layer === 'mountain-peak' || layer.startsWith('poi') ? geometry : { type: 'LineString' },
 });
 const peak = feature('mountain-peak', 'mountain', 101, {
   class: 'peak',
@@ -258,6 +258,17 @@ describe('C2cMap, the features of CampTopo', () => {
     await click(mounted.map);
     expect(card(mounted).exists()).toBe(false);
     expect(states(mounted.map)).toEqual({});
+    mounted.wrapper.unmount();
+  });
+
+  it('gives a point without a name no name of a road under the same id', async () => {
+    const mounted = await mountMap();
+    mounted.map.sourceFeatures.transportation_name = [{ id: 101, properties: { name: 'Route forestière' } }];
+    mounted.under({ ...peak, properties: { class: 'peak' } } as never);
+
+    await click(mounted.map);
+
+    expect(title(mounted)).toBe('Summit');
     mounted.wrapper.unmount();
   });
 

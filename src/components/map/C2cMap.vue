@@ -3260,9 +3260,10 @@ function setCampTopoState(state: 'hover' | 'selected', target: CampTopoStateTarg
 }
 
 function openCampTopoCard(event: MapMouseEvent, { hit, kind }: { hit: CampTopoHit; kind: CampTopoKind }) {
-  // the line of a path, a track or a lift has no name: it is in the tiles apart, under the same id
+  // the line of a path, a track or a lift has no name: it is in the tiles apart, under the same id (that of a point may
+  // be the same as that of a road)
   const named =
-    !hit.properties.name && typeof hit.id === 'number'
+    hit.geometry.type !== 'Point' && !hit.properties.name && typeof hit.id === 'number'
       ? map!.querySourceFeatures(hit.source, { sourceLayer: CAMPTOPO_LINE_NAMES, filter: ['==', ['id'], hit.id] })[0]
       : undefined;
   // only the selection of ski routes goes: a route under this click may still answer, and takes the place of the card
