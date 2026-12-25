@@ -550,17 +550,30 @@ describe('C2cMap, the features of CampTopo', () => {
     mounted.wrapper.unmount();
   });
 
-  it('closes the card when the map goes 3D, which has no CampTopo', async () => {
+  it('opens its cards in 3D too, but not on a marker, and closes them with CampTopo', async () => {
     const mounted = await mountMap({ show3d: true });
-    mounted.under(peak);
-    await click(mounted.map);
-    expect(card(mounted).exists()).toBe(true);
-
     await mounted.wrapper.find('.ol-control-3d button').trigger('click');
     await flushPromises();
-    expect(card(mounted).exists()).toBe(false);
+    mounted.under(peak);
+
     await click(mounted.map);
+
+    expect(title(mounted)).toBe('Aiguille (fr)');
+
+    // a marker has its own click
+    const marker = document.createElement('div');
+    marker.className = 'map-3d-marker';
+    await click(mounted.map, { target: marker });
     expect(card(mounted).exists()).toBe(false);
+
+    await click(mounted.map);
+    await mounted.wrapper
+      .findAll('.ol-control-layer-switcher .layer-button')
+      .find((button) => button.text() === 'Sentinel-2')!
+      .trigger('click');
+    await flushPromises();
+    expect(card(mounted).exists()).toBe(false);
+    expect(states(mounted.map)).toEqual({});
     mounted.wrapper.unmount();
   });
 

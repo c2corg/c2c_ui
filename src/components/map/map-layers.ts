@@ -265,6 +265,15 @@ export const baseLayers: MapLayer[] = [
   ...(config.urls.campTopoStyle ? [campTopoLayer] : []),
 ];
 
+// the base layers as the layer panel lists them: CampTopo first where the app is tried, second on camptocamp.org
+export function inPanelOrder(layers: MapLayer[], testEnvironment: boolean): MapLayer[] {
+  const campTopo = layers.find((layer) => layer.title === CAMPTOPO_TITLE);
+  if (!campTopo) return layers;
+  const ordered = layers.filter((layer) => layer !== campTopo);
+  ordered.splice(testEnvironment ? 0 : 1, 0, campTopo);
+  return ordered;
+}
+
 // the base layers drawn from raster tiles
 export const rasterBaseLayers = baseLayers.filter((layer) => !layer.vector);
 

@@ -80,7 +80,7 @@ describe('C2cMap, for its owner', () => {
       expect(placed()).toEqual(everywhere);
 
       const [baseLayers, slopesLayers] = wrapper.findAll('.ol-control-layer-switcher .layer-group');
-      await baseLayers.findAll(':scope > *')[1].trigger('click');
+      await baseLayers.findAll(':scope > *')[2].trigger('click');
       await slopesLayers.findAll(':scope > *')[1].trigger('click');
       expect(placed()).toEqual(everywhere);
 
@@ -360,7 +360,7 @@ describe('C2cMap, for its owner', () => {
     it('keeps the choices under the names of the owner, not those of the document pages', async () => {
       const { wrapper } = await mountMap({ rememberSettings: true, settingsKey: 'portal-' });
       const [baseLayers, slopesLayers] = wrapper.findAll('.ol-control-layer-switcher .layer-group');
-      await baseLayers.findAll(':scope > *')[1].trigger('click');
+      await baseLayers.findAll(':scope > *')[2].trigger('click');
       await slopesLayers.findAll(':scope > *')[1].trigger('click');
       expect(stored()['portal-settings']).toEqual({ category: 'ortho', slopes: 'ign' });
       expect(stored().settings).toBeUndefined();

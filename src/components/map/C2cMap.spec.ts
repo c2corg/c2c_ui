@@ -547,7 +547,7 @@ describe('C2cMap', () => {
 
     expect(selectedTitles(wrapper).slice(0, 2)).toEqual(['OpenTopoMap', '']);
 
-    await baseLayers.findAll(':scope > *')[1].trigger('click');
+    await baseLayers.findAll(':scope > *')[2].trigger('click');
     expect(selectedTitles(wrapper)[0]).toBe('ESRI World Imagery');
     expect(map.layout['ESRI World Imagery'].visibility).toBe('visible');
     expect(map.layout.OpenTopoMap.visibility).toBe('none');
@@ -742,7 +742,7 @@ describe('C2cMap', () => {
   it('without a network, keeps the base layer at best effort, says so, and offers only what works', async () => {
     const { wrapper, map } = await mountMap({ show3d: true, showRecenterOn: true });
     const [baseLayers, slopesLayers] = wrapper.findAll('.ol-control-layer-switcher .layer-group');
-    await baseLayers.findAll(':scope > *')[3].trigger('click');
+    await baseLayers.findAll(':scope > *')[4].trigger('click');
     await slopesLayers.findAll(':scope > *')[1].trigger('click');
     expect(map.layout['IGN maps'].visibility).toBe('visible');
     expect(wrapper.find('.ol-control-3d').exists()).toBe(true);
@@ -1481,7 +1481,7 @@ describe('C2cMap', () => {
       const { wrapper } = await mountMap({ rememberSettings: true }, '/routes/1/fr?debug=1#description');
       const [baseLayers, slopesLayers] = wrapper.findAll('.ol-control-layer-switcher .layer-group');
 
-      await baseLayers.findAll(':scope > *')[1].trigger('click');
+      await baseLayers.findAll(':scope > *')[2].trigger('click');
       await slopesLayers.findAll(':scope > *')[1].trigger('click');
       await wrapper
         .findAll('.layer-button, .overlay-chip')
@@ -1492,7 +1492,7 @@ describe('C2cMap', () => {
       expect(queryOf(wrapper)).toEqual({ debug: '1', layer: 'esri', slopes: 'ign', overlays: 'outing' });
       expect((wrapper.vm as unknown as { $route: { hash: string } }).$route.hash).toBe('#description');
 
-      await baseLayers.findAll(':scope > *')[0].trigger('click');
+      await baseLayers.findAll(':scope > *')[1].trigger('click');
       await flushPromises();
       expect(stored()).toEqual({ slopes: 'ign' });
       expect(queryOf(wrapper)).toEqual({ debug: '1', slopes: 'ign', overlays: 'outing' });
@@ -1552,7 +1552,7 @@ describe('C2cMap', () => {
       const { wrapper } = await mountMap({ rememberSettings: true }, '/outings/1/fr');
       const [baseLayers] = wrapper.findAll('.ol-control-layer-switcher .layer-group');
 
-      await baseLayers.findAll(':scope > *')[1].trigger('click');
+      await baseLayers.findAll(':scope > *')[2].trigger('click');
       await flushPromises();
       expect(stored()).toEqual({ category: 'ortho', protection: '1' });
       wrapper.unmount();
@@ -1685,7 +1685,7 @@ describe('C2cMap', () => {
       const [baseLayers] = wrapper.findAll('.ol-control-layer-switcher .layer-group');
 
       expect(map.layout['IGN raster (es)']?.visibility).not.toBe('visible');
-      await baseLayers.findAll(':scope > *')[1].trigger('click');
+      await baseLayers.findAll(':scope > *')[2].trigger('click');
       await flushPromises();
       expect(queryOf(wrapper)).toEqual({ act: 'skitouring', layer: 'es' });
       expect(stored()).toEqual({ layer: 'es' });
@@ -2272,7 +2272,7 @@ describe('C2cMap', () => {
       const { wrapper } = await mountMap({ syncUrl: true }, '/routes?act=skitouring&bbox=1,2,3,4');
       const [baseLayers, slopesLayers] = wrapper.findAll('.ol-control-layer-switcher .layer-group');
 
-      await baseLayers.findAll(':scope > *')[1].trigger('click');
+      await baseLayers.findAll(':scope > *')[2].trigger('click');
       await slopesLayers.findAll(':scope > *')[1].trigger('click');
       await wrapper
         .findAll('.layer-button, .overlay-chip')
@@ -2287,7 +2287,7 @@ describe('C2cMap', () => {
         overlays: 'route',
       });
 
-      await baseLayers.findAll(':scope > *')[0].trigger('click');
+      await baseLayers.findAll(':scope > *')[1].trigger('click');
       await flushPromises();
       expect(queryOf(wrapper)).toEqual({ act: 'skitouring', bbox: '1,2,3,4', slopes: 'ign', overlays: 'route' });
       expect(stored()).toBeNull();

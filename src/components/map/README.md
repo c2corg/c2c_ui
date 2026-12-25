@@ -55,14 +55,17 @@ anchors.lines)`) and the sheet of the map (`OverlaySheet`: the cards of the over
   grey map of its own, apart from the account. The "Waypoints" overlay is kept per `overlayScope`
   (`waypoints-overlay.ts`): the type of document on a document page, `map`, `list-<type>`, and one scope for each other
   map (`yeti`, `editor`, `partner-outings`, `itinevert`, `trip-planner`, `nearby-stops`, `outing-statistics`).
-- CampTopo (`map-camptopo.ts`) is the vector base layer of the 2D map: the style of
+- CampTopo (`map-camptopo.ts`) is the vector base layer of the map, in 2D and in 3D: the style of
   [camptopo](https://github.com/c2corg/camptopo) on the vector tiles of cartes.app, offered only where `campTopoStyle`
   is configured (`vite.config.ts`; in production, `docker/runtime-config.sh`). Its layers go under the grey map, ids
-  prefixed `camptopo:`; one vector map is on the map at a time, that one or the one of the 3D view. The relief is the
-  app's: a hillshade and the slopes, moved to the `c2c-relief` anchor of the style (`arrangeRelief()`); with slopes, the
-  grey map stops there too, but the published style draws the sea under that anchor, so the sea is greyed (lakes are
+  prefixed `camptopo:`; one vector map is on the map at a time, that one or a national one of the 3D view. The relief is
+  the app's: a hillshade and the slopes, moved to the `c2c-relief` anchor of the style (`arrangeRelief()`); with slopes,
+  the grey map stops there too, but the published style draws the sea under that anchor, so the sea is greyed (lakes are
   not). While the style loads, the raster map shown before stays (OpenTopoMap at first), and OpenTopoMap is shown if it
-  does not come. Its settings (Base, Ski, Hike, MTB) are part of the id in the URL (`?layer=camptopo-ski`).
+  does not come. Its settings (Base, Ski, Hike, MTB) are part of the id in the URL (`?layer=camptopo-ski`). While slopes
+  are shown it is on Ski, unless the user chooses another setting for that time; the URL and the device keep the user's
+  own. In 3D, it covers the world layer and the shading is that of the 3D view. The layer panel lists it first where the
+  app is tried (`isTestEnvironment`), second on camptocamp.org (`inPanelOrder()`); OpenTopoMap stays the default.
 - A click on a peak, a pass, a hut, a spring, a path, a lift... of CampTopo opens its card (`map-camptopo-features.ts`,
   `CampTopoFeatureSheet.vue`): invisible `camptopo-hit:` layers with the source and filter of the symbols and lines of
   the style, whose feature states highlight the feature under the pointer and the one of the card (those the tiles give
