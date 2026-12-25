@@ -84,6 +84,7 @@
       v-model:reach="reach"
       class="waypoints-map-view-panel"
       :waypoints="shownWaypoints"
+      :waypoints-missing="!!near && waypointsAlongMissing"
       :near="near"
       :show-waypoints="waypointsShown"
       :overlay-tracks="overlayTracks"
@@ -125,7 +126,6 @@ import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import { useFileDrop } from '@/js/composables/file-drop';
 import { useGlobalProperties } from '@/js/composables/global-properties';
-import debounce from '@/js/debounce';
 import {
   documentGpsFile,
   documentSource,
@@ -304,6 +304,8 @@ const near = computed(() =>
   nearGeometry.value ? nearTrack(trackGeometry3857({ geometry: nearGeometry.value })) : null
 );
 const waypointsAlong = shallowRef<C2cDocument[]>([]);
+// there are too many of them around the track, the API did not give them all
+const waypointsAlongMissing = ref(false);
 
 let alongRequest: AbortController | undefined;
 async function loadAlong() {
@@ -311,13 +313,14 @@ async function loadAlong() {
   const track = near.value;
   if (!track || !waypointsShown.value) {
     waypointsAlong.value = [];
+    waypointsAlongMissing.value = false;
     return;
   }
   const { signal } = (alongRequest = new AbortController());
   const distance = reach.value;
   const filters = { ...searchQuery.value, limit: WAYPOINTS_LIMIT, pl: $language.current };
   try {
-    const { items } = await fetchAlong(
+    const { items, truncated } = await fetchAlong(
       track,
       distance,
       async (bbox) => {
@@ -333,16 +336,25 @@ async function loadAlong() {
       .filter(({ place }) => place)
       .sort((a, b) => a.place!.along - b.place!.along)
       .map(({ waypoint }) => waypoint);
+    waypointsAlongMissing.value = truncated;
   } catch {
     // given up for a newer one, or no network: the waypoints shown stay
   }
 }
-// a track being drawn changes at each click
-const loadAlongSoon = debounce(loadAlong, 400);
 // the filters of the page: the extent, which moves with the map, is not one of them here
 const alongFilters = computed(() => JSON.stringify({ ...searchQuery.value, [BBOX_URL_KEY]: undefined }));
-watch([near, reach, waypointsShown, alongFilters], loadAlongSoon);
-onBeforeUnmount(() => alongRequest?.abort());
+let alongTimeout: ReturnType<typeof setTimeout> | undefined;
+function cancelAlong() {
+  clearTimeout(alongTimeout);
+  alongRequest?.abort();
+}
+watch([near, reach, waypointsShown, alongFilters], () => {
+  // the answer to what was asked before is not the one to show
+  cancelAlong();
+  // a track being drawn changes at each click
+  alongTimeout = setTimeout(loadAlong, 400);
+});
+onBeforeUnmount(cancelAlong);
 
 const shownWaypoints = computed(() => (near.value ? waypointsAlong.value : waypoints.value));
 

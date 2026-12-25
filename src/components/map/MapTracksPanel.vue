@@ -300,7 +300,7 @@
             </option>
           </select>
         </label>
-        <p v-if="!waypoints.length" class="panel-hint">
+        <p v-if="!waypoints.length && !waypointsMissing" class="panel-hint">
           {{ near ? $gettext('No waypoint this close to the track') : $gettext('Zoom in to see the waypoints') }}
         </p>
         <ul class="panel-list">
@@ -338,7 +338,7 @@
             </button>
           </div>
         </template>
-        <p v-if="waypoints.length > shownWaypoints.length" class="panel-hint">
+        <p v-if="waypointsMissing || waypoints.length > shownWaypoints.length" class="panel-hint">
           {{
             near
               ? $gettext('Choose a shorter distance to see all the waypoints')
@@ -389,6 +389,8 @@ type Highlightable = { type?: string; document_id?: number };
 
 const props = defineProps({
   waypoints: { type: Array as PropType<C2cDocument[]>, default: () => [] },
+  // along a track: the API has more of them than what it gave
+  waypointsMissing: { type: Boolean, default: false },
   // false: the waypoints are hidden on the map, their section too
   showWaypoints: { type: Boolean, default: true },
   overlayTracks: { type: Array as PropType<DensityTrack[]>, default: () => [] },

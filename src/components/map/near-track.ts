@@ -38,6 +38,10 @@ function resample(line: number[][], step: number): number[][] {
   return points;
 }
 
+/** The length of a line, in its own units */
+const lineLength = (line: number[][]) =>
+  line.slice(1).reduce((sum, [x, y], i) => sum + Math.hypot(x - line[i][0], y - line[i][1]), 0);
+
 export type AlongTrack = {
   /** How far from the track */
   distance: number;
@@ -48,7 +52,7 @@ export type AlongTrack = {
 export type NearTrack = {
   /** The nearest point of the track, or null when it is further than `reach` */
   nearest(position: number[], reach: number): AlongTrack | null;
-  /** The length of the track that a line follows */
+  /** The length that a line has in common with the track */
   shared(geometry: LineGeometry): number;
   /** Whether a line goes along the track, and does not only cross it */
   follows(geometry: LineGeometry): boolean;
@@ -66,7 +70,18 @@ export function nearTrack(geometry: LineGeometry | null | undefined): NearTrack 
   // the projection stretches the lengths: one scale for the whole track
   const scale = Math.cos((toLonLat(lines[0][0])[1] * Math.PI) / 180);
   const step = STEP / scale;
-  const points = lines.flatMap((line) => resample(line, step));
+  const points: number[][] = [];
+  // how far each of them is from the start, in metres: the last point of a line is less than a step after the one before
+  const alongs: number[] = [];
+  let start = 0;
+  for (const line of lines) {
+    const length = lineLength(line);
+    resample(line, step).forEach((point, i) => {
+      points.push(point);
+      alongs.push((start + Math.min(i * step, length)) * scale);
+    });
+    start += length;
+  }
 
   const cells = new Map<string, number[]>();
   points.forEach(([x, y], index) => {
@@ -92,7 +107,7 @@ export function nearTrack(geometry: LineGeometry | null | undefined): NearTrack 
   function nearest(position: number[], reach: number) {
     let found: AlongTrack | null = null;
     visitNear(position, reach, (index, distance) => {
-      if (!found || distance < found.distance) found = { distance, along: index * STEP };
+      if (!found || distance < found.distance) found = { distance, along: alongs[index] };
     });
     return found;
   }
@@ -103,21 +118,30 @@ export function nearTrack(geometry: LineGeometry | null | undefined): NearTrack 
     return near;
   }
 
-  function shared(other: LineGeometry) {
+  /** The points of a line, those of them on the track, and those of the track it goes by */
+  function compare(other: LineGeometry) {
     const followed = new Set<number>();
+    let [count, on] = [0, 0];
     for (const line of lineCoordinates(other)) {
       for (const point of resample(line, step)) {
-        visitNear(point, SAME_PATH, (index) => void followed.add(index));
+        const before = on;
+        count++;
+        visitNear(point, SAME_PATH, (index) => {
+          on = before + 1;
+          followed.add(index);
+        });
       }
     }
-    return followed.size * STEP;
+    return { count, on, followed: followed.size };
   }
 
+  // the shorter of the two: a way there and back, of the track or of the line, counts once when the other goes one way
+  const sharedLength = ({ on, followed }: ReturnType<typeof compare>) => Math.min(on, followed) * STEP;
+  const shared = (other: LineGeometry) => sharedLength(compare(other));
+
   function follows(other: LineGeometry) {
-    const length = shared(other);
-    if (length >= MIN_SHARED) return true;
-    const own = lineCoordinates(other).reduce((sum, line) => sum + resample(line, step).length * STEP, 0);
-    return length > 0 && length >= own / 2;
+    const compared = compare(other);
+    return sharedLength(compared) >= MIN_SHARED || (compared.on > 0 && compared.on >= compared.count / 2);
   }
 
   function nearParts(other: LineGeometry) {

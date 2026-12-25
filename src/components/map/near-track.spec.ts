@@ -31,6 +31,18 @@ describe('nearTrack', () => {
     expect(track.nearest(fromLonLat([6, 45.02]), 5)?.distance).toBeCloseTo(0);
   });
 
+  it('tells how far along a track made of many short lines, as the pauses of a recording make', () => {
+    const lines = Array.from({ length: 200 }, (_, i) => [
+      fromLonLat([6, 45 + i * 0.0001]),
+      fromLonLat([6, 45 + (i + 1) * 0.0001]),
+    ]);
+    const cut = nearTrack({ type: 'MultiLineString', coordinates: lines })!;
+    expect(cut.nearest(fromLonLat([6, 45.02]), 5)!.along).toBeCloseTo(
+      track.nearest(fromLonLat([6, 45.02]), 5)!.along,
+      0
+    );
+  });
+
   it('follows the lines that go along the track, not those that cross it', () => {
     // 20 m to the side, on half of the track
     const beside = line([6.00025, 45], [6.00025, 45.01], [6.05, 45.01]);
@@ -44,6 +56,19 @@ describe('nearTrack', () => {
     // a short route that is on the track
     expect(track.follows(line([6, 45.001], [6, 45.004]))).toBe(true);
     expect(track.follows(line([6.1, 45], [6.1, 45.02]))).toBe(false);
+  });
+
+  it('counts once a way there and back, of the track or of the line', () => {
+    // 670 m of the track
+    const oneWay = line([6, 45.001], [6, 45.007], [6.05, 45.007]);
+    const back = nearTrack(line([6, 45], [6, 45.02], [6, 45]))!;
+    expect(back.shared(oneWay)).toBeLessThan(800);
+    expect(back.follows(oneWay)).toBe(false);
+
+    // laps of the same 330 m, all on the track
+    const laps = line([6, 45.001], [6, 45.004], [6, 45.001], [6, 45.004], [6, 45.001], [6, 45.004]);
+    expect(track.shared(laps)).toBeLessThan(500);
+    expect(track.follows(laps)).toBe(true);
   });
 
   it('keeps the parts of a line that are near the track', () => {

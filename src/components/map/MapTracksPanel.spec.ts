@@ -170,12 +170,23 @@ describe('MapTracksPanel', () => {
       expect(routes.findAll('a').map((link) => link.text())).toEqual(['Track 2', 'Track 1']);
       expect(routes.findAll('.panel-along').map((text) => text.text())).toEqual([
         '3,4 km in common',
-        '1,2 km in common',
+        '1,1 km in common',
       ]);
       expect(waypoints.find('.panel-along').text()).toBe('km 2,2');
 
       await wrapper.find('.panel-reach select').setValue('500');
       expect(wrapper.emitted('update:reach')).toEqual([[500]]);
+    });
+
+    it('says when waypoints are missing, even if few of them are listed', async () => {
+      const missing = 'Choose a shorter distance to see all the waypoints';
+      const wrapper = await mountPanel({ along: true, near, reach: 250, waypoints: [waypoint(5)] });
+      expect(wrapper.text()).not.toContain(missing);
+      await wrapper.setProps({ waypointsMissing: true });
+      expect(wrapper.text()).toContain(missing);
+      await wrapper.setProps({ waypoints: [] });
+      expect(wrapper.text()).toContain(missing);
+      expect(wrapper.text()).not.toContain('No waypoint this close to the track');
     });
   });
 
