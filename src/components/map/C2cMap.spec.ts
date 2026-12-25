@@ -660,7 +660,7 @@ describe('C2cMap', () => {
       above.wrapper.unmount();
     });
 
-    it('has one legend bar for each slope layer shown', async () => {
+    it('shows one slope layer at a time, with its legend bar', async () => {
       const { wrapper } = await mountMap();
       const legend = wrapper.find('.c2c-map-slopes-legend');
       const bars = () => legend.findAll('.c2c-map-slopes-ramp').map((bar) => bar.attributes('aria-label'));
@@ -669,8 +669,9 @@ describe('C2cMap', () => {
       await buttons()[2].trigger('click');
       expect(bars()).toEqual(['SwissTopo Slopes']);
       await buttons()[1].trigger('click');
-      expect(bars()).toEqual(['IGN Slopes', 'SwissTopo Slopes']);
-      await buttons()[2].trigger('click');
+      expect(bars()).toEqual(['IGN Slopes']);
+      expect(selectedTitles(wrapper)).not.toContain('SwissTopo Slopes');
+      // a click on the layer shown turns it off
       await buttons()[1].trigger('click');
       expect(bars()).toEqual([]);
       wrapper.unmount();
@@ -837,10 +838,10 @@ describe('C2cMap', () => {
   });
 
   it('without a network, offers the layers downloaded with the topo shown', async () => {
-    // the layers chosen: SwissTopo and both slopes, kept on the device
+    // the layers chosen: SwissTopo and its slopes, kept on the device
     window.localStorage.setItem(
       'DocumentMap.preferences',
-      JSON.stringify({ settings: { layer: 'swiss', slopes: 'swiss,ign' } })
+      JSON.stringify({ settings: { layer: 'swiss', slopes: 'swiss' } })
     );
     const { wrapper, map } = await mountMap(
       { documents: [{ ...route, areas: [{ document_id: 14067 }] }], rememberSettings: true },

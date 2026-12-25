@@ -95,7 +95,8 @@ describe('parseMapUrl', () => {
       parseMapUrl({ layer: 'swiss', slopes: 'ign,swiss', overlays: 'route,outing', protection: '1', pin: 'right' })
     ).toEqual({
       base: 'SwissTopo',
-      slopes: ['IGN Slopes', 'SwissTopo Slopes'],
+      // one slope layer at a time: the last one of the link
+      slopes: ['SwissTopo Slopes'],
       overlays: ['outing', 'route'],
       points: [],
       protection: true,

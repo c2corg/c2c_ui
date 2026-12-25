@@ -2413,7 +2413,8 @@ function updateCampTopo() {
 }
 
 function toggleSlope(title: string) {
-  slopes.value = slopes.value.includes(title) ? slopes.value.filter((t) => t !== title) : [...slopes.value, title];
+  // one at a time: they cover the same ground, and their colours do not add up
+  slopes.value = slopes.value.includes(title) ? [] : [title];
 }
 
 // the base layers with detailed tiles (detailTiles), drawn by a layer of their own: at every zoom in 3D, from
@@ -6470,11 +6471,6 @@ button.ol-control-layer-switcher-close {
   height: 8px;
   /* outside the bar, so that the gradient spans the same width as the scale under it */
   box-shadow: 0 0 0 1px #666666;
-
-  /* several slope layers shown: their bars apart */
-  & + .c2c-map-slopes-ramp {
-    margin-top: 3px;
-  }
 }
 
 .c2c-map-slopes-scale {
