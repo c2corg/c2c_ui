@@ -3302,7 +3302,12 @@ function openCampTopoCard(event: MapMouseEvent, { hit, kind }: { hit: CampTopoHi
   if (routeSheetShown.value) clearRoutes();
   openProtectionCard(
     CampTopoFeatureSheet,
-    { feature: describeCampTopoFeature(hit, kind, named?.properties) },
+    {
+      feature: describeCampTopoFeature(hit, kind, named?.properties),
+      openInNewTab: props.openInNewTab,
+      // the waypoint there already, in the place of the form of a new one
+      onExistingWaypoint: openDocumentSheet,
+    },
     isTouch(event),
     CAMPTOPO_CARD
   );

@@ -1,7 +1,7 @@
 <template>
   <!-- a peak, a hut, a spring, a path... of the CampTopo map clicked or tapped (map-camptopo-features.ts), in the sheet
        of the documents (DocumentSheet.vue): its name in the language of the UI, what it is, a few facts of OpenStreetMap,
-       and the way to it there -->
+       the way to it there, and for a point, to a waypoint of the site there -->
   <document-sheet
     class="map-document-sheet camptopo-feature-sheet"
     :title="name || kindName"
@@ -15,8 +15,19 @@
     <template v-if="name || feature.ref || feature.private" #subtitle>
       <span class="camptopo-feature-kind">{{ subtitle }}</span>
     </template>
-    <template v-if="feature.osmUrl" #actions>
-      <a class="button" :href="feature.osmUrl" target="_blank" rel="noopener">
+    <template v-if="canCreate || feature.osmUrl" #actions>
+      <button
+        v-if="canCreate"
+        type="button"
+        class="button is-primary camptopo-feature-create"
+        :class="{ 'is-loading': looking }"
+        :disabled="looking"
+        @click="createWaypoint"
+      >
+        <fa-icon class="mr-2" icon="plus" />
+        {{ $gettext('Create waypoint') }}
+      </button>
+      <a v-if="feature.osmUrl" class="button" :href="feature.osmUrl" target="_blank" rel="noopener">
         {{ $gettext('See on OpenStreetMap') }}
         <fa-icon class="ml-2" icon="external-link-alt" />
       </a>
@@ -25,18 +36,22 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
 
 import DocumentSheet from './DocumentSheet.vue';
 import type { CampTopoFeature, CampTopoKind } from './map-camptopo-features';
+import { findWaypointAt, newWaypointLocation } from './map-camptopo-waypoint';
 
 import IconWaypointType from '@/components/generics/icons/IconWaypointType.vue';
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
-const props = defineProps<{ feature: CampTopoFeature }>();
-defineEmits<{ close: [] }>();
+const props = defineProps<{ feature: CampTopoFeature; openInNewTab?: boolean }>();
+const emit = defineEmits<{ close: []; 'existing-waypoint': [waypoint: C2cDocument] }>();
 
-const { $gettext, $language } = useGlobalProperties();
+const { $gettext, $language, $user } = useGlobalProperties();
+const router = useRouter();
 
 const name = computed(() => {
   const language = $language.current ?? 'en';
@@ -96,4 +111,47 @@ const tiles = computed(() => [
   // the difficulty of a path, on the hiking scale of the Swiss Alpine Club
   ...(props.feature.sacScale ? [{ key: 'sac', label: $gettext('SAC scale'), value: props.feature.sacScale }] : []),
 ]);
+
+// --- the waypoint of the site (map-camptopo-waypoint.ts) ---
+
+// a point has a place for one, and the form of a new one asks to be signed in
+const canCreate = computed(() => !!props.feature.lonLat && $user.isLogged);
+// whether there is one already is being asked
+const looking = ref(false);
+let request: AbortController | null = null;
+
+function stopLooking() {
+  request?.abort();
+  request = null;
+  looking.value = false;
+}
+// the card closed, or showing another feature: the answer is no longer wanted
+watch(() => props.feature, stopLooking);
+onBeforeUnmount(stopLooking);
+
+// the form of a new waypoint, filled with the feature; or, where there is one already, its sheet
+async function createWaypoint() {
+  const { feature, openInNewTab } = props;
+  const language = $language.current ?? 'en';
+  const location = newWaypointLocation(feature, name.value, language);
+  // opened with the click: a browser blocks a tab opened after an answer of the API
+  const tab = openInNewTab ? window.open('', '_blank') : null;
+  const current = (request = new AbortController());
+  looking.value = true;
+  // without an answer, the form opens all the same: its map shows the waypoints around
+  const existing = await findWaypointAt(feature.lonLat!, language, current.signal).catch(() => null);
+  if (current !== request) {
+    tab?.close();
+    return;
+  }
+  stopLooking();
+  if (existing) {
+    tab?.close();
+    emit('existing-waypoint', existing);
+  } else if (tab) {
+    tab.location.href = window.location.origin + router.resolve(location).href;
+  } else {
+    router.push(location);
+  }
+}
 </script>

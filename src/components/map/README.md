@@ -53,7 +53,8 @@ anchors.lines)`) and the sheet of the map (`OverlaySheet`: the cards of the over
   zoom 11), it sets that setting; otherwise it greys the page only, until the page is left. With `rememberDisplay` (Yeti),
   the map also keeps the base layer itself (not only its category), the Outings and Routes overlays, the opacities and a
   grey map of its own, apart from the account. The "Waypoints" overlay is kept per `overlayScope`
-  (`waypoints-overlay.ts`): the type of document on a document page, `map`, `list-<type>`, and one scope for each other
+  (`waypoints-overlay.ts`): the type of document on a document page, `map`, `list-<type>`, `waypoint-add` (the form of a
+  new waypoint, on by default), and one scope for each other
   map (`yeti`, `editor`, `partner-outings`, `itinevert`, `trip-planner`, `nearby-stops`, `outing-statistics`).
 - CampTopo (`map-camptopo.ts`) is the vector base layer of the map, in 2D and in 3D: the style of
   [camptopo](https://github.com/c2corg/camptopo) on the vector tiles of cartes.app, offered where `campTopoStyle` is
@@ -81,6 +82,10 @@ anchors.lines)`) and the sheet of the map (`OverlaySheet`: the cards of the over
   so does the list of the most recent documents of a density: it is asked beside them. A handler which takes every click
   (`takesAllClicks`, the forecast) leaves CampTopo nothing. A ski route found under the click takes the place of the
   card, unless the user closed it first.
+
+- The card of a point offers a signed-in user to create a waypoint there (`map-camptopo-waypoint.ts`): the form of a new
+  one, filled from its URL (`prefill-from-query.ts`: type, name, elevation, `lon` and `lat`), or, where a waypoint is
+  within 50 m, the sheet of that one.
 
 - Shift+click: MapLibre's box zoom takes Shift+press and suppresses the click after it, so the map makes the click itself
   when the pointer did not move (`onShiftClick`); a drag zooms to the box as before.

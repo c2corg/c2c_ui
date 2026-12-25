@@ -12,6 +12,7 @@ import { mountMap as mount } from './test-utils';
 import { useYetixStore } from '@/components/yeti/yetix';
 import biodivSportsService from '@/js/apis/biodivsports-service';
 import c2c from '@/js/apis/c2c';
+import type DocumentService from '@/js/apis/c2c/DocumentService';
 import respecterCestProtegerService from '@/js/apis/respectercestproteger-service';
 import config from '@/js/config';
 import { fromLonLat } from '@/js/geo/projection';
@@ -523,6 +524,36 @@ describe('C2cMap, the features of CampTopo', () => {
       expect(states(mounted.map)).toEqual({});
       mounted.wrapper.unmount();
     });
+  });
+
+  it('offers a new waypoint to a signed in user, and shows the one there already in its place', async () => {
+    const mounted = await mountMap();
+    (mounted.wrapper.vm as unknown as { $user: { isLogged: boolean } }).$user.isLogged = true;
+    const [x, y] = fromLonLat(geometry.coordinates);
+    vi.spyOn(c2c.waypoint as DocumentService, 'getAll').mockResolvedValue({
+      data: {
+        documents: [
+          {
+            document_id: 7,
+            type: 'w',
+            waypoint_type: 'summit',
+            geometry: { geom: JSON.stringify({ type: 'Point', coordinates: [x, y] }) },
+          },
+        ],
+        total: 1,
+      },
+    } as never);
+    vi.spyOn(c2c.waypoint as DocumentService, 'get').mockReturnValue(new Promise(() => {}) as never);
+    mounted.under(peak);
+    await click(mounted.map);
+
+    await mounted.wrapper.find('.camptopo-feature-create').trigger('click');
+    await flushPromises();
+
+    expect(card(mounted).exists()).toBe(false);
+    expect(mounted.wrapper.find('.map-document-sheet').exists()).toBe(true);
+    expect(mounted.router.currentRoute.value.name).not.toBe('waypoint-add');
+    mounted.wrapper.unmount();
   });
 
   it('waits for a second tap, which zooms, and keeps the links of the card off the click a phone sends', async () => {
