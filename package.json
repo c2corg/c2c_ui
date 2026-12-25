@@ -92,7 +92,7 @@
     "globals": "17.15.0",
     "husky": "9.1.7",
     "jiti": "2.7.0",
-    "jsdom": "31.2.0",
+    "jsdom": "31.3.0",
     "lightningcss": "1.33.0",
     "markdownlint-cli2": "0.24.2",
     "postcss-html": "2.0.1",
