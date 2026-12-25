@@ -29,14 +29,13 @@ const attributionLinks = (attribution: string) => [
 ];
 
 describe('map-layers', () => {
-  it('lists CampTopo first where the app is tried, second on camptocamp.org, the others in their order', () => {
-    const titles = (testEnvironment: boolean) => inPanelOrder(baseLayers, testEnvironment).map((layer) => layer.title);
+  it('lists CampTopo first, the others in their order', () => {
+    const titles = inPanelOrder(baseLayers).map((layer) => layer.title);
 
-    expect(titles(true).slice(0, 3)).toEqual(['CampTopo', 'OpenTopoMap', 'ESRI World Imagery']);
-    expect(titles(false).slice(0, 3)).toEqual(['OpenTopoMap', 'CampTopo', 'ESRI World Imagery']);
-    expect(titles(false)).toHaveLength(baseLayers.length);
+    expect(titles.slice(0, 3)).toEqual(['CampTopo', 'OpenTopoMap', 'ESRI World Imagery']);
+    expect(titles).toHaveLength(baseLayers.length);
     // none to move
-    expect(inPanelOrder(orthoLayers, true)).toBe(orthoLayers);
+    expect(inPanelOrder(orthoLayers)).toBe(orthoLayers);
   });
 
   it('limits the swisstopo layers to Switzerland', () => {

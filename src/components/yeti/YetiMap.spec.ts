@@ -125,7 +125,7 @@ describe('YetiMap', () => {
     const group = (title: string) =>
       [...panel().querySelectorAll('header')].find((header) => header.textContent?.includes(title))!
         .nextElementSibling!;
-    const ign = inPanelOrder(baseLayers, true).findIndex((layer) => layer.title === 'IGN maps');
+    const ign = inPanelOrder(baseLayers).findIndex((layer) => layer.title === 'IGN maps');
     group('Base layer').children[ign].dispatchEvent(new MouseEvent('click', { bubbles: true }));
     const grey = () => panel().querySelector<HTMLInputElement>('.grey-map-toggle input')!;
     grey().click();

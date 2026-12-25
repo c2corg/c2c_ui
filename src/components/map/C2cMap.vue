@@ -924,7 +924,6 @@ import { emitMapTrackCursor } from '@/js/composables/map-track-cursor';
 import { viewMode } from '@/js/composables/view-mode';
 import config from '@/js/config';
 import debounce from '@/js/debounce';
-import { isTestEnvironment } from '@/js/environment-label';
 import bus from '@/js/event-bus';
 import { DEM_ZOOM } from '@/js/geo/elevation';
 import { distance, lineCoordinates } from '@/js/geo/geometry';
@@ -1399,7 +1398,7 @@ const underBase = computed(() =>
 );
 // offline, the downloaded layers and the one chosen when the map had the network
 // the order of the 2D layer panel: baseLayers[0] stays the default, whatever is listed first
-const panelBaseLayers = inPanelOrder(baseLayers, isTestEnvironment);
+const panelBaseLayers = inPanelOrder(baseLayers);
 const offlineBaseLayers = computed(() =>
   panelBaseLayers.filter(
     (layer) =>
@@ -1579,7 +1578,7 @@ const shadingButton = { title: 'Shading', image: 'shading.jpg' };
 // the maps drawn from vector tiles in 3D: CampTopo, and the national ones (map-3d-vector.ts) where the 2D map shows
 // their raster maps
 const vectorLayers = baseLayers.filter((layer) => (layer.vector || layer.title in vectorMaps) && !layer.in3d);
-const baseLayers3d = inPanelOrder([...orthoLayers, ...vectorLayers, worldLayer], isTestEnvironment);
+const baseLayers3d = inPanelOrder([...orthoLayers, ...vectorLayers, worldLayer]);
 
 // the button of the protection areas
 // the biodiv-sports areas (species and regulatory: nature reserves, biotope orders...) and the Swiss ones
@@ -6288,6 +6287,11 @@ defineExpose({
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
     justify-items: center;
+  }
+
+  /* the tile of CampTopo is as wide as two */
+  .ol-control-layer-switcher-layers .camptopo-tile {
+    grid-column: span 2;
   }
 }
 
