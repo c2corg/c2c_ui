@@ -1001,6 +1001,9 @@
     "High point": {
       "Track times": "Point haut"
     },
+    "Hike": {
+      "CampTopo setting": "Randonnée"
+    },
     "Hiking gear": "Randonnée pédestre estivale",
     "History": {
       "$$noContext": "Versions",
