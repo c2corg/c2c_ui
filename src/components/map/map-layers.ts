@@ -261,7 +261,7 @@ export const baseLayers: MapLayer[] = [
     maxzoom: 16,
     attribution: `© ${link('//www.ordnancesurvey.co.uk/', 'Ordnance Survey')}`,
   },
-  // where its style is configured only (not in production until its tiles are cached: vite.config.ts)
+  // where its style is configured only (every build has one: vite.config.ts)
   ...(config.urls.campTopoStyle ? [campTopoLayer] : []),
 ];
 

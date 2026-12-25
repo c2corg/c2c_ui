@@ -68,7 +68,7 @@ can serve any backend. Variables that are not set keep the production urls.
 | `C2C_TRACKING_URL`       | Tracking service                                                                       |
 | `C2C_MINIATURES_URL`     | Tracking miniatures storage                                                            |
 | `C2C_FORUM_URL`          | Forum                                                                                  |
-| `C2C_CAMPTOPO_STYLE_URL` | Style of the CampTopo map layer: offered only when set (unset in the production build) |
+| `C2C_CAMPTOPO_STYLE_URL` | Style of the CampTopo map layer, else the published one                                |
 | `C2C_CAMPTOPO_TILES_URL` | Server of its vector tiles (a cache of those of cartes.app), else that of the style    |
 | `C2C_RECAPTCHA_KEY`      | Public reCAPTCHA key of the domain serving the app                                     |
 | `C2C_ENV_LABEL`          | Non-production environment name (`preprod`): shows a banner and prefixes the tab title |
@@ -85,7 +85,7 @@ docker run --rm -p 8081:80 -e LISTEN_FLAGS= -e C2C_API_URL=http://localhost:6543
 
 `npm run serve` reads the same `C2C_*_URL` variables for its `localhost` backend only (e.g. an API on another port:
 `C2C_BACKEND=localhost C2C_API_URL=http://localhost:6544 npm run serve`); `C2C_BACKEND` is only its default there.
-The CampTopo variables are read for every backend: the dev server and the previews offer the published style by default.
+The CampTopo variables are read for every backend: every build offers the published style by default.
 How it works: `docker/runtime-config.sh` writes `/config.js` when the container starts, `src/js/runtime-config.ts`
 applies it on top of the build configuration (`vite.config.ts`).
 
