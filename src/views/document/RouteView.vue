@@ -144,7 +144,13 @@
               <div class="content similar-topos no-print" data-test="similar-topos">
                 <ul>
                   <li>
-                    {{ $gettext('Similar topos found on the web:') }}
+                    {{
+                      $ngettext(
+                        'Similar route spotted on the web:',
+                        'Similar routes spotted on the web:',
+                        similarTopos.length
+                      )
+                    }}
                     <ul>
                       <li v-for="topo of similarTopos" :key="topo.id">
                         <component

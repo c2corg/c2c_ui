@@ -132,6 +132,13 @@ describe('RouteView', () => {
       ],
     };
 
+    it('announces a single one in the singular', async () => {
+      getRoutes.mockResolvedValue({ total: 1, items: [topos.items[0]] });
+      const wrapper = await mountAt('/routes/12/fr');
+
+      expect(wrapper.find('[data-test="similar-topos"]').text()).toContain('Similar route spotted on the web:');
+    });
+
     it('lists them under the external resources, each linking to its page in a new tab', async () => {
       getRoutes.mockResolvedValue(topos);
       externalResources = '<p>A book</p>';
@@ -139,7 +146,7 @@ describe('RouteView', () => {
 
       expect(getRoutes).toHaveBeenCalledWith({ r: 12, limit: 300 }, expect.any(AbortSignal));
       const block = wrapper.find('[data-test="similar-topos"]');
-      expect(block.text()).toContain('Similar topos found on the web:');
+      expect(block.text()).toContain('Similar routes spotted on the web:');
       expect(block.findAll('a').map((link) => [link.text(), link.attributes()])).toMatchObject([
         ['Versant Sud', { href: 'https://skitour.fr/topos/11', target: '_blank', rel: 'noopener external' }],
         ['Parete nord', { href: 'https://www.gulliver.it/itinerari/parete-nord/' }],
