@@ -1082,6 +1082,7 @@
     "In the texts: a new version of each document": "Dans les textes : une nouvelle version de chaque document",
     "Incidents and accidents": "Incidents et accidents",
     "Include image section": "Inclure les images associées",
+    "Include outings from the web": "Inclure les sorties du web",
     "Include partner outings": "Inclure les sorties du web",
     "Include summary": "Inclure le résumé",
     "Incomplete": "Incomplet",
@@ -1921,6 +1922,11 @@
     "Sign in to publish your outings. They stay saved on this device.": "Connectez-vous pour publier vos sorties. Elles restent enregistrées sur cet appareil.",
     "Sign in to see your drafts.": "Connectez-vous pour voir vos brouillons.",
     "Sign in to see yours.": "Connectez-vous pour voir les vôtres.",
+    "Similar route spotted on the web:": [
+      "Itinéraire similaire repéré sur le web :",
+      "Itinéraires similaires repérés sur le web :",
+      "Itinéraires similaires repérés sur le web :"
+    ],
     "Simplify the selection": "Simplifier la sélection",
     "Simplify: fewer points, keeping the peaks and the dips": "Simplifier : moins de points, en gardant les sommets et les creux",
     "Site addresses": "Adresses du site",

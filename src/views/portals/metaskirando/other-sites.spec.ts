@@ -13,6 +13,8 @@ import {
   PARTNER_SOURCES,
   routesBySite,
   routesQuery,
+  similarTopos,
+  similarToposQuery,
   skiRatingRange,
 } from './other-sites';
 
@@ -50,6 +52,27 @@ describe('the queries', () => {
     expect(apiLang(undefined)).toBeUndefined();
     expect(outingsQuery(1, 'hu', NOW).pl).toBeUndefined();
     expect(routesQuery({ type: 'w', document_id: 1 }, 'zh_CN', NOW)?.pl).toBe('zh');
+  });
+
+  it('asks all the topos matching a route, whatever their dates, for a route page only', () => {
+    expect(similarToposQuery({ type: 'r', document_id: 2 })).toEqual({ r: 2, limit: 300 });
+    expect(similarToposQuery({ type: 'w', document_id: 1 })).toBeNull();
+    expect(similarToposQuery({ type: 'r' })).toBeNull();
+  });
+
+  it('lists each topo once, with its link only when it is an http(s) one', () => {
+    expect(
+      similarTopos([
+        partnerRoute(),
+        partnerRoute(),
+        partnerRoute({ id: 'gulliver:2', title: null, url: 'javascript:alert(1)' }),
+        partnerRoute({ id: 'gulliver:3', title: 'Cima', url: null }),
+      ])
+    ).toEqual([
+      { id: 'skitour:11', title: 'Versant Sud', site: 'Skitour', url: 'https://skitour.fr/topos/11' },
+      { id: 'gulliver:2', title: null, site: 'Skitour', url: undefined },
+      { id: 'gulliver:3', title: 'Cima', site: 'Skitour', url: undefined },
+    ]);
   });
 
   it('knows a refusal of the API', () => {

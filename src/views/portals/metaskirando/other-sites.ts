@@ -7,7 +7,7 @@ import type {
   PartnerRoute,
   PartnerRoutesQuery,
 } from '@/js/apis/partner-outings-service';
-import { SOURCE_COLORS } from '@/js/partner-sources';
+import { httpUrl, SOURCE_COLORS } from '@/js/partner-sources';
 
 // the window of the outings and of their counts; the API allows 366 days with `w`
 export const OTHER_SITES_DAYS = 365;
@@ -16,6 +16,8 @@ export const OTHER_SITES_ROWS = 10;
 // the rows asked: a waypoint with more partner outings in a year is not expected (the API allows 300)
 const OUTINGS_LIMIT = 300;
 const ROUTES_LIMIT = 100;
+// the most the API answers: the topos of a route page are all listed
+const TOPOS_LIMIT = 300;
 
 // the sources asked for the outings of a waypoint: without 'c2c' the API leaves out the c2c outings of the routes of
 // the waypoint, which the box lists already. The API answers 400 to a name it does not know, hence `isBadRequest`.
@@ -59,6 +61,31 @@ export function routesQuery(
     limit: ROUTES_LIMIT,
     pl: apiLang(lang),
   };
+}
+
+/**
+ * The query of the topos of the other sites matching a route (its page lists them under its external resources): no
+ * window of time, unlike the outings and routes above. None for another document.
+ */
+export function similarToposQuery(document: { type?: string; document_id?: number }): PartnerRoutesQuery | null {
+  return document.type === 'r' && document.document_id !== undefined
+    ? { r: document.document_id, limit: TOPOS_LIMIT }
+    : null;
+}
+
+export type SimilarTopo = {
+  id: string;
+  // null when its site names it nothing
+  title: string | null;
+  site: string;
+  // the page on the partner site, when it is an http(s) one
+  url: string | undefined;
+};
+
+/** The topos of the partner routes, each once, in the order of the API */
+export function similarTopos(routes: PartnerRoute[]): SimilarTopo[] {
+  const topos = routes.map(({ id, title, url, credit }) => ({ id, title, site: credit.site, url: httpUrl(url) }));
+  return [...new Map(topos.map((topo) => [topo.id, topo])).values()];
 }
 
 /** Whether the API refused the query (it does not know a name of `sources`) */

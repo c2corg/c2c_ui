@@ -7,10 +7,10 @@ import { isApproximateQuality } from '@/js/partner-sources';
 // the colours of the sources, shared with the maps of the site
 export { OTHER_SOURCE_COLOR, SOURCE_COLORS, sourceColor } from '@/js/partner-sources';
 
-// the short label of the sources of the registry (c2c by the name of the site, as the old metaskirando); another source
+// the short label of the sources of the registry (c2c by the name of the site); another source
 // shows the name of its site if known, else its id
 export const SOURCE_LABELS: Record<string, string> = {
-  c2c: 'camptocamp.org',
+  c2c: 'camptocamp',
   skitour: 'Skitour',
   gulliver: 'Gulliver',
   gipfelbuch: 'Gipfelbuch',
