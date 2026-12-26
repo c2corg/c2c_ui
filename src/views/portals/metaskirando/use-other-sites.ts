@@ -19,6 +19,8 @@ import {
   outingsQuery,
   routeOutings,
   routesQuery,
+  similarTopos,
+  similarToposQuery,
 } from '@/views/portals/metaskirando/other-sites';
 
 // the latest answer of a query, the one before aborted and forgotten
@@ -119,4 +121,19 @@ export function useOtherSites(
     outings: computed(() => otherSiteOutings(outingsAnswer.value)),
     routes: routesAnswer,
   };
+}
+
+/**
+ * The topos of the partner sites matching the route of a page, asked to the API when it is shown (nothing is saved in
+ * the document). None for another document, when the API fails, and outside of the normal view (edit preview, version,
+ * printing).
+ */
+export function useSimilarTopos(document: Ref<C2cDocument | null | undefined>) {
+  const { isNormalView } = useViewMode();
+  const query = computed(() => (isNormalView.value && document.value ? similarToposQuery(document.value) : null));
+  const routes = useLatest<PartnerRoutesQuery, PartnerRoute>(
+    query,
+    async (asked, signal) => (await partnerOutingsService.getRoutes(asked, signal)).items ?? []
+  );
+  return computed(() => similarTopos(routes.value));
 }
