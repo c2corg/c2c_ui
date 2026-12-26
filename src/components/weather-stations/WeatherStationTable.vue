@@ -100,13 +100,22 @@
         </template>
       </tbody>
     </table>
-    <p v-if="credit" class="st-credit">{{ $gettext('Data: %{credit}', { credit }) }}</p>
+    <p v-if="credits.length" class="st-credit">
+      <translated-parts :message="$gettext('Data: %{credit}')">
+        <template #credit>
+          <template v-for="(station, i) of credits" :key="station.id"
+            >{{ i ? ', ' : '' }}<station-credit :station="station"
+          /></template>
+        </template>
+      </translated-parts>
+    </p>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, reactive, useId } from 'vue';
 
+import StationCredit from './StationCredit.vue';
 import WeatherStationReport from './WeatherStationReport.vue';
 import type { ListedStation, Massif } from './station-table';
 import {
@@ -121,6 +130,7 @@ import {
   windFrom,
 } from './weather-stations';
 
+import TranslatedParts from '@/components/generics/TranslatedParts.vue';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import MissingValue from '@/views/portals/conditions/MissingValue.vue';
 import StarButton from '@/views/portals/conditions/StarButton.vue';
@@ -182,7 +192,7 @@ function cellsOf(station: ListedStation): Cell[] {
   const latest = station.latest ?? {};
   const cell = (key: string, label: string, time: string | undefined, value: string, note?: string): Cell => {
     if (time === undefined) return { key, label };
-    const stale = isStale(time, station.provider);
+    const stale = isStale(time, station);
     return { key, label, value, note, stale, date: stale ? formatShortDay(time, language) : undefined };
   };
 
@@ -220,16 +230,15 @@ function cellsOf(station: ListedStation): Cell[] {
 const rowsOf = (massif: Massif) =>
   massif.stations.map((station) => ({ station, place: placeOf(station), cells: cellsOf(station) }));
 
-// each provider has its own credit
-const credit = computed(() =>
-  [
-    ...new Set(
-      props.massifs.flatMap((massif) => massif.stations.map((station) => `${station.attribution} (${station.license})`))
-    ),
-  ]
-    .sort()
-    .join(', ')
-);
+// each provider has its own credit: one station for each, by the text of its credit
+const credits = computed(() => {
+  const byText = new Map(
+    props.massifs.flatMap((massif) =>
+      massif.stations.map((station) => [`${station.attribution} (${station.license})`, station] as const)
+    )
+  );
+  return [...byText.keys()].sort().map((text) => byText.get(text)!);
+});
 </script>
 
 <style scoped>

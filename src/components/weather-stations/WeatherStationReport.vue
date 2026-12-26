@@ -37,7 +37,11 @@
     />
 
     <p v-if="shown" class="weather-station-credit">
-      <span>{{ $gettext('Data: %{credit}', { credit: `${shown.attribution} (${shown.license})` }) }}</span>
+      <span>
+        <translated-parts :message="$gettext('Data: %{credit}')">
+          <template #credit><station-credit :station="shown" /></template>
+        </translated-parts>
+      </span>
       <a v-if="metadataUrl" :href="metadataUrl" target="_blank" rel="noopener">{{ $gettext('About this station') }}</a>
       <template v-if="gif">
         <a :href="weekChartUrl(gif)" target="_blank" rel="noopener">{{ $gettext('Météo-France chart') }}</a>
@@ -52,6 +56,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 
+import StationCredit from './StationCredit.vue';
 import WeatherChart from './WeatherChart.vue';
 import {
   compassLabels,
@@ -64,6 +69,7 @@ import {
   windFrom,
 } from './weather-stations';
 
+import TranslatedParts from '@/components/generics/TranslatedParts.vue';
 import c2c from '@/js/apis/c2c';
 import type { WeatherObservations, WeatherReading, WeatherStation } from '@/js/apis/c2c/schemas';
 import { useGlobalProperties } from '@/js/composables/global-properties';
@@ -139,7 +145,7 @@ const readings = computed(() => {
         value: format(reading),
         time: reading.time,
         formattedTime: formatTime(reading.time, language),
-        stale: isStale(reading.time, station.provider),
+        stale: isStale(reading.time, station),
       },
     ];
   };
@@ -155,7 +161,7 @@ const readings = computed(() => {
         value: formatSnowChange(value, language),
         time: depth.time,
         formattedTime: formatTime(depth.time, language),
-        stale: isStale(depth.time, station.provider),
+        stale: isStale(depth.time, station),
       },
     ];
   };
