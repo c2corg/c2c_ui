@@ -37,6 +37,7 @@
         </div>
 
         <map-box
+          v-if="document.geometry?.geom"
           :document="document"
           @has-protection-area="hasProtectionArea = true"
           @protection-areas-crossed="crossedAreas = $event"
