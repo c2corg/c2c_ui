@@ -65,8 +65,15 @@
               </translated-parts>
             </p>
           </div>
+          <span
+            v-if="linkedByOthers.has(access.document_id)"
+            class="row-action is-size-7 has-text-grey has-text-centered already-linked"
+            v-translate
+          >
+            Already linked
+          </span>
           <button
-            v-if="isLinked(access)"
+            v-else-if="isLinked(access)"
             type="button"
             class="button is-small row-action unlink"
             :class="{ 'is-loading': busy === access.document_id }"
@@ -88,6 +95,10 @@
           </button>
         </li>
       </ul>
+      <button v-if="hiddenCount" type="button" class="button is-small mb-3 more-accesses" @click="allShown = true">
+        <fa-icon icon="plus" class="mr-1" />
+        <span>{{ $ngettext('%{n} more access', '%{n} more accesses', hiddenCount) }}</span>
+      </button>
       <p v-if="!accesses.length" class="mt-3 is-size-7 has-text-grey" v-translate>No access within 20 km.</p>
     </template>
 
@@ -149,6 +160,7 @@
       class="mt-3"
       :document-id="document.document_id"
       :document-type="document.document_type"
+      :shown="descriptionShown"
     />
 
     <div v-if="searching && !dismissal" class="mt-3 other-access">
@@ -230,9 +242,28 @@ const uses = computed(() => {
 // an access found by its name: no distance
 type Access = Omit<SuggestedAccess, 'geometry'> & { geometry: { geom: string } | null };
 
+// the accesses of its waypoints and the nearest ones, the others of the API when asked
+const NEAREST_SHOWN = 3;
+const allShown = ref(false);
+const suggestions = computed<Access[]>(() => {
+  const nearest = props.document.suggestions.filter((access) => !access.access_of).slice(0, NEAREST_SHOWN);
+  return props.document.suggestions.filter((access) => allShown.value || access.access_of || nearest.includes(access));
+});
+
 const picked = ref<Access[]>([]);
-const accesses = computed<Access[]>(() => [...props.document.suggestions, ...picked.value]);
+const accesses = computed<Access[]>(() => {
+  const ids = new Set(suggestions.value.map((access) => access.document_id));
+  // one found by its name can be one of those not shown yet
+  return [...suggestions.value, ...picked.value.filter((access) => !ids.has(access.document_id))];
+});
+const hiddenCount = computed(() => {
+  const ids = new Set(accesses.value.map((access) => access.document_id));
+  return props.document.suggestions.filter((access) => !ids.has(access.document_id)).length;
+});
+
 const linked = reactive(new Set<number>());
+// linked by someone else meanwhile: not for this card to undo
+const linkedByOthers = reactive(new Set<number>());
 const isLinked = (access: Access) => linked.has(access.document_id);
 
 /** Its elevation, distance and public transport */
@@ -265,17 +296,17 @@ function isDoneAlready(error: unknown) {
   );
 }
 
-/** Sends the change, then shows it with `apply`, once saved */
-function save(what: number | 'dismissal', request: () => ApiData, apply: () => void) {
+/** Sends the change, then shows it with `apply`, once saved; doneAlready: it was, but not by this request */
+function save(what: number | 'dismissal', request: () => ApiData, apply: (doneAlready: boolean) => void) {
   const send = async () => {
     busy.value = what;
     failed.value = false;
     try {
       await request();
-      apply();
+      apply(false);
     } catch (error) {
       if (isDoneAlready(error)) {
-        apply();
+        apply(true);
       } else {
         failed.value = true;
       }
@@ -294,9 +325,12 @@ function link(access: Access) {
   save(
     access.document_id,
     () => c2c.association.create(accessRef(access), documentRef()),
-    () => {
+    (doneAlready) => {
       dismissing.value = false;
       linked.add(access.document_id);
+      if (doneAlready) {
+        linkedByOthers.add(access.document_id);
+      }
     }
   );
 }
@@ -324,15 +358,18 @@ function onPicked(waypoint: C2cDocument | null) {
   searching.value = false;
   const id = waypoint.document_id;
   if (!accesses.value.some((access) => access.document_id === id)) {
-    picked.value.push({
-      document_id: id,
-      title: $documentUtils.getDocumentTitle(waypoint) || null,
-      elevation: waypoint.elevation ?? null,
-      public_transportation_rating: waypoint.public_transportation_rating ?? null,
-      geometry: waypoint.geometry?.geom ? { geom: waypoint.geometry.geom } : null,
-      distance_km: null,
-      access_of: null,
-    });
+    const suggestion = props.document.suggestions.find((access) => access.document_id === id);
+    picked.value.push(
+      suggestion ?? {
+        document_id: id,
+        title: $documentUtils.getDocumentTitle(waypoint) || null,
+        elevation: waypoint.elevation ?? null,
+        public_transportation_rating: waypoint.public_transportation_rating ?? null,
+        geometry: waypoint.geometry?.geom ? { geom: waypoint.geometry.geom } : null,
+        distance_km: null,
+        access_of: null,
+      }
+    );
   }
 }
 

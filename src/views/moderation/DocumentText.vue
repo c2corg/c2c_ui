@@ -33,7 +33,7 @@ import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 
-const props = defineProps<{ documentId: number; documentType: string }>();
+const props = defineProps<{ documentId: number; documentType: string; shown: boolean }>();
 
 const { $gettext, $language } = useGlobalProperties();
 
@@ -74,6 +74,17 @@ async function load() {
 }
 
 load();
+
+// closed and opened again: another try
+watch(
+  () => props.shown,
+  (shown) => {
+    if (shown && state.value === 'failed') {
+      state.value = 'loading';
+      load();
+    }
+  }
+);
 
 // longer than what is shown of it: measured again when its images load, or when the card changes its width
 const expanded = ref(false);

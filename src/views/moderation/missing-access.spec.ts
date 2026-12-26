@@ -347,7 +347,18 @@ describe('MissingAccessItem', () => {
     await flushPromises();
     expect(wrapper.find('.failed').exists()).toBe(false);
     expect(wrapper.emitted('done')).toHaveLength(1);
+    // by someone else: nothing to undo here
+    expect(wrapper.find('.access.linked .already-linked').exists()).toBe(true);
+    expect(wrapper.find('.unlink').exists()).toBe(false);
+  });
 
+  it('shows as not linked an access that the API tells unlinked already', async () => {
+    const refusal = (description: string) =>
+      new ApiData(Promise.reject({ response: { status: 400, data: { errors: [{ description }] } } }));
+    const wrapper = item();
+    api.association.create.mockReturnValue(answer({}));
+    await wrapper.find('.link').trigger('click');
+    await flushPromises();
     api.association.remove.mockReturnValue(refusal('association does not exist'));
     await wrapper.find('.unlink').trigger('click');
     await flushPromises();
@@ -357,6 +368,32 @@ describe('MissingAccessItem', () => {
     await wrapper.find('.link').trigger('click');
     await flushPromises();
     expect(wrapper.find('.failed').exists()).toBe(true);
+  });
+
+  it('shows the accesses of the waypoints and the three nearest, the others when asked', async () => {
+    const ofHut = access(100, { access_of: { document_id: 50, title: 'Refuge', waypoint_type: 'hut' } });
+    const wrapper = item({ suggestions: [ofHut, ...[101, 102, 103, 104, 105, 106].map((id) => access(id))] });
+    const titles = () => wrapper.findAll('.access .row-text > a').map((a) => a.text());
+    const listed = (...ids: number[]) => ids.map((id) => 'Access ' + id);
+    expect(titles()).toEqual(listed(100, 101, 102, 103));
+    expect(wrapper.find('.more-accesses').text()).toBe('3 more accesses');
+
+    // one of the others, found by its name: with its distance, and once
+    await wrapper.find('.search-access').trigger('click');
+    const found = { document_id: 105, type: 'w', waypoint_type: 'access', locales: [{ lang: 'fr', title: 'Other' }] };
+    wrapper.findComponent({ name: 'InputDocument' }).vm.$emit('update:modelValue', found);
+    await flushPromises();
+    expect(titles()).toEqual(listed(100, 101, 102, 103, 105));
+    expect(wrapper.findAll('.access').at(-1)!.text()).toContain('1.2 km');
+    expect(wrapper.find('.more-accesses').text()).toBe('2 more accesses');
+
+    await wrapper.find('.more-accesses').trigger('click');
+    expect(titles()).toEqual(listed(100, 101, 102, 103, 104, 105, 106));
+    expect(wrapper.find('.more-accesses').exists()).toBe(false);
+  });
+
+  it('has no button for more accesses without any', () => {
+    expect(item().find('.more-accesses').exists()).toBe(false);
   });
 
   it('proposes another access, only an access', async () => {
@@ -490,6 +527,22 @@ describe('MissingAccessItem', () => {
     expect(await open()).toContain('no access description');
     api.waypoint.getCooked.mockReturnValue(failure());
     expect(await open()).toContain('could not be loaded');
+  });
+
+  it('loads again, once reopened, a description not loaded', async () => {
+    const wrapper = item();
+    const toggle = async () => {
+      await wrapper.find('.show-description').trigger('click');
+      await flushPromises();
+    };
+    api.route.getCooked.mockReturnValue(failure());
+    await toggle();
+    expect(wrapper.find('.document-text').text()).toContain('could not be loaded');
+    api.route.getCooked.mockReturnValue(answer({ cooked: { lang: 'fr', description: 'Du parking' } }));
+    await toggle();
+    expect(api.route.getCooked).toHaveBeenCalledTimes(1);
+    await toggle();
+    expect(wrapper.find('.document-text').text()).toBe('Du parking');
   });
 
   it('shows the document and its accesses on a map when asked', async () => {
