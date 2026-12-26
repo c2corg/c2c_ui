@@ -215,7 +215,7 @@ describe('LoginView', () => {
 
     it('opens the forum session too, on the site of the forum', async () => {
       vi.spyOn(forumSite, 'isForumSite').mockReturnValue(true);
-      const location = { href: '', hostname: 'www.camptocamp.org', origin: 'https://www.camptocamp.org' };
+      const location = { href: 'https://www.camptocamp.org/auth', hostname: 'www.camptocamp.org' };
       vi.stubGlobal('location', location);
       const $user = userWith('new');
 

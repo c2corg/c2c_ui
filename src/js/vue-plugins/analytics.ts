@@ -55,7 +55,7 @@ export default function install(app: App, { id, router }: { id?: string; router:
   }
 
   const locationOf = (route: RouteLocationNormalized) =>
-    trackedLocation(window.location.origin + router.resolve(route.fullPath).href);
+    trackedLocation(new URL(router.resolve(route.fullPath).href, window.location.href).href);
 
   function load() {
     window.dataLayer = window.dataLayer || [];

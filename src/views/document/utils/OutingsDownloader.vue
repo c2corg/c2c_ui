@@ -35,8 +35,9 @@ function downloadOutings() {
     [
       'url',
       (object: C2cDocument) => {
-        const href = router.resolve({ name: 'outing', params: { id: object.document_id } }).href;
-        return `https://www.camptocamp.org${href}`;
+        // the path on camptocamp.org, whatever the build: the href has the base or the '#' of this one
+        const { fullPath } = router.resolve({ name: 'outing', params: { id: object.document_id } });
+        return `https://www.camptocamp.org${fullPath}`;
       },
     ],
   ]);

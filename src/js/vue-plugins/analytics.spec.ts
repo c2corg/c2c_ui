@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from 'vue';
-import { createRouter, createWebHistory } from 'vue-router';
+import { createRouter, createWebHashHistory, createWebHistory } from 'vue-router';
 
 import analytics, { shouldTrack, trackedLocation } from './analytics';
 
@@ -44,6 +44,20 @@ describe('analytics', () => {
   });
 
   afterEach(() => gtagScripts().forEach((script) => script.remove()));
+
+  it('keeps the path of the site with a hash router', async () => {
+    window.history.replaceState(null, '', '/c2c_ui/master/');
+    const app = createApp({});
+    const router = createRouter({
+      history: createWebHashHistory(),
+      routes: [{ path: '/', component: { render: () => null } }],
+    });
+    app.config.globalProperties.$gdpr = { gdprValue: { statistics: true } } as never;
+    await router.push('/');
+    app.use(analytics, { id: ID, router });
+
+    expect(calls()).toContainEqual(['set', { page_location: 'http://localhost:3000/c2c_ui/master/' }]);
+  });
 
   it('loads nothing before the user accepts statistics', async () => {
     await install();
