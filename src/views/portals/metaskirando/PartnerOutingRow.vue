@@ -358,6 +358,7 @@ const credit = computed(() => {
 }
 
 .is-flowing .gpx-link {
+  align-self: flex-end;
   padding-bottom: 4px;
 }
 </style>
