@@ -192,8 +192,9 @@ export default class UserProfileService {
     return this.api.post('/users/validate_change_email/' + nonce);
   }
 
+  // the account is validated, and its user signed in: the answer of a login
   validateRegisterEmail(nonce: string) {
-    return this.api.post('/users/validate_register_email/' + nonce);
+    return this.api.postValidated('/users/validate_register_email/' + nonce, loginResponse);
   }
 
   getProfile(user_Id: DocumentId) {

@@ -329,11 +329,12 @@ function load() {
       router.push({ name: 'home' });
     });
   } else if (query.validate_register_email) {
-    // after account creation
+    // after account creation: the link of the email signs the user in, on the forum too, as the sign in form does.
+    // Another account signed in here stays so (the store kept its session): its forum session is open, nothing to do.
     mode.value = 'validateAccountCreation';
-    promise.value = c2c.userProfile
+    promise.value = $user
       .validateRegisterEmail(query.validate_register_email)
-      .then(() => router.push({ name: 'home' }));
+      .then(({ data }) => ($user.token === data.token ? openPageAfterSignIn() : router.push({ name: 'home' })));
   } else if (route.name === 'auth-sso' && query.sso && $user.isLogged) {
     // already logged in (e.g. sent here by onSuccessSigin() below): answer
     // the forum's SSO handshake without asking for the password again. On
@@ -392,6 +393,11 @@ function onSuccessSigin(data: { data: { redirect?: string } }) {
     return;
   }
 
+  openPageAfterSignIn();
+}
+
+// open the page asked for, through the forum to open its session as well
+function openPageAfterSignIn() {
   const target = router.resolve(pageOfThisSite(to?.query?.redirect)).href;
 
   // The forum sends the browser back only to the hosts of its own site (see isForumSite): elsewhere (a dev server on
@@ -451,7 +457,18 @@ function validateNewPassword() {
 
   promise.value = c2c.userProfile
     .validateNewPassword(nonce, password.value)
-    .then(() => router.push({ name: 'auth' }))
+    .then(() => {
+      // the reset opens no session: the user signs in with the new password
+      toast({
+        message: $gettext('Your password has been changed, please sign in.'),
+        type: 'is-primary',
+        duration: 5000,
+        position: 'center',
+        closeOnClick: true,
+      });
+      password.value = '';
+      router.push({ name: 'auth' });
+    })
     .catch((error) => {
       // the API knows no valid nonce like this one: used, expired, or replaced by a more recent request (it keeps one
       // nonce per account). Its 'invalid nonce' would tell the user nothing: explain, and offer a new link instead.

@@ -6,6 +6,8 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 import LoginView from './LoginView.vue';
 
 import c2c from '@/js/apis/c2c';
+import config from '@/js/config';
+import * as forumSite from '@/js/forum-site';
 import * as toasts from '@/js/toast';
 
 // the names of the fields focused
@@ -36,6 +38,10 @@ const BaseForm = defineComponent({
 });
 
 enableAutoUnmount(afterEach);
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 const mountLogin = async (path: string, $user: object = { isLogged: false }) => {
   const router = createRouter({
@@ -130,6 +136,22 @@ describe('LoginView', () => {
     const changePasswordForm = (wrapper: Awaited<ReturnType<typeof mountLogin>>['wrapper']) =>
       wrapper.findAll('form')[3];
 
+    it('tells the password is changed, and asks to sign in with it', async () => {
+      vi.spyOn(c2c.userProfile, 'validateNewPassword').mockReturnValue(answer() as never);
+      const toast = vi.spyOn(toasts, 'toast').mockImplementation(() => undefined as never);
+      const { wrapper, router } = await mountLogin('/auth?change_password=nonce');
+
+      await changePasswordForm(wrapper).trigger('submit');
+      await flushPromises();
+
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({ message: 'Your password has been changed, please sign in.' })
+      );
+      expect(router.currentRoute.value.fullPath).toBe('/auth');
+      expect(wrapper.findAll('form')[0].isVisible()).toBe(true);
+      expect(focused).toEqual(['password', 'username']);
+    });
+
     it('explains a link no longer valid, and offers a new one', async () => {
       const error = {
         response: {
@@ -171,6 +193,56 @@ describe('LoginView', () => {
 
       expect(wrapper.find('.invalid-reset-link').isVisible()).toBe(false);
       expect(changePasswordForm(wrapper).isVisible()).toBe(true);
+    });
+  });
+
+  describe('validation of a new account', () => {
+    const path = '/auth?validate_register_email=nonce';
+    // the store when the API has answered: the session of the new account, or the one it kept
+    const userWith = (token: string, isLogged = false) => ({
+      isLogged,
+      token,
+      validateRegisterEmail: vi.fn(() => Promise.resolve({ data: { token: 'new' } })),
+    });
+
+    it('signs in with the link of the email, then opens the home page', async () => {
+      const $user = userWith('new');
+      const { router } = await mountLogin(path, $user);
+
+      expect($user.validateRegisterEmail).toHaveBeenCalledExactlyOnceWith('nonce');
+      expect(router.currentRoute.value.path).toBe('/');
+    });
+
+    it('opens the forum session too, on the site of the forum', async () => {
+      vi.spyOn(forumSite, 'isForumSite').mockReturnValue(true);
+      const location = { href: '', hostname: 'www.camptocamp.org', origin: 'https://www.camptocamp.org' };
+      vi.stubGlobal('location', location);
+      const $user = userWith('new');
+
+      await mountLogin(path, $user);
+
+      expect(location.href).toBe(
+        `${config.urls.forum}/session/sso?return_path=${encodeURIComponent('https://www.camptocamp.org/')}`
+      );
+    });
+
+    it('opens the forum session when another tab signed out meanwhile', async () => {
+      const isForumSite = vi.spyOn(forumSite, 'isForumSite').mockReturnValue(false);
+
+      // signed in when the link was opened, but the store opened the session of the new account
+      await mountLogin(path, userWith('new', true));
+
+      expect(isForumSite).toHaveBeenCalled();
+    });
+
+    it('opens the home page only when an account is already signed in', async () => {
+      const isForumSite = vi.spyOn(forumSite, 'isForumSite').mockReturnValue(true);
+      const $user = userWith('other', true);
+
+      const { router } = await mountLogin(path, $user);
+
+      expect(isForumSite).not.toHaveBeenCalled();
+      expect(router.currentRoute.value.path).toBe('/');
     });
   });
 
