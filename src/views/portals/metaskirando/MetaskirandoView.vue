@@ -6,10 +6,13 @@
     <div class="search-infos">
       <div class="header-section">
         <div class="title-row">
-          <h1 class="title is-3">
-            <fa-icon icon="rss" />
-            {{ $gettext('Metaskirando') }}
-          </h1>
+          <div class="title-with-subtitle">
+            <h1 class="title is-3">
+              <fa-icon icon="rss" />
+              {{ $gettext('Metaskirando') }}
+            </h1>
+            <p class="subtitle is-6">{{ $gettext('Outings from other sites') }}</p>
+          </div>
           <input-activity v-model="activities" @update:model-value="onFilter" />
         </div>
         <span class="is-flex header-right">
@@ -30,7 +33,6 @@
           </button>
         </span>
       </div>
-      <p class="subtitle is-6">{{ $gettext('Outings from other sites') }}</p>
 
       <div class="filters">
         <div class="area-row">
@@ -524,10 +526,23 @@ onBeforeUnmount(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  margin-bottom: var(--c2c-size-6);
 }
 
 .header-section .title {
   margin-bottom: 0;
+}
+
+/* the subtitle beside the title, under it when there is no room */
+.title-with-subtitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.75rem;
+}
+
+.title-with-subtitle .title + .subtitle {
+  margin: 0;
 }
 
 .title-row {
@@ -639,7 +654,7 @@ onBeforeUnmount(() => {
     display: contents;
   }
 
-  .title-row > :not(.title) {
+  .title-row > :not(.title-with-subtitle) {
     grid-column: 1 / -1;
     grid-row: 2;
   }
