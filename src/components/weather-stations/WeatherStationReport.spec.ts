@@ -172,6 +172,26 @@ describe('WeatherStationReport', () => {
     ]);
   });
 
+  it('links the site of SLF in its credit, as its terms ask', () => {
+    answer(observations());
+    const attribution = 'WSL Institute for Snow and Avalanche Research SLF (www.slf.ch)';
+    const station = { ...STATION, provider: 'slf', attribution, license: 'CC BY 4.0', metadata_url: null };
+    const wrapper = mountReport({ stationId: 'slf:WFJ2', station });
+    expect(wrapper.find('.weather-station-credit span').text()).toBe(`Data: ${attribution} (CC BY 4.0)`);
+    expect(links(wrapper)).toEqual([[attribution, 'https://www.slf.ch']]);
+  });
+
+  it('holds the values of an observer for old later than those of an automatic station', () => {
+    // 40 hours before now
+    const latest = { snow_depth: { value: 52, time: '2026-12-22T14:00:00Z' } };
+    const classes = (kind: string) => {
+      answer(observations());
+      return reading(mountReport({ station: { ...STATION, provider: 'slf', kind, latest } }), 'snow_depth').classes();
+    };
+    expect(classes('manual')).not.toContain('is-stale');
+    expect(classes('automatic')).toContain('is-stale');
+  });
+
   it('says how the snow depth changed over 7 days, as old as the depth, and nothing when it is unknown', () => {
     const card = (change: number | null | undefined, time = '2026-12-24T03:00:00Z') => {
       answer(observations());
