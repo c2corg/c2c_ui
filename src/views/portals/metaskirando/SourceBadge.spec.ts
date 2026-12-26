@@ -12,7 +12,7 @@ describe('SourceBadge', () => {
   });
 
   it.each([
-    ['c2c', 'camptocamp.org'],
+    ['c2c', 'camptocamp'],
     ['gipfelbuch', 'Gipfelbuch'],
     ['bivouak', 'Bivouak'],
     ['skitourenportal', 'Skitourenportal'],
