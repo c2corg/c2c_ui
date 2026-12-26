@@ -61,7 +61,7 @@ describe('PartnerOutingsMap', () => {
   it('explains the colours of the located outings, and the approximate style only when some are', async () => {
     const wrapper = mountMap({ outings });
     const legend = wrapper.find('[data-test="legend"]');
-    expect(legend.text()).toContain('camptocamp');
+    expect(legend.findAll('li').map((item) => item.text())).toContain('camptocamp');
     expect(legend.text()).toContain('Gulliver');
     expect(legend.text()).toContain('Skitour');
     expect(wrapper.find('[data-test="legend-approximate"]').exists()).toBe(true);

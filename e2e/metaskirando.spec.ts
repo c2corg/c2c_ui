@@ -167,7 +167,7 @@ test('an outing of c2c shows in the list, among the partner ones, and on the map
   await expect(link).not.toHaveAttribute('target', '_blank');
 
   // the legend of the map names the site
-  await expect(page.locator('[data-test=legend]')).toContainText('camptocamp');
+  await expect(page.locator('[data-test=legend]').getByText('camptocamp', { exact: true })).toBeVisible();
 
   // the source chips filter it as the others
   await page.locator('.source-chip[data-source=c2c]').click();
