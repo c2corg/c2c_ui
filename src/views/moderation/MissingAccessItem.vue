@@ -1,50 +1,143 @@
 <template>
   <div class="box missing-access">
-    <div class="is-flex is-justify-content-space-between is-align-items-start is-flex-wrap-wrap header">
-      <div class="body">
-        <p>
-          <icon-waypoint-type v-if="document.waypoint_type" :waypoint-type="document.waypoint_type" fixed-width />
-          <icon-document v-else :document-type="letterToDocumentType[document.document_type]" fixed-width />
-          <router-link
-            :to="documentRoute(document.document_type, document.document_id)"
-            class="has-text-weight-semibold"
-          >
-            {{ documentTitle($documentUtils, document) }}
-          </router-link>
-        </p>
-        <p class="is-size-7 mt-1 details">
-          <activities-icons v-if="document.activities?.length" :activities="document.activities" class="mr-2" />
-          <span class="has-text-grey">{{ uses }}</span>
-          <span v-for="area of document.areas" :key="area.document_id" class="tag is-light ml-1">{{ area.title }}</span>
-        </p>
-      </div>
-      <div class="buttons mb-0">
-        <button
-          v-if="document.geometry"
-          type="button"
-          class="button is-small show-map"
-          :aria-expanded="mapShown"
-          @click="mapShown = !mapShown"
-        >
-          <fa-icon icon="map" class="mr-1" />
-          <span>{{ mapShown ? $gettext('Hide the map') : $gettext('Map') }}</span>
-        </button>
-        <button
-          v-if="!dismissal && !linked.size"
-          type="button"
-          class="button is-small dismiss"
-          :disabled="busy !== null"
-          :aria-expanded="dismissing"
-          @click="dismissing = !dismissing"
-        >
-          <fa-icon icon="ban" class="mr-1" />
-          <span v-translate>No access needed</span>
-        </button>
-      </div>
+    <p>
+      <icon-waypoint-type v-if="document.waypoint_type" :waypoint-type="document.waypoint_type" fixed-width />
+      <icon-document v-else :document-type="letterToDocumentType[document.document_type]" fixed-width />
+      <router-link :to="documentRoute(document.document_type, document.document_id)" class="has-text-weight-semibold">
+        {{ documentTitle($documentUtils, document) }}
+      </router-link>
+    </p>
+    <p class="is-size-7 mt-1 details">
+      <activities-icons v-if="document.activities?.length" :activities="document.activities" class="mr-2" />
+      <span class="has-text-grey">{{ uses }}</span>
+      <span v-for="area of document.areas" :key="area.document_id" class="tag is-light ml-1">{{ area.title }}</span>
+    </p>
+
+    <div v-if="dismissal" class="mt-3 row dismissal">
+      <p class="row-text is-size-7">
+        <fa-icon icon="ban" class="mr-1" />
+        <span v-translate>No access needed</span>
+        <template v-if="dismissal.reason">: {{ dismissal.reason }}</template>
+        <template v-if="dismissal.by">
+          · <contributor-link :contributor="dismissal.by" />, {{ $dateUtils.toLocalizedString(dismissal.at!, 'll') }}
+        </template>
+      </p>
+      <button
+        type="button"
+        class="button is-small row-action restore"
+        :class="{ 'is-loading': busy === 'dismissal' }"
+        :disabled="busy !== null"
+        @click="restore"
+      >
+        {{ $gettext('Undo') }}
+      </button>
     </div>
 
-    <div v-if="mapShown" class="map mt-3">
-      <lazy-map-view :documents="mapDocuments" />
+    <template v-else>
+      <ul class="mt-3 accesses">
+        <li
+          v-for="access of accesses"
+          :key="access.document_id"
+          class="access row"
+          :class="{ linked: isLinked(access) }"
+        >
+          <div class="row-text">
+            <fa-icon
+              v-if="isLinked(access)"
+              icon="check"
+              fixed-width
+              class="has-text-success"
+              :title="$gettext('Linked')"
+            />
+            <icon-waypoint-type v-else waypoint-type="access" fixed-width />
+            <router-link :to="documentRoute('w', access.document_id)">
+              {{ access.title || '#' + access.document_id }}
+            </router-link>
+            <p class="is-size-7 has-text-grey row-details">{{ describe(access) }}</p>
+            <p v-if="access.access_of" class="is-size-7 row-details access-of">
+              <translated-parts :message="$gettext('Access of %{waypoint}')">
+                <template #waypoint>
+                  <icon-waypoint-type :waypoint-type="access.access_of.waypoint_type" />&nbsp;<router-link
+                    :to="documentRoute('w', access.access_of.document_id)"
+                    >{{ access.access_of.title || '#' + access.access_of.document_id }}</router-link
+                  >
+                </template>
+              </translated-parts>
+            </p>
+          </div>
+          <button
+            v-if="isLinked(access)"
+            type="button"
+            class="button is-small row-action unlink"
+            :class="{ 'is-loading': busy === access.document_id }"
+            :disabled="busy !== null"
+            @click="unlink(access)"
+          >
+            {{ $gettext('Undo') }}
+          </button>
+          <button
+            v-else
+            type="button"
+            class="button is-small is-primary row-action link"
+            :class="{ 'is-loading': busy === access.document_id }"
+            :disabled="busy !== null"
+            @click="link(access)"
+          >
+            <fa-icon icon="link" class="mr-1" />
+            <span v-translate>Link</span>
+          </button>
+        </li>
+      </ul>
+      <p v-if="!accesses.length" class="mt-3 is-size-7 has-text-grey" v-translate>No access within 20 km.</p>
+    </template>
+
+    <!-- always the same buttons at the same place: what they open comes under them -->
+    <div class="card-actions">
+      <button
+        v-if="!dismissal"
+        type="button"
+        class="button is-small search-access"
+        :aria-expanded="searching"
+        @click="searching = !searching"
+      >
+        <fa-icon icon="search" class="mr-1" />
+        <span v-translate>Another access</span>
+      </button>
+      <button
+        v-if="document.geometry"
+        type="button"
+        class="button is-small show-map"
+        :aria-expanded="mapShown"
+        @click="mapShown = !mapShown"
+      >
+        <fa-icon icon="map" class="mr-1" />
+        <span>{{ $gettext('Map') }}</span>
+      </button>
+      <button
+        v-if="!dismissal"
+        type="button"
+        class="button is-small dismiss"
+        :disabled="busy !== null || linked.size > 0"
+        :aria-expanded="dismissing"
+        @click="dismissing = !dismissing"
+      >
+        <fa-icon icon="ban" class="mr-1" />
+        <span v-translate>No access needed</span>
+      </button>
+    </div>
+
+    <p v-if="failed" class="help is-danger failed" role="alert" v-translate>The change could not be saved.</p>
+
+    <div v-if="searching && !dismissal" class="mt-3 other-access">
+      <input-document
+        document-type="waypoint"
+        waypoint-type="access"
+        is-small
+        :placeholder="$gettext('Search for an access')"
+        :model-value="null"
+        @update:model-value="onPicked"
+      />
+      <p v-if="notAnAccess" class="help is-danger" v-translate>This waypoint is not an access.</p>
     </div>
 
     <form v-if="dismissing" class="field has-addons mt-3 dismissal-form" @submit.prevent="dismiss">
@@ -71,92 +164,9 @@
       </div>
     </form>
 
-    <p v-if="dismissal" class="mt-2 is-size-7 dismissal">
-      <fa-icon icon="ban" class="mr-1" />
-      <span v-translate>No access needed</span>
-      <template v-if="dismissal.reason">: {{ dismissal.reason }}</template>
-      <template v-if="dismissal.by">
-        · <contributor-link :contributor="dismissal.by" />, {{ $dateUtils.toLocalizedString(dismissal.at!, 'll') }}
-      </template>
-      <button
-        type="button"
-        class="button is-small ml-2 restore"
-        :class="{ 'is-loading': busy === 'dismissal' }"
-        :disabled="busy !== null"
-        @click="restore"
-      >
-        {{ $gettext('Undo') }}
-      </button>
-    </p>
-
-    <template v-else>
-      <ul class="mt-3 accesses">
-        <li v-for="access of accesses" :key="access.document_id" class="access" :class="{ linked: isLinked(access) }">
-          <div class="access-body">
-            <icon-waypoint-type waypoint-type="access" fixed-width />
-            <router-link :to="documentRoute('w', access.document_id)">
-              {{ access.title || '#' + access.document_id }}
-            </router-link>
-            <span class="is-size-7 has-text-grey ml-1">{{ describe(access) }}</span>
-            <p v-if="access.access_of" class="is-size-7 access-of">
-              <translated-parts :message="$gettext('Access of %{waypoint}')">
-                <template #waypoint>
-                  <icon-waypoint-type :waypoint-type="access.access_of.waypoint_type" />&nbsp;<router-link
-                    :to="documentRoute('w', access.access_of.document_id)"
-                    >{{ access.access_of.title || '#' + access.access_of.document_id }}</router-link
-                  >
-                </template>
-              </translated-parts>
-            </p>
-          </div>
-          <span v-if="isLinked(access)" class="is-flex-shrink-0">
-            <span class="has-text-success-dark is-size-7 mr-2">
-              <fa-icon icon="check" class="mr-1" /><span v-translate>Linked</span>
-            </span>
-            <button
-              type="button"
-              class="button is-small unlink"
-              :class="{ 'is-loading': busy === access.document_id }"
-              :disabled="busy !== null"
-              @click="unlink(access)"
-            >
-              {{ $gettext('Undo') }}
-            </button>
-          </span>
-          <button
-            v-else
-            type="button"
-            class="button is-small is-primary is-flex-shrink-0 link"
-            :class="{ 'is-loading': busy === access.document_id }"
-            :disabled="busy !== null"
-            @click="link(access)"
-          >
-            <fa-icon icon="link" class="mr-1" />
-            <span v-translate>Link</span>
-          </button>
-        </li>
-      </ul>
-      <p v-if="!accesses.length" class="mt-3 is-size-7 has-text-grey" v-translate>No access within 20 km.</p>
-
-      <div class="mt-2 other-access">
-        <input-document
-          v-if="searching"
-          document-type="waypoint"
-          waypoint-type="access"
-          is-small
-          :placeholder="$gettext('Search for an access')"
-          :model-value="null"
-          @update:model-value="onPicked"
-        />
-        <button v-else type="button" class="button is-small search-access" @click="searching = true">
-          <fa-icon icon="search" class="mr-1" />
-          <span v-translate>Another access</span>
-        </button>
-        <p v-if="notAnAccess" class="help is-danger" v-translate>This waypoint is not an access.</p>
-      </div>
-    </template>
-
-    <p v-if="failed" class="help is-danger failed" role="alert" v-translate>The change could not be saved.</p>
+    <div v-if="mapShown" class="map mt-3">
+      <lazy-map-view :documents="mapDocuments" />
+    </div>
   </div>
 </template>
 
@@ -351,27 +361,45 @@ const mapDocuments = computed(() => {
 </script>
 
 <style scoped>
-.header {
-  gap: 0.5rem;
-}
-
-.body,
-.access-body {
+.row-text {
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.map {
-  height: 20rem;
-}
-
-.access {
+.row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.35rem 0;
+  padding: 0.5rem 0;
   border-top: 1px solid var(--app-border);
+}
+
+/* under the name, not under its icon */
+.row-details {
+  padding-left: 2em;
+}
+
+/* the same width to link and to undo: the button stays under the pointer */
+.row-action {
+  flex: none;
+  min-width: 6.5rem;
+}
+
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--app-border);
+}
+
+.card-actions [aria-expanded='true'] {
+  border-color: var(--c2c-primary);
+}
+
+.map {
+  height: 20rem;
 }
 
 .other-access {

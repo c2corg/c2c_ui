@@ -300,7 +300,7 @@ describe('MissingAccessItem', () => {
     ]);
     expect(wrapper.emitted('done')).toHaveLength(1);
     // it has an access now
-    expect(wrapper.find('.dismiss').exists()).toBe(false);
+    expect(wrapper.find('.dismiss').attributes('disabled')).toBeDefined();
 
     await wrapper.find('.unlink').trigger('click');
     await flushPromises();
