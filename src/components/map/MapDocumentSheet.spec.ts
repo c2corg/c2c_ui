@@ -245,7 +245,7 @@ describe('MapDocumentSheet', () => {
     const wrapper = mountSheet(route(10, 'Refuge', { type: 'w', waypoint_type: 'hut', elevation: 2135 }));
     await flushPromises();
 
-    expect(wrapper.find('.document-sheet-subtitle').text()).toBe('hut · 2135 m');
+    expect(wrapper.find('.document-sheet-subtitle').text()).toBe('2135 m · hut');
     expect(wrapper.find('.thumbnail-stub').exists()).toBe(true);
     expect(wrapper.find('.map-document-sheet-section h3').text()).toBe('Routes · 12');
     expect(wrapper.findAll('.map-document-sheet-row').map((row) => row.attributes('href'))).toEqual([
