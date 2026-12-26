@@ -287,6 +287,7 @@ describe('MarkdownEditor, Missing links', () => {
       provided?: boolean;
       underlines?: boolean;
       elsewhere?: NameElsewhere[];
+      text?: string | null;
     } = {}
   ) {
     const list = ref(options.list ?? [suggestion]);
@@ -301,7 +302,7 @@ describe('MarkdownEditor, Missing links', () => {
     };
     const wrapper = mount(MarkdownEditor, {
       props: {
-        modelValue: TEXT,
+        modelValue: (options.text === undefined ? TEXT : options.text) as string,
         suggestionField: options.field === undefined ? 'description' : (options.field ?? undefined),
       },
       attachTo: document.body,
@@ -758,6 +759,32 @@ describe('MarkdownEditor, Missing links', () => {
       suggestion
     );
     wrapper.unmount();
+  });
+
+  it('shows a field without text, null in the API', () => {
+    const { wrapper } = mountWithSuggestions({ list: [], text: null });
+    expect((wrapper.get('textarea').element as HTMLTextAreaElement).value).toBe('');
+    wrapper.unmount();
+  });
+
+  it('links and changes from the card in a text stored with \\r\\n', async () => {
+    // the positions are those of the text of the textarea
+    const shown = `Accès\n\n${TEXT}`;
+    const moved = { ...suggestion, start: suggestion.start + 7, end: suggestion.end + 7 };
+    for (const action of ['link', 'change'] as const) {
+      const { wrapper } = mountWithSuggestions({ list: [moved], text: shown.replaceAll('\n', '\r\n') });
+      await nextTick();
+      expect(wrapper.get('.link-underlines mark').text()).toBe(suggestion.matched);
+      await clickAt(wrapper, moved.start + 2);
+      await wrapper.get('.link-card').findAll('button')[action === 'link' ? 0 : 1]!.trigger('click');
+      if (action === 'link') {
+        expect(wrapper.emitted('update:modelValue')!.at(-1)![0]).toContain(`|${suggestion.matched}]]`);
+      } else {
+        const dialog = wrapper.getComponent(LinkHelperStub).vm as unknown as { showChange: ReturnType<typeof vi.fn> };
+        expect(dialog.showChange).toHaveBeenCalledWith(shown, moved);
+      }
+      wrapper.unmount();
+    }
   });
 
   it('saves the switch of the underlines as a preference of the user', async () => {

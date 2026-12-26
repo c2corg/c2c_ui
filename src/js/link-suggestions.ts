@@ -16,6 +16,12 @@ export type EditorSuggestion = {
   target: MatchedDocument;
 };
 
+/**
+ * A text as a textarea gives it back: its line ends are \n. Many stored texts have \r\n, and a position counted with
+ * them is not that of the same words in the textarea. A field without text is null in the API, empty in a textarea
+ */
+export const textareaText = (text: string | null | undefined) => (text ?? '').replace(/\r\n?/g, '\n');
+
 const SURROGATES = /[\uD800-\uDFFF]/;
 
 /** The index in a string (UTF-16 units) of a position the API counts in characters (code points) */
