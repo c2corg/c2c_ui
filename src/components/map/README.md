@@ -61,7 +61,9 @@ anchors.lines)`) and the sheet of the map (`OverlaySheet`: the cards of the over
   bulletins and the points of the track editor are over them; a marker under a name keeps its clicks and hovers); one
   vector map is on the map at a time, that one or a national one of the 3D view. The relief is the app's: a hillshade
   and the slopes, moved to the `c2c-relief` anchor of the style (`arrangeRelief()`); with slopes, the grey map stops
-  there too, but the published style draws the sea under that anchor, so the sea is greyed (lakes are not). While the
+  there too, but the published style draws the sea under that anchor, so the sea is greyed (lakes are not). The contour
+  lines the style leaves out are added at its `c2c-contours` anchor (`map-contours.ts`): computed in a worker of
+  `maplibre-contour` from our terrain tiles, without the Mapterhorn fallback (a zoom below where ours stop). While the
   style loads, the raster map shown before stays (OpenTopoMap at first), and OpenTopoMap is shown if it does not come.
   Its settings (Base, Ski, Hike, MTB) are part of the id in the URL (`?layer=camptopo-ski`). While slopes are shown it
   is on Ski, unless the user chooses another setting for that time; the URL and the device keep the user's own. In 3D,

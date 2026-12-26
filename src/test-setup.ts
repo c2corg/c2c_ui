@@ -4,7 +4,7 @@ import { format } from 'node:util';
 
 import { config } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
-import { afterEach, beforeEach } from 'vitest';
+import { vi, afterEach, beforeEach } from 'vitest';
 import { type App, camelize, capitalize, defineComponent, h } from 'vue';
 
 beforeEach(() => {
@@ -99,3 +99,13 @@ afterEach(() => {
     throw new Error(`Unexpected warnings:\n\n${messages}`);
   }
 });
+
+// maplibre-contour builds its worker from a Blob as it is imported, which jsdom cannot read (map-contours.ts)
+vi.mock('maplibre-contour', () => ({
+  default: {
+    DemSource: class {
+      setupMaplibre() {}
+      contourProtocolUrl = () => 'dem-contour://{z}/{x}/{y}';
+    },
+  },
+}));
