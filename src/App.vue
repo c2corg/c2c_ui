@@ -617,8 +617,9 @@ html[data-shell='mobile'] {
       background-color: var(--app-dark-surface) !important;
     }
 
-    /* the plain and light tags: --c2c-light, their light palette, is not a token the dark theme changes */
-    .tag:not(.is-primary):not(.is-info):not(.is-success):not(.is-warning):not(.is-danger) {
+    /* the plain and light tags: --c2c-light, their light palette, is not a token the dark theme changes. Not the badges
+       of the sources (SourceBadge.vue): they keep their colors on both themes */
+    .tag:not(.is-primary):not(.is-info):not(.is-success):not(.is-warning):not(.is-danger):not(.source-badge) {
       background: var(--app-dark-surface-raised);
       color: var(--app-dark-text);
     }

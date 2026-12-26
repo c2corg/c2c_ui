@@ -326,7 +326,7 @@
                     <!-- the filters of the page (its own, not the search of its documents): behind the gear -->
                     <template v-if="type === 'outing' || $slots['density-settings']" #settings>
                       <input-checkbox v-if="type === 'outing'" v-model="partnerTracksEnabled" class="mt-2">
-                        <span v-translate>Include partner outings</span>
+                        <span v-translate>Include outings from the web</span>
                       </input-checkbox>
                       <slot v-if="$slots['density-settings']" name="density-settings" :type="type" />
                     </template>

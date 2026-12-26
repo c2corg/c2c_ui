@@ -1,27 +1,48 @@
 <template>
   <!-- the row: its link takes the whole row but the GPX link, a sibling of it (a link cannot hold another) -->
-  <div class="partner-outing-row is-flex has-hover-background" :class="{ 'has-conditions': conditions }">
+  <div
+    class="partner-outing-row is-flex has-hover-background"
+    :class="{ 'has-conditions': conditions, 'is-flowing': flowing }"
+  >
     <component
       :is="isPartner ? 'a' : 'router-link'"
       v-bind="linkProps"
-      class="partner-outing-link has-text-normal is-flex"
+      class="partner-outing-link has-text-normal"
+      :class="{ 'is-flex': !flowing }"
       data-test="outing-link"
     >
       <activities :activities="outing.activities" class="is-size-3 activity-icons" />
       <span class="partner-outing-main">
         <span v-if="isNew" class="tag is-warning is-light outing-new" data-test="new">{{ $gettext('New') }}</span>
-        <span class="outing-title has-text-weight-bold">{{ outing.title }}</span>
-        <span v-if="rating" class="outing-rating"> &bull; {{ rating }}</span>
-        <span v-if="area" class="is-size-7 is-italic outing-area">{{ area.title }}</span>
+        <span class="outing-title has-text-weight-bold" :class="{ 'has-next': rating || area }">{{
+          outing.title
+        }}</span>
+        <!-- flowing, spaces part the items, not margins: a line that wraps starts without an indent -->
+        <template v-if="flowing">{{ ' ' }}</template>
+        <span v-if="rating" class="outing-rating" :class="{ 'has-next': area }">{{
+          flowing ? rating : `• ${rating}`
+        }}</span>
+        <template v-if="flowing">{{ ' ' }}</template>
+        <span v-if="area" class="is-size-7 is-italic outing-area"
+          >{{ area.title }}
+          <fa-icon
+            v-if="flowing && approximate"
+            icon="map-marker-alt"
+            class="outing-approximate"
+            data-test="approximate"
+            :title="$gettext('Approximate location')"
+        /></span>
+        <template v-if="flowing">{{ ' ' }}</template>
         <fa-icon
-          v-if="approximate"
+          v-if="approximate && !(flowing && area)"
           icon="map-marker-alt"
           class="is-size-7 outing-approximate"
           data-test="approximate"
           :title="$gettext('Approximate location')"
         />
-        <span class="is-size-7 outing-credit">{{ credit }}</span>
+        <span v-if="!flowing" class="is-size-7 outing-credit">{{ credit }}</span>
       </span>
+      <template v-if="flowing">{{ ' ' }}</template>
       <span class="outing-side">
         <fa-icon
           v-if="outing.has_track"
@@ -33,7 +54,11 @@
         <source-badge :source="outing.source" :title="outing.credit.site" :site-name="outing.credit.site" />
         <fa-icon v-if="isPartner" icon="external-link-alt" class="external-icon" />
       </span>
+      <!-- flowing, the credit closes the block, under the badge -->
+      <span v-if="flowing && !gpxUrl" class="is-size-7 outing-credit">{{ credit }}</span>
     </component>
+    <!-- flowing, the GPX link ends the line of the credit, then out of the link of the row -->
+    <span v-if="flowing && gpxUrl" class="is-size-7 outing-credit">{{ credit }}</span>
     <a
       v-if="gpxUrl"
       :href="gpxUrl"
@@ -101,9 +126,17 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  // on a phone, no columns: the row flows as one block of text (/metaskirando)
+  flowOnMobile: {
+    type: Boolean,
+    default: false,
+  },
 });
 
-const { $gettext } = useGlobalProperties();
+const globals = useGlobalProperties();
+const { $gettext } = globals;
+
+const flowing = computed(() => props.flowOnMobile && globals.$screen.isMobile);
 
 const conditions = computed(() => (props.showConditions ? outingConditions(props.outing) : null));
 const unfolded = ref(false);
@@ -256,5 +289,75 @@ const credit = computed(() => {
 .outing-conditions-more {
   margin-left: 0.25em;
   font-weight: bold;
+}
+
+/* flowing: the icons, title, rating, area and badge are one text over the whole width, wrapping where it has to; the
+   credit is under it, followed by the GPX link */
+.partner-outing-row.is-flowing {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+.partner-outing-row.is-flowing .partner-outing-link {
+  flex-basis: 100%;
+}
+
+.is-flowing .activity-icons {
+  display: inline-flex;
+  vertical-align: middle;
+  margin-right: 0.3em;
+  font-size: var(--c2c-size-4) !important;
+}
+
+.is-flowing .partner-outing-main {
+  display: inline;
+  padding: 0;
+}
+
+.is-flowing .outing-new {
+  margin-right: 0.4em;
+}
+
+/* a bullet ends the item before it, so that no line starts with one */
+.is-flowing .has-next::after {
+  content: '\00a0\2022';
+  font-weight: normal;
+}
+
+.is-flowing .outing-rating {
+  white-space: nowrap;
+}
+
+/* one box with its pin: it goes to the next line as a whole, and wraps only when longer than a line */
+.is-flowing .outing-area {
+  display: inline-block;
+}
+
+/* its bullet is at the end of the item before it */
+.is-flowing .outing-area:before {
+  content: none;
+}
+
+.is-flowing .outing-side {
+  display: inline-flex;
+  vertical-align: middle;
+}
+
+.is-flowing .outing-credit {
+  display: block;
+}
+
+/* the credit leaves room for the GPX link beside it */
+.partner-outing-row.is-flowing > .outing-credit {
+  max-width: calc(100% - 5em);
+  padding-bottom: 4px;
+}
+
+.partner-outing-row.is-flowing:has(> .outing-credit) .partner-outing-link {
+  padding-bottom: 0;
+}
+
+.is-flowing .gpx-link {
+  padding-bottom: 4px;
 }
 </style>

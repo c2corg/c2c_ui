@@ -1,5 +1,5 @@
 import { flushPromises, shallowMount } from '@vue/test-utils';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryHistory, createRouter } from 'vue-router';
 
 import RouteView from './RouteView.vue';
@@ -24,10 +24,24 @@ const route = {
 
 const Empty = { render: () => null };
 
+const getRoutes = vi.hoisted(() => vi.fn());
+vi.mock('@/js/apis/partner-outings-service', () => ({ default: { getRoutes } }));
+
+// the text of its author under "External resources", when a test gives some
+let externalResources: string | undefined;
+
 vi.mock('@/js/apis/c2c', () => ({
   default: new Proxy(
     {},
-    { get: () => ({ getCooked: () => new ApiData(Promise.resolve({ data: structuredClone(route) } as never)) }) }
+    {
+      get: () => ({
+        getCooked: () => {
+          const data = structuredClone(route);
+          Object.assign(data.cooked, externalResources ? { external_resources: externalResources } : {});
+          return new ApiData(Promise.resolve({ data } as never));
+        },
+      }),
+    }
   ),
 }));
 
@@ -44,7 +58,15 @@ const mountAt = async (path: string, props = {}) => {
     props,
     global: {
       plugins: [router],
-      stubs: { LoadingNotification: true, FieldView: true, LabelValue: false, EditLink: true, RouterLink: true },
+      stubs: {
+        LoadingNotification: true,
+        FieldView: true,
+        LabelValue: false,
+        EditLink: true,
+        RouterLink: true,
+        MarkdownSection: false,
+        AccordionItem: { template: '<div><slot name="title" /><slot name="content" /></div>' },
+      },
       config: {
         globalProperties: {
           $gettext: (s: string) => s,
@@ -69,7 +91,14 @@ const mountAt = async (path: string, props = {}) => {
   return wrapper;
 };
 
+const topo = (id: string, title: string, url: string) => ({ id, title, url, credit: { site: 'Skitour' } });
+
 describe('RouteView', () => {
+  beforeEach(() => {
+    externalResources = undefined;
+    getRoutes.mockReset().mockResolvedValue({ total: 0, items: [] });
+  });
+
   it('shows the public transport box on screen, but does not print it', async () => {
     const box = (await mountAt('/routes/12/fr')).findComponent(TransportsBox);
 
@@ -92,5 +121,60 @@ describe('RouteView', () => {
     const field = wrapper.findAllComponents(LabelValue).find((label) => label.props('label') === 'durations');
 
     expect(field?.text()).toBe(`durations ${text}`);
+  });
+
+  describe('similar topos of other sites', () => {
+    const topos = {
+      total: 2,
+      items: [
+        topo('skitour:11', 'Versant Sud', 'https://skitour.fr/topos/11'),
+        topo('gulliver:2', 'Parete nord', 'https://www.gulliver.it/itinerari/parete-nord/'),
+      ],
+    };
+
+    it('lists them under the external resources, each linking to its page in a new tab', async () => {
+      getRoutes.mockResolvedValue(topos);
+      externalResources = '<p>A book</p>';
+      const wrapper = await mountAt('/routes/12/fr');
+
+      expect(getRoutes).toHaveBeenCalledWith({ r: 12, limit: 300 }, expect.any(AbortSignal));
+      const block = wrapper.find('[data-test="similar-topos"]');
+      expect(block.text()).toContain('Similar topos found on the web:');
+      expect(block.findAll('a').map((link) => [link.text(), link.attributes()])).toMatchObject([
+        ['Versant Sud', { href: 'https://skitour.fr/topos/11', target: '_blank', rel: 'noopener external' }],
+        ['Parete nord', { href: 'https://www.gulliver.it/itinerari/parete-nord/' }],
+      ]);
+      const section = wrapper.find('.markdown-section:has([data-test="similar-topos"])');
+      expect(section.text()).toContain('external_resources');
+      expect(section.classes()).not.toContain('no-print');
+    });
+
+    it('shows the section for them when the author wrote nothing, not printed then', async () => {
+      getRoutes.mockResolvedValue(topos);
+      const wrapper = await mountAt('/routes/12/fr');
+
+      const section = wrapper.find('.markdown-section:has([data-test="similar-topos"])');
+      expect(section.text()).toContain('external_resources');
+      expect(section.classes()).toContain('no-print');
+    });
+
+    it.each([
+      ['none match', () => getRoutes.mockResolvedValue({ total: 0, items: [] })],
+      ['the API fails', () => getRoutes.mockRejectedValue(new Error('404'))],
+    ])('adds nothing when %s', async (_, answer) => {
+      answer();
+      const wrapper = await mountAt('/routes/12/fr');
+
+      expect(wrapper.find('[data-test="similar-topos"]').exists()).toBe(false);
+      expect(wrapper.text()).not.toContain('external_resources');
+    });
+
+    it('does not ask for them in the printing view', async () => {
+      getRoutes.mockResolvedValue(topos);
+      const wrapper = await mountAt('/routes/print', { draft: structuredClone(route) });
+
+      expect(getRoutes).not.toHaveBeenCalled();
+      expect(wrapper.find('[data-test="similar-topos"]').exists()).toBe(false);
+    });
   });
 });

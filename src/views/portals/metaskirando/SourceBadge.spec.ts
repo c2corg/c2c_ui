@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { shallowMount } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
 
@@ -12,7 +15,7 @@ describe('SourceBadge', () => {
   });
 
   it.each([
-    ['c2c', 'camptocamp.org'],
+    ['c2c', 'camptocamp'],
     ['gipfelbuch', 'Gipfelbuch'],
     ['bivouak', 'Bivouak'],
     ['skitourenportal', 'Skitourenportal'],
@@ -27,6 +30,14 @@ describe('SourceBadge', () => {
     const wrapper = shallowMount(SourceBadge, { props: { source: 'newsite', siteName: 'New Site' } });
     expect(wrapper.text()).toBe('New Site');
     expect(wrapper.classes()).toContain('source-badge--other');
+  });
+
+  // its colours are its own: the dark theme repaints the plain tags (App.vue), not the badges
+  it('is not one of the tags the dark theme repaints', () => {
+    const app = readFileSync(join(__dirname, '../../../App.vue'), 'utf8');
+    const [, selector] = app.match(/^ *(\.tag:not\(\.is-primary\)[^{]*?) *\{/m)!;
+    const wrapper = shallowMount(SourceBadge, { props: { source: 'c2c' } });
+    expect(wrapper.element.matches(selector)).toBe(false);
   });
 
   it('shows the id of an unknown source without a site name', () => {

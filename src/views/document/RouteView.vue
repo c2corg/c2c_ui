@@ -134,7 +134,36 @@
             </template>
           </markdown-section>
 
-          <markdown-section :document="document" :field="fields.external_resources" />
+          <!-- the topos of other sites follow the text, added when the page is shown: not part of the document -->
+          <markdown-section
+            :document="document"
+            :field="fields.external_resources"
+            :class="{ 'no-print': !document.cooked!.external_resources }"
+          >
+            <template v-if="similarTopos.length" #after>
+              <div class="content similar-topos no-print" data-test="similar-topos">
+                <ul>
+                  <li>
+                    {{ $gettext('Similar topos found on the web:') }}
+                    <ul>
+                      <li v-for="topo of similarTopos" :key="topo.id">
+                        <component
+                          :is="topo.url ? 'a' : 'span'"
+                          v-bind="
+                            topo.url
+                              ? { href: topo.url, target: '_blank', rel: 'noopener external', class: 'external-link' }
+                              : {}
+                          "
+                        >
+                          {{ topo.title || $gettext('Route on %{site}', { site: topo.site }) }}
+                        </component>
+                      </li>
+                    </ul>
+                  </li>
+                </ul>
+              </div>
+            </template>
+          </markdown-section>
 
           <div style="clear: both" />
         </div>
@@ -188,6 +217,7 @@ import { getGearArticles } from './utils/gear-articles';
 import type { CrossedArea } from '@/components/map/protection-crossing';
 import type { Route } from '@/js/apis/c2c/schemas';
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import { useSimilarTopos } from '@/views/portals/metaskirando/use-other-sites';
 
 const historyWorthActivities = [
   'snow_ice_mixed',
@@ -203,6 +233,8 @@ const props = defineProps(documentViewProps);
 const { $gettext, $ngettext } = useGlobalProperties();
 const { isPrintingView, promise, documentType, fields, document, version, locale, lang, isEditable } =
   useDocumentView<Route>(props);
+
+const similarTopos = useSimilarTopos(document);
 
 const hasProtectionArea = ref(false);
 // the Biodiv'Sports areas that the route crosses, as its map tells them
@@ -252,6 +284,10 @@ const showMissingHistoryBanner = computed(() => {
   margin-bottom: 1.5rem;
 }
 .automatic-gears {
+  margin-bottom: 1.5rem;
+}
+.similar-topos {
+  clear: both;
   margin-bottom: 1.5rem;
 }
 @media print {
