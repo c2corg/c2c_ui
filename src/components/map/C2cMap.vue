@@ -2828,7 +2828,8 @@ function onPointerOut() {
 }
 
 function openTab(location: RouteLocationRaw) {
-  window.open(window.location.origin + router.resolve(location).href, '_blank');
+  // against the current URL: the href of a hash router (GitHub Pages) is '#/...', without the path of the site
+  window.open(new URL(router.resolve(location).href, window.location.href).href, '_blank');
 }
 
 function openDocument(document: C2cDocument, newTab: boolean) {

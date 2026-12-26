@@ -276,6 +276,22 @@ describe('C2cMap', () => {
       wrapper.unmount();
     });
 
+    it('keeps the path of the site in the URL of the new tab with a hash router', async () => {
+      const { wrapper, map } = await mountMap({ documents: [route, { ...route, document_id: 2 }] });
+      const url = window.location.href;
+      window.history.replaceState(null, '', '/c2c_ui/master/#/metaskirando');
+      vi.spyOn(wrapper.vm.$router, 'resolve').mockReturnValue({ href: '#/routes/2' } as never);
+      const open = vi.spyOn(window, 'open').mockReturnValue(null);
+      map.rendered = [
+        { layer: { id: 'documents-icon' }, geometry: { type: 'Point' }, properties: { key: 'documents:r:2:point' } },
+      ];
+
+      click(map, { ctrlKey: true });
+      expect(open).toHaveBeenCalledWith(`${window.location.origin}/c2c_ui/master/#/routes/2`, '_blank');
+      window.history.replaceState(null, '', url);
+      wrapper.unmount();
+    });
+
     it('opens a new tab with Cmd or Shift too, not with Alt', async () => {
       const { wrapper, map } = await mountMap({ documents: [route, { ...route, document_id: 2 }] });
       const push = vi.spyOn(wrapper.vm.$router, 'push');
