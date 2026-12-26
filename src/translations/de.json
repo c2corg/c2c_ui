@@ -2431,6 +2431,9 @@
     "Total: %{value}": "Gesamt: %{value}",
     "Touch mode: a tap adds a point at the centre of the map; a tapped point follows the map": "Touch-Modus: Ein Tippen fügt einen Punkt in der Kartenmitte hinzu; ein angetippter Punkt folgt der Karte",
     "Trace": "GPS-Track",
+    "Track": {
+      "Map feature": "Strecke"
+    },
     "Track shown on the map": "Auf der Karte angezeigte Route",
     "Track slope": "Neigung des Tracks",
     "Track used": "Spur verwendet",
@@ -2506,6 +2509,7 @@
     "Vertical speed": "Vertikalgeschwindigkeit",
     "Very busy route": "Sehr viel begangene Route",
     "Very complex (steps, narrow sections, ridges...)": "Sehr komplex (Stufen, schmale Abschnitte, Grate …)",
+    "Via ferrata": "Klettersteig",
     "Video player: %{title}": "Videoplayer: %{title}",
     "View all avalanche history": "Gesamte Lawinenhistorie anzeigen",
     "View details": "Details anzeigen",
