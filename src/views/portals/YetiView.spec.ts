@@ -12,14 +12,17 @@ import { httpResponse } from '@/js/apis/http-test-utils';
 import { getPreferences } from '@/js/vue-plugins/local-storage';
 import { useSyncedPreferencesStore } from '@/stores/synced-preferences';
 
-// the query of the page (a route page links to the bulletin of its region)
+// the query of the page (a link to a tab, or to the bulletin of a region), and what the view writes in it
 const routeQuery = vi.hoisted(() => ({ value: {} as Record<string, string> }));
+const replace = vi.hoisted(() => vi.fn());
 vi.mock('vue-router', async (original) => ({
   ...(await original<typeof import('vue-router')>()),
-  useRoute: () => ({ query: routeQuery.value, params: {}, fullPath: '/yeti' }),
+  useRoute: () => ({ name: 'yeti', query: routeQuery.value, params: {}, hash: '', fullPath: '/yeti' }),
+  useRouter: () => ({ replace, currentRoute: { value: {} }, afterEach: () => () => {} }),
 }));
 afterEach(() => {
   routeQuery.value = {};
+  replace.mockReset();
   window.localStorage.clear();
 });
 
@@ -146,6 +149,57 @@ describe('YetiView tabs', () => {
 
     const routeTab = (Yetix.tabs as { id: string; counter?: { text: unknown } }[]).find((tab) => tab.id === 'route');
     expect(routeTab?.counter?.text).toBe(1);
+  });
+});
+
+describe('YetiView tab in the URL', () => {
+  const activeTabId = () => (Yetix.tabs as { id: string }[])[Yetix.activeTab].id;
+  const writtenQuery = () => replace.mock.lastCall?.[0].query;
+
+  it('opens the tab of a shared link', () => {
+    routeQuery.value = { tab: 'meteo' };
+    mountView();
+
+    expect(activeTabId()).toBe('meteo');
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it('opens the first tab for an unknown one', () => {
+    routeQuery.value = { tab: 'nope' };
+    mountView();
+
+    expect(activeTabId()).toBe('layer');
+  });
+
+  it('writes the tab chosen, keeping the rest of the query', async () => {
+    routeQuery.value = { bbox: '1,2,3,4' };
+    mountView();
+
+    Yetix.setActiveTab(1);
+    await flushPromises();
+
+    expect(writtenQuery()).toEqual({ bbox: '1,2,3,4', tab: 'risk' });
+  });
+
+  it('writes nothing for the first tab', async () => {
+    routeQuery.value = { tab: 'risk' };
+    mountView();
+
+    Yetix.setActiveTab(0);
+    await flushPromises();
+
+    expect(writtenQuery()).toEqual({});
+  });
+
+  it('writes the region of the bulletin whose tab is open', async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    routeQuery.value = { tab: 'risk' };
+    mountView();
+
+    Yetix.setSelectedBulletin({ regionId: 'FR-03', name: 'Mont Blanc' });
+    await flushPromises();
+
+    expect(writtenQuery()).toEqual({ bulletin: 'FR-03' });
   });
 });
 

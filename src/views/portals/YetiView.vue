@@ -137,7 +137,7 @@ import {
   useTemplateRef,
   watch,
 } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 
 import YetiArticle from '@/components/yeti/Article.vue';
 import BulletinDetail from '@/components/yeti/BulletinDetail.vue';
@@ -156,6 +156,7 @@ import http, { type HttpError, type HttpResponse } from '@/js/apis/http';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { type Extent, extentToLonLat } from '@/js/geo/projection';
 import { scrollBehavior } from '@/js/reduced-motion';
+import { replaceRoute } from '@/js/replace-route';
 import { getPreferences } from '@/js/vue-plugins/local-storage';
 import { useSyncedPreferencesStore } from '@/stores/synced-preferences';
 
@@ -358,11 +359,38 @@ yetixEvents.all.clear();
 // build tabs: here, after setDefault() resets them, then on each change of localTabs
 Yetix.setTabs(localTabs.value);
 
-// opened from the avalanche box of a route page (?bulletin=FR-03): the bulletin of its region, in its tab
-const linkedBulletin = useRoute().query.bulletin;
+// The open tab is in the URL, for a link to share it: ?tab=meteo, or ?bulletin=FR-03 for the tab of a bulletin, which
+// the avalanche box of a route page links to as well. Neither for the first tab
+const route = useRoute();
+const router = useRouter();
+
+const linkedBulletin = route.query.bulletin;
 if (typeof linkedBulletin === 'string' && /^[A-Z]{2}(-[A-Za-z0-9-]+)?$/.test(linkedBulletin)) {
   Yetix.setSelectedBulletin({ regionId: linkedBulletin, name: '' });
+  Yetix.setTabs(localTabs.value);
 }
+const linkedTab = selectedBulletin.value ? 'bulletin' : route.query.tab;
+const linkedTabIndex = localTabs.value.findIndex((tab) => tab.id === linkedTab);
+Yetix.setActiveTab(Math.max(linkedTabIndex, 0));
+
+const tabQuery = computed(() => {
+  const id = localTabs.value[Yetix.activeTab]?.id;
+  return {
+    tab: id === 'layer' || id === 'bulletin' ? undefined : id,
+    bulletin: id === 'bulletin' ? selectedBulletin.value?.regionId : undefined,
+  };
+});
+
+// also after another navigation of this page dropped them from the URL (the link back from the FAQ)
+function writeTabToUrl() {
+  // leaving for another page: its URL is not ours
+  if (route.name !== 'yeti') return;
+  const { tab, bulletin } = tabQuery.value;
+  if (route.query.tab === tab && route.query.bulletin === bulletin) return;
+  // the map may write its view at the same time
+  void replaceRoute(router, { query: { ...route.query, tab, bulletin }, hash: route.hash }, writeTabToUrl);
+}
+watch([() => tabQuery.value.tab, () => tabQuery.value.bulletin, () => route.query], writeTabToUrl);
 
 onMounted(() => {
   check();
