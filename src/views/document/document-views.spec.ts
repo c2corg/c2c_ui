@@ -14,6 +14,7 @@ import ProfileView from './ProfileView.vue';
 import RouteView from './RouteView.vue';
 import WaypointView from './WaypointView.vue';
 import XreportView from './XreportView.vue';
+import MapBox from './utils/boxes/MapBox.vue';
 
 import { ApiData } from '@/js/apis/BaseApi';
 import { documentPathPrefix } from '@/js/document-paths';
@@ -76,6 +77,41 @@ afterEach(() => {
   document.head.innerHTML = '';
 });
 
+const mountView = async (type: string, view: Component, fields: object = {}) => {
+  api.getCooked.mockImplementation(() => response({ ...documentOf(type), ...fields }));
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: `${documentPathPrefix(type)}/:id(\\d+)/:lang?/:title?`, name: type, component: Empty }],
+  });
+  await router.push(`${documentPathPrefix(type)}/12/fr`);
+
+  const wrapper = shallowMount(view, {
+    global: {
+      plugins: [router],
+      components: globalComponents,
+      renderStubDefaultSlot: true,
+      config: {
+        globalProperties: {
+          $gettext: (s: string) => s,
+          $screen: { isMobile: false },
+          $filters: { uppercaseFirstLetter: (s: string) => s },
+          $language: { current: 'fr', getIsoLanguageTerritory: (lang: string) => lang },
+          $user: { isLogged: false, isModerator: false },
+          $imageViewer: { clear: vi.fn() },
+          $documentUtils: {
+            getDocumentTitle: () => 'Mont Blanc',
+            getLocaleSmart: (doc: { cooked: object }) => doc.cooked,
+            hasRating: () => false,
+          },
+        } as never,
+      },
+      directives: { translate: {} },
+    },
+  });
+  await flushPromises();
+  return wrapper;
+};
+
 describe('document views', () => {
   it.each([
     ['area', AreaView],
@@ -89,38 +125,8 @@ describe('document views', () => {
     ['waypoint', WaypointView],
     ['xreport', XreportView],
   ])('%s view renders its document', async (type, view) => {
-    api.getCooked.mockImplementation(() => response(documentOf(type)));
-    const router = createRouter({
-      history: createMemoryHistory(),
-      routes: [{ path: `${documentPathPrefix(type)}/:id(\\d+)/:lang?/:title?`, name: type, component: Empty }],
-    });
-    await router.push(`${documentPathPrefix(type)}/12/fr`);
     const errors = vi.spyOn(console, 'warn');
-
-    const wrapper = shallowMount(view as Component, {
-      global: {
-        plugins: [router],
-        components: globalComponents,
-        renderStubDefaultSlot: true,
-        config: {
-          globalProperties: {
-            $gettext: (s: string) => s,
-            $screen: { isMobile: false },
-            $filters: { uppercaseFirstLetter: (s: string) => s },
-            $language: { current: 'fr', getIsoLanguageTerritory: (lang: string) => lang },
-            $user: { isLogged: false, isModerator: false },
-            $imageViewer: { clear: vi.fn() },
-            $documentUtils: {
-              getDocumentTitle: () => 'Mont Blanc',
-              getLocaleSmart: (doc: { cooked: object }) => doc.cooked,
-              hasRating: () => false,
-            },
-          } as never,
-        },
-        directives: { translate: {} },
-      },
-    });
-    await flushPromises();
+    const wrapper = await mountView(type, view as Component);
 
     expect(api.getCooked).toHaveBeenCalledWith(12, 'fr');
     expect(wrapper.html()).not.toBe('');
@@ -129,5 +135,17 @@ describe('document views', () => {
       /was accessed during render|Failed to resolve component/.test(String(message))
     );
     expect(missing).toEqual([]);
+  });
+
+  it.each([
+    ['image', ImageView],
+    ['xreport', XreportView],
+  ])('%s view shows a map for a document with a position only', async (type, view) => {
+    const hasMap = async (geometry: object | null) =>
+      (await mountView(type, view as Component, { geometry })).findComponent(MapBox).exists();
+
+    expect(await hasMap({ geom: '{"type":"Point","coordinates":[730000,5750000]}' })).toBe(true);
+    expect(await hasMap({ geom: null })).toBe(false);
+    expect(await hasMap(null)).toBe(false);
   });
 });
