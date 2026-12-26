@@ -151,6 +151,8 @@ const total = ref(0);
 // API, so the next page starts that many documents earlier
 const done = reactive(new Set<number>());
 // the changes sent so far, and when they are all saved
+// a change without answer does not hold the list for longer
+const SAVE_WAIT = 5000;
 let changes = 0;
 let saved: Promise<unknown> = Promise.resolve();
 // a page answered after the filters changed is dropped
@@ -159,7 +161,8 @@ const page = shallowRef<ApiData>(load());
 
 function onSaving(change: Promise<unknown>) {
   changes += 1;
-  saved = Promise.allSettled([saved, change]);
+  const tooLong = new Promise((resolve) => setTimeout(resolve, SAVE_WAIT));
+  saved = Promise.allSettled([saved, Promise.race([change, tooLong])]);
 }
 
 /** Waits for the changes being saved, and gives how many were sent */

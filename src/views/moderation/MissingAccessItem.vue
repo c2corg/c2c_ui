@@ -220,6 +220,17 @@ function describe(access: Access) {
 const busy = ref<number | 'dismissal' | null>(null);
 const failed = ref(false);
 
+/** Whether the API refused a link, or its removal, because it is done already (its answer was lost, or by someone else) */
+function isDoneAlready(error: unknown) {
+  const { response } = (error ?? {}) as {
+    response?: { status?: number; data?: { errors?: { description?: unknown }[] } };
+  };
+  const description = response?.status === 400 ? response.data?.errors?.[0]?.description : null;
+  return (
+    description === 'association (or its back-link) exists already' || description === 'association does not exist'
+  );
+}
+
 /** Sends the change, then shows it with `apply`, once saved */
 function save(what: number | 'dismissal', request: () => ApiData, apply: () => void) {
   const send = async () => {
@@ -228,8 +239,12 @@ function save(what: number | 'dismissal', request: () => ApiData, apply: () => v
     try {
       await request();
       apply();
-    } catch {
-      failed.value = true;
+    } catch (error) {
+      if (isDoneAlready(error)) {
+        apply();
+      } else {
+        failed.value = true;
+      }
     } finally {
       busy.value = null;
     }

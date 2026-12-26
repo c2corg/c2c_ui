@@ -211,6 +211,23 @@ describe('MissingAccesses', () => {
     expect(wrapper.findAll('.missing-access')).toHaveLength(4);
   });
 
+  it('does not wait for a change without answer for ever', async () => {
+    const wrapper = await list([missing(1)]);
+    vi.useFakeTimers();
+    try {
+      api.association.create.mockReturnValue(pending().data);
+      await wrapper.find('.link').trigger('click');
+      api.moderator.getMissingAccesses.mockClear();
+      await wrapper.find('.kind-huts').trigger('click');
+      await vi.advanceTimersByTimeAsync(4000);
+      expect(api.moderator.getMissingAccesses).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1500);
+      expect(lastCall()![2].kind).toBe('huts');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('asks the next page again when a change was undone meanwhile', async () => {
     const wrapper = await list([missing(1), missing(2)], 5);
     api.association.create.mockReturnValue(answer({}));
@@ -302,6 +319,27 @@ describe('MissingAccessItem', () => {
     expect(wrapper.find('.failed').exists()).toBe(true);
     expect(wrapper.findAll('.link')).toHaveLength(2);
     expect(wrapper.emitted('done')).toBeUndefined();
+  });
+
+  it('shows as linked an access that the API tells linked already', async () => {
+    const refusal = (description: string) =>
+      new ApiData(Promise.reject({ response: { status: 400, data: { errors: [{ description }] } } }));
+    const wrapper = item();
+    api.association.create.mockReturnValue(refusal('association (or its back-link) exists already'));
+    await wrapper.find('.link').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('.failed').exists()).toBe(false);
+    expect(wrapper.emitted('done')).toHaveLength(1);
+
+    api.association.remove.mockReturnValue(refusal('association does not exist'));
+    await wrapper.find('.unlink').trigger('click');
+    await flushPromises();
+    expect(wrapper.emitted('undone')).toHaveLength(1);
+
+    api.association.create.mockReturnValue(refusal('parent document does not exist or is redirected'));
+    await wrapper.find('.link').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('.failed').exists()).toBe(true);
   });
 
   it('proposes another access, only an access', async () => {
