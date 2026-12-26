@@ -54,6 +54,16 @@
               {{ access.title || '#' + access.document_id }}
             </router-link>
             <p class="is-size-7 has-text-grey row-details">{{ describe(access) }}</p>
+            <p v-if="access.outings" class="is-size-7 row-details from-tracks">
+              <fa-icon icon="route" class="mr-1" />
+              <span>{{
+                $ngettext(
+                  'The track of %{n} outing starts or ends nearby',
+                  'The tracks of %{n} outings start or end nearby',
+                  access.outings
+                )
+              }}</span>
+            </p>
             <p v-if="access.access_of" class="is-size-7 row-details access-of">
               <translated-parts :message="$gettext('Access of %{waypoint}')">
                 <template #waypoint>
@@ -95,6 +105,31 @@
           </button>
         </li>
       </ul>
+      <div v-if="tracksWithoutAccess.length && !linked.size" class="to-create">
+        <p>
+          <fa-icon icon="route" class="mr-1" />
+          <strong v-translate>An access may need to be created</strong>
+        </p>
+        <p class="is-size-7">
+          {{ $gettext('No track of the outings starts or ends within 1 km of an access. See where they start:') }}
+        </p>
+        <ul class="is-size-7">
+          <li v-for="outing of tracksWithoutAccess" :key="outing.document_id">
+            <router-link :to="documentRoute('o', outing.document_id)" target="_blank">
+              {{ outing.title || '#' + outing.document_id }}
+            </router-link>
+          </li>
+        </ul>
+        <add-link
+          document-type="waypoint"
+          :query="{ waypoint_type: 'access' }"
+          target="_blank"
+          class="button is-small mt-2 create-access"
+        >
+          <fa-icon icon="plus" class="mr-1" />
+          <span v-translate>Create the access</span>
+        </add-link>
+      </div>
       <button v-if="hiddenCount" type="button" class="button is-small mb-3 more-accesses" @click="allShown = true">
         <fa-icon icon="plus" class="mr-1" />
         <span>{{ $ngettext('%{n} more access', '%{n} more accesses', hiddenCount) }}</span>
@@ -242,12 +277,15 @@ const uses = computed(() => {
 // an access found by its name: no distance
 type Access = Omit<SuggestedAccess, 'geometry'> & { geometry: { geom: string } | null };
 
-// the accesses of its waypoints and the nearest ones, the others of the API when asked
+// the accesses near the tracks of its outings, those of its waypoints and the nearest ones, the others of the API when
+// asked
 const NEAREST_SHOWN = 3;
 const allShown = ref(false);
 const suggestions = computed<Access[]>(() => {
-  const nearest = props.document.suggestions.filter((access) => !access.access_of).slice(0, NEAREST_SHOWN);
-  return props.document.suggestions.filter((access) => allShown.value || access.access_of || nearest.includes(access));
+  const { suggestions } = props.document;
+  const isKnown = (access: Access) => !!access.access_of || !!access.outings;
+  const nearest = suggestions.filter((access) => !isKnown(access)).slice(0, NEAREST_SHOWN);
+  return suggestions.filter((access) => allShown.value || isKnown(access) || nearest.includes(access));
 });
 
 const picked = ref<Access[]>([]);
@@ -260,6 +298,9 @@ const hiddenCount = computed(() => {
   const ids = new Set(accesses.value.map((access) => access.document_id));
   return props.document.suggestions.filter((access) => !ids.has(access.document_id)).length;
 });
+
+// no track of its outings is near an access
+const tracksWithoutAccess = computed(() => props.document.outings_without_access ?? []);
 
 const linked = reactive(new Set<number>());
 // linked by someone else meanwhile: not for this card to undo
@@ -442,6 +483,14 @@ const mapDocuments = computed(() => {
 /* under the name, not under its icon */
 .row-details {
   padding-left: 2em;
+}
+
+.to-create {
+  padding: 0.75rem 1rem;
+  margin-bottom: 0.75rem;
+  border-radius: var(--c2c-radius);
+  background: var(--app-accent-background);
+  color: var(--c2c-text);
 }
 
 /* the same width to link and to undo: the button stays under the pointer */

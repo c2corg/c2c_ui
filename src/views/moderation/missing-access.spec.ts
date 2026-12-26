@@ -7,6 +7,7 @@ import MissingAccessItem from './MissingAccessItem.vue';
 import MissingAccesses from './MissingAccesses.vue';
 
 import TranslatedParts from '@/components/generics/TranslatedParts.vue';
+import AddLink from '@/components/generics/links/AddLink.vue';
 import { ApiData } from '@/js/apis/BaseApi';
 import type { DocumentWithoutAccess, SuggestedAccess } from '@/js/apis/c2c/schemas';
 import { missingAccessesPage } from '@/js/apis/c2c/schemas';
@@ -82,7 +83,9 @@ beforeEach(async () => {
     routes: [
       { path: '/moderation/:tab?', name: 'moderation', component: Empty },
       { path: '/routes/:id/:lang?', name: 'route', component: Empty },
+      { path: '/waypoints/add/:lang', name: 'waypoint-add', component: Empty },
       { path: '/waypoints/:id/:lang?', name: 'waypoint', component: Empty },
+      { path: '/outings/:id/:lang?', name: 'outing', component: Empty },
     ],
   });
   await router.push('/moderation/missing-access');
@@ -90,7 +93,7 @@ beforeEach(async () => {
 
 const global = () => ({
   plugins: [router, documentUtils],
-  components: { TranslatedParts },
+  components: { TranslatedParts, AddLink },
   stubs: {
     FaIcon: true,
     IconDocument: true,
@@ -404,6 +407,38 @@ describe('MissingAccessItem', () => {
     await wrapper.find('.more-accesses').trigger('click');
     expect(titles()).toEqual(listed(100, 101, 102, 103, 104, 105, 106));
     expect(wrapper.find('.more-accesses').exists()).toBe(false);
+  });
+
+  it('shows the access near the tracks of the outings, besides the three nearest', () => {
+    const wrapper = item({
+      suggestions: [access(100, { outings: 2 }), ...[101, 102, 103, 104].map((id) => access(id, { outings: 0 }))],
+      outings_without_access: [],
+    });
+    const rows = wrapper.findAll('.access');
+    expect(rows.map((row) => row.find('a').text())).toEqual([100, 101, 102, 103].map((id) => 'Access ' + id));
+    expect(rows[0]!.find('.from-tracks').text()).toBe('The tracks of 2 outings start or end nearby');
+    expect(rows[1]!.find('.from-tracks').exists()).toBe(false);
+    expect(wrapper.find('.to-create').exists()).toBe(false);
+  });
+
+  it('tells an access may need to be created when no track is near one, until one is linked', async () => {
+    api.association.create.mockReturnValue(answer({}));
+    const wrapper = item({
+      outings_without_access: [
+        { document_id: 7, title: 'Outing' },
+        { document_id: 8, title: null },
+      ],
+    });
+    const links = wrapper.findAll('.to-create li a');
+    expect(links.map((a) => [a.text(), a.attributes('href')])).toEqual([
+      ['Outing', '/outings/7'],
+      ['#8', '/outings/8'],
+    ]);
+    expect(wrapper.find('.create-access').attributes('href')).toBe('/waypoints/add/fr?waypoint_type=access');
+
+    await wrapper.find('.link').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('.to-create').exists()).toBe(false);
   });
 
   it('has no button for more accesses without any', () => {

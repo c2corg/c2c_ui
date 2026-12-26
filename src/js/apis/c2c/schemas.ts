@@ -740,6 +740,8 @@ const suggestedAccess = z.object({
   access_of: z.nullable(
     z.object({ document_id: z.number(), title: z.nullable(z.string()), waypoint_type: z.string() })
   ),
+  // the outings of the route whose track starts, or ends, near it (missing from an older API)
+  outings: z.optional(z.number()),
 });
 
 export type SuggestedAccess = z.input<typeof suggestedAccess>;
@@ -759,6 +761,8 @@ const documentWithoutAccess = z.object({
   uses: z.number(),
   geometry: z.nullable(accessPoint),
   suggestions: z.array(suggestedAccess),
+  // the last outings with a track, when none is near an access: one may need to be created (missing from an older API)
+  outings_without_access: z.optional(z.array(z.object({ document_id: z.number(), title: z.nullable(z.string()) }))),
   // told to need no access
   dismissed: z.nullable(
     z.object({ reason: z.nullable(z.string()), by: z.nullable(deletedDocumentUser), at: z.string() })
