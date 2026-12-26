@@ -458,7 +458,18 @@ function validateNewPassword() {
 
   promise.value = c2c.userProfile
     .validateNewPassword(nonce, password.value)
-    .then(() => router.push({ name: 'auth' }))
+    .then(() => {
+      // the reset opens no session: the user signs in with the new password
+      toast({
+        message: $gettext('Your password has been changed, please sign in.'),
+        type: 'is-primary',
+        duration: 5000,
+        position: 'center',
+        closeOnClick: true,
+      });
+      password.value = '';
+      router.push({ name: 'auth' });
+    })
     .catch((error) => {
       // the API knows no valid nonce like this one: used, expired, or replaced by a more recent request (it keeps one
       // nonce per account). Its 'invalid nonce' would tell the user nothing: explain, and offer a new link instead.

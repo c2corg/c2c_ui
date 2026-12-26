@@ -136,6 +136,22 @@ describe('LoginView', () => {
     const changePasswordForm = (wrapper: Awaited<ReturnType<typeof mountLogin>>['wrapper']) =>
       wrapper.findAll('form')[3];
 
+    it('tells the password is changed, and asks to sign in with it', async () => {
+      vi.spyOn(c2c.userProfile, 'validateNewPassword').mockReturnValue(answer() as never);
+      const toast = vi.spyOn(toasts, 'toast').mockImplementation(() => undefined as never);
+      const { wrapper, router } = await mountLogin('/auth?change_password=nonce');
+
+      await changePasswordForm(wrapper).trigger('submit');
+      await flushPromises();
+
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({ message: 'Your password has been changed, please sign in.' })
+      );
+      expect(router.currentRoute.value.fullPath).toBe('/auth');
+      expect(wrapper.findAll('form')[0].isVisible()).toBe(true);
+      expect(focused).toEqual(['password', 'username']);
+    });
+
     it('explains a link no longer valid, and offers a new one', async () => {
       const error = {
         response: {
