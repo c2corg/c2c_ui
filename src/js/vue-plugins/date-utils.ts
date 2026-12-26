@@ -16,6 +16,7 @@ import 'dayjs/locale/fr';
 import 'dayjs/locale/it';
 import 'dayjs/locale/hu';
 import 'dayjs/locale/zh-cn';
+import 'dayjs/locale/ru';
 import 'dayjs/locale/sl';
 import 'dayjs/locale/en-gb';
 
@@ -26,6 +27,7 @@ dayjs.extend(relativeTime);
 dayjs.extend(utc);
 dayjs.extend(timezone);
 
+// One per file of src/translations: without it, dayjs().locale(undefined) returns the name of a locale, not a date
 const locales: Record<string, string> = {
   ca: 'ca',
   es: 'es',
@@ -34,6 +36,7 @@ const locales: Record<string, string> = {
   fr: 'fr',
   hu: 'hu',
   it: 'it',
+  ru: 'ru',
   sl: 'sl',
   zh_CN: 'zh-cn',
   en: 'en-gb',
@@ -55,6 +58,12 @@ const rangeFormats: Record<string, RangeFormats> = {
   es: dayFirst('D', 'MMM', '[de] ', '[de] '),
   fr: dayFirst('D'),
   it: dayFirst('D'),
+  // "г." (year) follows the year
+  ru: {
+    month: ['D', 'D MMM YYYY [г.]'],
+    year: ['D MMM', 'D MMM YYYY [г.]'],
+    other: ['D MMM YYYY [г.]', 'D MMM YYYY [г.]'],
+  },
   sl: dayFirst('D.'),
   // year first
   eu: {
@@ -118,6 +127,9 @@ const dateUtils = (app: App) => {
             break;
           case 'it':
             formatString = 'dddd D MMMM YYYY';
+            break;
+          case 'ru':
+            formatString = 'dddd, D MMMM YYYY [г.]';
             break;
           case 'hu':
             formatString = 'YYYY. MMMM D., dddd';

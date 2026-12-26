@@ -147,7 +147,6 @@ describe('$language / $gettext', () => {
         }),
       }),
     };
-    vi.spyOn($language, 'getIANALanguageSubtag').mockReturnValue('ru');
     await $language.firstLoad();
     await settle('ru');
 
@@ -399,12 +398,15 @@ describe('$language / $gettext', () => {
 
   it('maps languages to IANA subtags and ISO territories', async () => {
     const { $language } = await installLanguage();
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     expect($language.getIANALanguageSubtag('zh_CN')).toBe('zh');
     expect($language.getIANALanguageSubtag('eu')).toBe('eu');
     expect($language.getIsoLanguageTerritory('en')).toBe('en_UK');
     expect($language.getIsoLanguageTerritory('zh')).toBe('zh_CN');
+    expect($language.getIANALanguageSubtag('ru')).toBe('ru');
+    expect($language.getIsoLanguageTerritory('ru')).toBe('ru_RU');
+    expect(error).not.toHaveBeenCalled();
     expect($language.getIsoLanguageTerritory('xx')).toBe('xx');
   });
 
