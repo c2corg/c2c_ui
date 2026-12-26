@@ -102,6 +102,22 @@ describe('useLinkSuggestions', () => {
     expect(suggestions.forField('remarks')).toEqual([]);
   });
 
+  it('counts the positions in the text of the textarea, whose line ends are \\n, for a text stored with \\r\\n', async () => {
+    const lines = `## Accès\r\n\r\n${TEXT}\r\nFin`;
+    const { suggestions, type } = setup(route({ locales: [{ lang: 'fr', description: lines } as never] }));
+    await vi.advanceTimersByTimeAsync(0);
+    await flushPromises();
+
+    const shown = lines.replaceAll('\r\n', '\n');
+    expect(api.matchLinkSuggestions.mock.calls[0]![0].fields).toEqual({ description: shown });
+    const [suggestion] = suggestions.forField('description');
+    expect(shown.slice(suggestion!.start, suggestion!.end)).toBe('refuge des Écrins');
+
+    // the first edit gives the text back with \n: the suggestion stays
+    await type(shown + '.');
+    expect(suggestions.forField('description')).toEqual([suggestion]);
+  });
+
   it('waits for the document', async () => {
     const { doc } = setup(null);
     await vi.advanceTimersByTimeAsync(10000);

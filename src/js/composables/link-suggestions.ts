@@ -13,7 +13,14 @@ import c2c, { type LinkSuggestionsMatchRequest } from '@/js/apis/c2c';
 import { linkSuggestionsMatched } from '@/js/apis/c2c/schemas';
 import { checkResponse } from '@/js/apis/check-response';
 import constants from '@/js/constants';
-import { fromMatched, namesElsewhere, remap, type EditorSuggestion, type NameElsewhere } from '@/js/link-suggestions';
+import {
+  fromMatched,
+  namesElsewhere,
+  remap,
+  textareaText,
+  type EditorSuggestion,
+  type NameElsewhere,
+} from '@/js/link-suggestions';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 import { useSyncedPreferencesStore } from '@/stores/synced-preferences';
 
@@ -92,13 +99,13 @@ export function useLinkSuggestions(options: {
       (letter.value !== 'c' || options.document.value?.article_type === 'collab')
   );
 
-  // the texts of the language being edited
+  // the texts of the language being edited, as their textareas hold them: the positions are those of the editor
   const texts = computed<Record<string, string>>(() => {
     const locale = options.document.value?.locales?.[0] as Record<string, unknown> | undefined;
     const result: Record<string, string> = {};
     for (const field of TEXT_FIELDS) {
       if (typeof locale?.[field] === 'string') {
-        result[field] = locale[field] as string;
+        result[field] = textareaText(locale[field] as string);
       }
     }
     return result;

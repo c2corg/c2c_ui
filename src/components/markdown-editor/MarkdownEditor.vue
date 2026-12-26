@@ -356,7 +356,14 @@ import { LINK_SUGGESTIONS } from '@/js/composables/link-suggestions';
 import { readVisibleArea, useVisibleArea } from '@/js/composables/visible-area';
 import cooker from '@/js/cooker';
 import type { Image } from '@/js/image-urls';
-import { excerptParts, remap, wikiLinkFor, type EditorSuggestion, type NameElsewhere } from '@/js/link-suggestions';
+import {
+  excerptParts,
+  remap,
+  textareaText,
+  wikiLinkFor,
+  type EditorSuggestion,
+  type NameElsewhere,
+} from '@/js/link-suggestions';
 import { parseSiteDocumentAddress, wikilink, type SiteDocumentAddress } from '@/js/site-links';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
@@ -741,7 +748,7 @@ function changeSuggestion(suggestion: EditorSuggestion) {
 }
 
 // The underlines and the card (docs/link-suggestions.md of v6_api, step 3): the text, as typed
-const text = ref(props.modelValue);
+const text = ref(textareaText(props.modelValue));
 const overlay = useTemplateRef<HTMLElement>('overlay');
 const selectionOverlay = useTemplateRef<HTMLElement>('selectionOverlay');
 const cardElement = useTemplateRef<HTMLElement>('cardElement');
