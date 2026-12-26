@@ -16,6 +16,7 @@ import documentUtils from '@/js/vue-plugins/document-utils';
 const api = vi.hoisted(() => ({
   moderator: { getMissingAccesses: vi.fn(), dismissMissingAccess: vi.fn(), restoreMissingAccess: vi.fn() },
   association: { create: vi.fn(), remove: vi.fn() },
+  route: { getCooked: vi.fn() },
   waypoint: { getCooked: vi.fn() },
   // the titles in the language of the user
   getApiLang: (lang: string) => lang,
@@ -56,6 +57,19 @@ const missing = (id: number, extra: Partial<DocumentWithoutAccess> = {}): Docume
   dismissed: null,
   ...extra,
 });
+
+// jsdom has none: called by the tests, once they have set the heights
+let resized: () => void = () => undefined;
+vi.stubGlobal(
+  'ResizeObserver',
+  class {
+    constructor(callback: () => void) {
+      resized = callback;
+    }
+    observe() {}
+    disconnect() {}
+  }
+);
 
 const Empty = { render: () => null };
 
@@ -416,8 +430,6 @@ describe('MissingAccessItem', () => {
   });
 
   it('shows the access description of a hut when asked, in another language if needed', async () => {
-    expect(item().find('.show-description').exists()).toBe(false);
-
     api.waypoint.getCooked.mockImplementation((id: number, lang: string) =>
       answer({ cooked: { lang, access: lang === 'it' ? '<p>Da Courmayeur</p>' : null }, available_langs: ['fr', 'it'] })
     );
@@ -425,14 +437,46 @@ describe('MissingAccessItem', () => {
     expect(api.waypoint.getCooked).not.toHaveBeenCalled();
     await wrapper.find('.show-description').trigger('click');
     await flushPromises();
-    expect(wrapper.find('.hut-access [lang=it]').text()).toBe('<p>Da Courmayeur</p>');
+    expect(wrapper.find('.document-text [lang=it]').text()).toBe('<p>Da Courmayeur</p>');
 
     // hidden, then shown again: not loaded again
     const calls = api.waypoint.getCooked.mock.calls.length;
     await wrapper.find('.show-description').trigger('click');
-    expect(wrapper.find('.hut-access').attributes('style')).toContain('display: none');
+    expect(wrapper.find('.document-text').attributes('style')).toContain('display: none');
     await wrapper.find('.show-description').trigger('click');
     expect(api.waypoint.getCooked).toHaveBeenCalledTimes(calls);
+  });
+
+  it('shows the start of the description of a route, and the rest when asked', async () => {
+    api.route.getCooked.mockReturnValue(
+      answer({ cooked: { lang: 'fr', description: 'Se garer' }, available_langs: [] })
+    );
+    const wrapper = item();
+    expect(wrapper.find('.show-description').text()).toBe('description');
+    await wrapper.find('.show-description').trigger('click');
+    await flushPromises();
+    expect(api.route.getCooked).toHaveBeenCalledWith(1, 'fr');
+    const box = wrapper.find('.document-text .text');
+    expect(box.text()).toBe('Se garer');
+    expect(wrapper.find('.show-more').exists()).toBe(false);
+
+    const heights = (clientHeight: number, scrollHeight: number) => {
+      Object.defineProperties(box.element, {
+        clientHeight: { value: clientHeight, configurable: true },
+        scrollHeight: { value: scrollHeight, configurable: true },
+      });
+      resized();
+      return wrapper.vm.$nextTick();
+    };
+    await heights(150, 900);
+    expect(box.classes()).toContain('is-faded');
+    await wrapper.find('.show-more').trigger('click');
+    expect(box.classes()).not.toContain('is-clamped');
+    // all of it is shown: "Show less" stays
+    await heights(900, 900);
+    expect(wrapper.find('.show-more').text()).toBe('Show less');
+    await wrapper.find('.show-more').trigger('click');
+    expect(box.classes()).toContain('is-clamped');
   });
 
   it('tells a hut without access description from one not loaded', async () => {
@@ -440,7 +484,7 @@ describe('MissingAccessItem', () => {
       const wrapper = item({ document_type: 'w', waypoint_type: 'hut' });
       await wrapper.find('.show-description').trigger('click');
       await flushPromises();
-      return wrapper.find('.hut-access').text();
+      return wrapper.find('.document-text').text();
     };
     api.waypoint.getCooked.mockReturnValue(answer({ cooked: { lang: 'fr', access: null }, available_langs: ['fr'] }));
     expect(await open()).toContain('no access description');

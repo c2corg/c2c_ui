@@ -125,24 +125,30 @@
         <span v-translate>No access needed</span>
       </button>
       <button
-        v-if="document.waypoint_type === 'hut'"
         type="button"
         class="button is-small show-description"
         :aria-expanded="!!descriptionShown"
         @click="descriptionShown = !descriptionShown"
       >
         <fa-icon icon="file-lines" class="mr-1" />
-        <span v-translate>Access description</span>
+        <span>
+          {{
+            document.document_type === 'r'
+              ? $filters.uppercaseFirstLetter($gettext('description'))
+              : $gettext('Access description')
+          }}
+        </span>
       </button>
     </div>
 
     <p v-if="failed" class="help is-danger failed" role="alert" v-translate>The change could not be saved.</p>
 
-    <hut-access-text
+    <document-text
       v-if="descriptionShown !== null"
       v-show="descriptionShown"
       class="mt-3"
       :document-id="document.document_id"
+      :document-type="document.document_type"
     />
 
     <div v-if="searching && !dismissal" class="mt-3 other-access">
@@ -190,7 +196,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, shallowRef, watch } from 'vue';
 
-import HutAccessText from './HutAccessText.vue';
+import DocumentText from './DocumentText.vue';
 import { documentRoute, documentTitle } from './deleted-documents';
 
 // imported under another name: the template would resolve <activities> to a prop of the same name
@@ -365,7 +371,7 @@ watch(
   (hasLeft) => (hasLeft ? emit('done') : emit('undone'))
 );
 
-// the access description of a hut, null until asked: loaded once
+// the description of the route, or the access one of the hut, null until asked: loaded once
 const descriptionShown = ref<boolean | null>(null);
 
 // the document and the accesses on a map, asked: a map for each document of the list would be too much
