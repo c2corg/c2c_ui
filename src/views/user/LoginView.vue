@@ -416,7 +416,8 @@ function openPageAfterSignIn() {
   // sends it back to return_path - provided the forum lists this host in
   // discourse_connect_allowed_redirect_domains, else it lands on the forum.
   mode.value = 'forum';
-  const returnPath = new URL(target, window.location.origin).href;
+  // against the current URL, not the origin: the href of a hash router is '#/...'
+  const returnPath = new URL(target, window.location.href).href;
   window.location.href = `${config.urls.forum}/session/sso?return_path=${encodeURIComponent(returnPath)}`;
 }
 
