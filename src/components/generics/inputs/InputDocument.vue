@@ -116,7 +116,11 @@
                     :document-type="document.type == 'u' ? 'profile' : 'area'"
                   />
                 </template>
-                <activities v-else-if="document.activities" :activities="document.activities" />
+                <activities
+                  v-else-if="document.activities"
+                  :activities="document.activities"
+                  class="has-text-secondary"
+                />
                 <icon-waypoint-type v-else-if="document.waypoint_type" :waypoint-type="document.waypoint_type" />
               </div>
             </component>

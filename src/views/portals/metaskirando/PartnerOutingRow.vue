@@ -11,7 +11,7 @@
       :class="{ 'is-flex': !flowing }"
       data-test="outing-link"
     >
-      <activities :activities="outing.activities" class="is-size-3 activity-icons" />
+      <activities :activities="outing.activities" class="is-size-3 has-text-secondary activity-icons" />
       <span class="partner-outing-main">
         <span v-if="isNew" class="tag is-warning is-light outing-new" data-test="new">{{ $gettext('New') }}</span>
         <span class="outing-title has-text-weight-bold" :class="{ 'has-next': rating || area }">{{
