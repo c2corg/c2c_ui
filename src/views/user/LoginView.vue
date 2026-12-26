@@ -329,11 +329,13 @@ function load() {
       router.push({ name: 'home' });
     });
   } else if (query.validate_register_email) {
-    // after account creation
+    // after account creation: the link of the email signs the user in, on the forum too, as the sign in form does.
+    // Another account already signed in here stays so: its forum session is open, nothing more to do.
     mode.value = 'validateAccountCreation';
-    promise.value = c2c.userProfile
+    const alreadySignedIn = $user.isLogged;
+    promise.value = $user
       .validateRegisterEmail(query.validate_register_email)
-      .then(() => router.push({ name: 'home' }));
+      .then(() => (alreadySignedIn ? router.push({ name: 'home' }) : openPageAfterSignIn()));
   } else if (route.name === 'auth-sso' && query.sso && $user.isLogged) {
     // already logged in (e.g. sent here by onSuccessSigin() below): answer
     // the forum's SSO handshake without asking for the password again. On
@@ -392,6 +394,11 @@ function onSuccessSigin(data: { data: { redirect?: string } }) {
     return;
   }
 
+  openPageAfterSignIn();
+}
+
+// open the page asked for, through the forum to open its session as well
+function openPageAfterSignIn() {
   const target = router.resolve(pageOfThisSite(to?.query?.redirect)).href;
 
   // The forum sends the browser back only to the hosts of its own site (see isForumSite): elsewhere (a dev server on

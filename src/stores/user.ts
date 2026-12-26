@@ -3,7 +3,7 @@ import { defineStore } from 'pinia';
 import { computed, ref, watch } from 'vue';
 
 import c2c from '@/js/apis/c2c';
-import type { UiPreferences } from '@/js/apis/c2c/schemas';
+import type { LoginResponse, UiPreferences } from '@/js/apis/c2c/schemas';
 import type { SessionRefusal } from '@/js/apis/c2c/session-refusal';
 import forum from '@/js/apis/forum';
 import trackingService from '@/js/apis/tracking-service';
@@ -179,6 +179,24 @@ export const useUserStore = defineStore('user', () => {
     preferences.set(config.urls.api, Object.fromEntries(STORED_FIELDS.map((field) => [field, stored[field].value])));
   }
 
+  // Open the session of an answer of the API: its token, the user, their language and preferences
+  function openSession(data: LoginResponse, rememberMe: boolean) {
+    lang.value = data.lang;
+    token.value = data.token;
+    roles.value = data.roles;
+    id.value = data.id;
+    userName.value = data.username;
+    name.value = data.name;
+    forumUsername.value = data.forum_username;
+    expire.value = data.expire;
+    remember.value = rememberMe;
+    sessionEnded.value = null;
+
+    language.setCurrent(lang.value);
+    commitToLocalStorage();
+    tellAccountPreferences(data.ui_preferences, true);
+  }
+
   // ApiData: the request, thenable; its then() returns the request itself, not the callback's promise
   function signIn(
     username: string,
@@ -189,22 +207,18 @@ export const useUserStore = defineStore('user', () => {
     rememberMe = true
   ) {
     return c2c.userProfile.login(username, password, acceptTos, sso, sig, rememberMe).then((response) => {
-      const { data } = response;
-      lang.value = data.lang;
-      token.value = data.token;
-      roles.value = data.roles;
-      id.value = data.id;
-      userName.value = data.username;
-      name.value = data.name;
-      forumUsername.value = data.forum_username;
-      expire.value = data.expire;
-      remember.value = rememberMe;
-      sessionEnded.value = null;
+      openSession(response.data, rememberMe);
+      return response;
+    });
+  }
 
-      language.setCurrent(lang.value);
-      commitToLocalStorage();
-      tellAccountPreferences(data.ui_preferences, true);
-
+  // Validate a new account with the code of the registration email: the API signs its user in, remembered as the sign in
+  // form does by default. A session already open in this browser (another account) is kept.
+  function validateRegisterEmail(nonce: string) {
+    return c2c.userProfile.validateRegisterEmail(nonce).then((response) => {
+      if (!isLogged.value) {
+        openSession(response.data, true);
+      }
       return response;
     });
   }
@@ -319,6 +333,7 @@ export const useUserStore = defineStore('user', () => {
     onAccountPreferences,
     renewIfNeeded,
     signIn,
+    validateRegisterEmail,
     signout,
     updateAccount,
     saveLangPreference,

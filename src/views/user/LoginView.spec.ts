@@ -6,6 +6,8 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 import LoginView from './LoginView.vue';
 
 import c2c from '@/js/apis/c2c';
+import config from '@/js/config';
+import * as forumSite from '@/js/forum-site';
 import * as toasts from '@/js/toast';
 
 // the names of the fields focused
@@ -36,6 +38,10 @@ const BaseForm = defineComponent({
 });
 
 enableAutoUnmount(afterEach);
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 const mountLogin = async (path: string, $user: object = { isLogged: false }) => {
   const router = createRouter({
@@ -171,6 +177,41 @@ describe('LoginView', () => {
 
       expect(wrapper.find('.invalid-reset-link').isVisible()).toBe(false);
       expect(changePasswordForm(wrapper).isVisible()).toBe(true);
+    });
+  });
+
+  describe('validation of a new account', () => {
+    const path = '/auth?validate_register_email=nonce';
+
+    it('signs in with the link of the email, then opens the home page', async () => {
+      const $user = { isLogged: false, validateRegisterEmail: vi.fn(() => Promise.resolve({ data: {} })) };
+      const { router } = await mountLogin(path, $user);
+
+      expect($user.validateRegisterEmail).toHaveBeenCalledExactlyOnceWith('nonce');
+      expect(router.currentRoute.value.path).toBe('/');
+    });
+
+    it('opens the forum session too, on the site of the forum', async () => {
+      vi.spyOn(forumSite, 'isForumSite').mockReturnValue(true);
+      const location = { href: '', hostname: 'www.camptocamp.org', origin: 'https://www.camptocamp.org' };
+      vi.stubGlobal('location', location);
+      const $user = { isLogged: false, validateRegisterEmail: vi.fn(() => Promise.resolve({ data: {} })) };
+
+      await mountLogin(path, $user);
+
+      expect(location.href).toBe(
+        `${config.urls.forum}/session/sso?return_path=${encodeURIComponent('https://www.camptocamp.org/')}`
+      );
+    });
+
+    it('opens the home page only when an account is already signed in', async () => {
+      const isForumSite = vi.spyOn(forumSite, 'isForumSite').mockReturnValue(true);
+      const $user = { isLogged: true, validateRegisterEmail: vi.fn(() => Promise.resolve({ data: {} })) };
+
+      const { router } = await mountLogin(path, $user);
+
+      expect(isForumSite).not.toHaveBeenCalled();
+      expect(router.currentRoute.value.path).toBe('/');
     });
   });
 

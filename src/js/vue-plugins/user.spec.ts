@@ -7,6 +7,7 @@ vi.mock('@/js/apis/c2c', () => ({
     onSessionRefused: vi.fn(),
     userProfile: {
       login: vi.fn(),
+      validateRegisterEmail: vi.fn(),
       logout: vi.fn(),
       renew: vi.fn(),
       update_preferred_language: vi.fn(),
@@ -158,6 +159,40 @@ describe('$user', () => {
     expect(c2c.userProfile.login).toHaveBeenCalledWith('alice', 'secret', true, undefined, undefined, false);
     expect($user.remember).toBe(false);
     expect(stored().remember).toBe(false);
+  });
+
+  it('signs in the user of a new account, validated with the link of its email', async () => {
+    const { $user, c2c, stored } = await installUser();
+    vi.mocked(c2c.userProfile.validateRegisterEmail).mockResolvedValue(loginResponse as never);
+
+    await $user.validateRegisterEmail('nonce');
+
+    expect(c2c.userProfile.validateRegisterEmail).toHaveBeenCalledWith('nonce');
+    expect($user.isLogged).toBe(true);
+    expect($user.id).toBe(42);
+    expect(c2c.setAuthorizationToken).toHaveBeenLastCalledWith('jwt-token');
+    expect(stored()).toMatchObject({ token: 'jwt-token', userName: 'alice', remember: true });
+  });
+
+  it('keeps the session open when the link validates another account', async () => {
+    await storeSession({ ...session, id: 7, userName: 'bob' });
+    const { $user, c2c, stored } = await installUser();
+    vi.mocked(c2c.userProfile.validateRegisterEmail).mockResolvedValue(loginResponse as never);
+
+    await $user.validateRegisterEmail('nonce');
+
+    expect($user.id).toBe(7);
+    expect($user.token).toBe('stored-token');
+    expect(stored()).toMatchObject({ token: 'stored-token', userName: 'bob' });
+  });
+
+  it('stays signed out when the link of the email is refused', async () => {
+    const { $user, c2c } = await installUser();
+    vi.mocked(c2c.userProfile.validateRegisterEmail).mockRejectedValue(new Error('invalid nonce'));
+
+    await expect($user.validateRegisterEmail('nonce')).rejects.toThrow('invalid nonce');
+
+    expect($user.isLogged).toBe(false);
   });
 
   it('remembers a session stored before "remember me" was asked', async () => {
