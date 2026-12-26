@@ -84,19 +84,19 @@ async function createContourTiles(): Promise<string> {
 export async function withContours(campTopo: CampTopo): Promise<CampTopo> {
   const at = campTopo.layers.findIndex((layer) => layer.id === CONTOURS_ANCHOR);
   if (at < 0) return campTopo;
-  let tiles: string;
   try {
-    tiles = await (tilesUrl ??= createContourTiles());
+    const tiles = await (tilesUrl ??= createContourTiles());
+    const contours: SourceSpecification = { type: 'vector', tiles: [tiles], minzoom: MIN_ZOOM, maxzoom: 15 };
+    return {
+      ...campTopo,
+      sources: { ...campTopo.sources, [CONTOURS_SOURCE]: contours },
+      // not toSpliced(), newer than the oldest browsers of .browserslistrc
+      layers: [...campTopo.layers.slice(0, at), ...LAYERS, ...campTopo.layers.slice(at)],
+    };
   } catch (error) {
-    // the map without them; tried again when it is next drawn
+    // an older browser, or the library not downloaded: the map without them, tried again when it is next drawn
     tilesUrl = undefined;
     console.warn(error);
     return campTopo;
   }
-  const contours: SourceSpecification = { type: 'vector', tiles: [tiles], minzoom: MIN_ZOOM, maxzoom: 15 };
-  return {
-    ...campTopo,
-    sources: { ...campTopo.sources, [CONTOURS_SOURCE]: contours },
-    layers: campTopo.layers.toSpliced(at, 0, ...LAYERS),
-  };
 }
