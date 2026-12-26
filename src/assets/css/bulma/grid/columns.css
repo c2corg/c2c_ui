@@ -40,10 +40,6 @@
   width: 40%;
 }
 
-.columns.is-mobile > .column.is-offset-one-quarter {
-  margin-left: 25%;
-}
-
 .columns.is-mobile > .column.is-0 {
   flex: none;
   width: 0%;
@@ -140,9 +136,6 @@
   .column.is-two-fifths {
     flex: none;
     width: 40%;
-  }
-  .column.is-offset-one-quarter {
-    margin-left: 25%;
   }
   .column.is-0 {
     flex: none;
