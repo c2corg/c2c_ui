@@ -14,11 +14,27 @@
       <activities :activities="outing.activities" class="is-size-3 activity-icons" />
       <span class="partner-outing-main">
         <span v-if="isNew" class="tag is-warning is-light outing-new" data-test="new">{{ $gettext('New') }}</span>
-        <span class="outing-title has-text-weight-bold">{{ outing.title }}</span>
-        <span v-if="rating" class="outing-rating"> &bull; {{ rating }}</span>
-        <span v-if="area" class="is-size-7 is-italic outing-area">{{ area.title }}</span>
+        <span class="outing-title has-text-weight-bold" :class="{ 'has-next': rating || area }">{{
+          outing.title
+        }}</span>
+        <!-- flowing, spaces part the items, not margins: a line that wraps starts without an indent -->
+        <template v-if="flowing">{{ ' ' }}</template>
+        <span v-if="rating" class="outing-rating" :class="{ 'has-next': area }">{{
+          flowing ? rating : `• ${rating}`
+        }}</span>
+        <template v-if="flowing">{{ ' ' }}</template>
+        <span v-if="area" class="is-size-7 is-italic outing-area"
+          >{{ area.title }}
+          <fa-icon
+            v-if="flowing && approximate"
+            icon="map-marker-alt"
+            class="outing-approximate"
+            data-test="approximate"
+            :title="$gettext('Approximate location')"
+        /></span>
+        <template v-if="flowing">{{ ' ' }}</template>
         <fa-icon
-          v-if="approximate"
+          v-if="approximate && !(flowing && area)"
           icon="map-marker-alt"
           class="is-size-7 outing-approximate"
           data-test="approximate"
@@ -26,6 +42,7 @@
         />
         <span v-if="!flowing" class="is-size-7 outing-credit">{{ credit }}</span>
       </span>
+      <template v-if="flowing">{{ ' ' }}</template>
       <span class="outing-side">
         <fa-icon
           v-if="outing.has_track"
@@ -38,8 +55,10 @@
         <fa-icon v-if="isPartner" icon="external-link-alt" class="external-icon" />
       </span>
       <!-- flowing, the credit closes the block, under the badge -->
-      <span v-if="flowing" class="is-size-7 outing-credit">{{ credit }}</span>
+      <span v-if="flowing && !gpxUrl" class="is-size-7 outing-credit">{{ credit }}</span>
     </component>
+    <!-- flowing, the GPX link ends the line of the credit, then out of the link of the row -->
+    <span v-if="flowing && gpxUrl" class="is-size-7 outing-credit">{{ credit }}</span>
     <a
       v-if="gpxUrl"
       :href="gpxUrl"
@@ -273,7 +292,7 @@ const credit = computed(() => {
 }
 
 /* flowing: the icons, title, rating, area and badge are one text over the whole width, wrapping where it has to; the
-   credit is under it, and the GPX link, out of the link of the row, on its own line */
+   credit is under it, followed by the GPX link */
 .partner-outing-row.is-flowing {
   flex-wrap: wrap;
   row-gap: 0;
@@ -299,21 +318,46 @@ const credit = computed(() => {
   margin-right: 0.4em;
 }
 
-/* boxes of their own: a line can break before each, and they are spaced */
-.is-flowing .outing-rating,
-.is-flowing .outing-area,
-.is-flowing .outing-approximate {
+/* a bullet ends the item before it, so that no line starts with one */
+.is-flowing .has-next::after {
+  content: '\00a0\2022';
+  font-weight: normal;
+}
+
+.is-flowing .outing-rating {
+  white-space: nowrap;
+}
+
+/* one box with its pin: it goes to the next line as a whole, and wraps only when longer than a line */
+.is-flowing .outing-area {
   display: inline-block;
-  margin-left: 0.4em;
+}
+
+/* its bullet is at the end of the item before it */
+.is-flowing .outing-area:before {
+  content: none;
 }
 
 .is-flowing .outing-side {
   display: inline-flex;
   vertical-align: middle;
-  margin-left: 0.4em;
 }
 
 .is-flowing .outing-credit {
   display: block;
+}
+
+/* the credit leaves room for the GPX link beside it */
+.partner-outing-row.is-flowing > .outing-credit {
+  max-width: calc(100% - 5em);
+  padding-bottom: 4px;
+}
+
+.partner-outing-row.is-flowing:has(> .outing-credit) .partner-outing-link {
+  padding-bottom: 0;
+}
+
+.is-flowing .gpx-link {
+  padding-bottom: 4px;
 }
 </style>

@@ -201,10 +201,10 @@ describe('PartnerOutingRow, new and approximate', () => {
 });
 
 describe('PartnerOutingRow, flowing on a phone', () => {
-  const mountOn = (isMobile: boolean, flowOnMobile = true) =>
+  const mountOn = (isMobile: boolean, flowOnMobile = true, overrides: Partial<PartnerOuting> = {}) =>
     shallowMount(PartnerOutingRow, {
       props: {
-        outing: partnerOuting({ has_track: true, gpx_url: 'https://www.gulliver.it/gpx/1.gpx' }),
+        outing: partnerOuting({ has_track: true, gpx_url: 'https://www.gulliver.it/gpx/1.gpx', ...overrides }),
         isNew: true,
         flowOnMobile,
       },
@@ -215,15 +215,37 @@ describe('PartnerOutingRow, flowing on a phone', () => {
     });
 
   it('ends the block with the credit, under the badge, and keeps the rest of the row', () => {
-    const wrapper = mountOn(true);
+    const wrapper = mountOn(true, true, { gpx_url: null });
     expect(wrapper.classes()).toContain('is-flowing');
     const link = wrapper.find('[data-test="outing-link"]');
     expect(link.classes()).not.toContain('is-flex');
     expect(link.element.lastElementChild!.classList).toContain('outing-credit');
     expect(wrapper.findAll('.outing-credit')).toHaveLength(1);
-    for (const kept of ['[data-test="new"]', '[data-test="track"]', '.external-icon', '[data-test="gpx"]']) {
+    for (const kept of ['[data-test="new"]', '[data-test="track"]', '.external-icon']) {
       expect(wrapper.find(kept).exists()).toBe(true);
     }
+  });
+
+  it('puts the GPX link after the credit, both out of the link of the row', () => {
+    const wrapper = mountOn(true);
+    expect(wrapper.find('[data-test="outing-link"] .outing-credit').exists()).toBe(false);
+    expect(wrapper.findAll('.outing-credit')).toHaveLength(1);
+    const credit = wrapper.find('.partner-outing-row > .outing-credit');
+    expect(credit.element.nextElementSibling!.getAttribute('data-test')).toBe('gpx');
+  });
+
+  it('ends each item with the bullet of the next one, and keeps the pin with the area', () => {
+    const wrapper = mountOn(true, true, {
+      geometry: { geom: '{"type":"Point","coordinates":[0,0]}', quality: 'summit' },
+    });
+    // the bullets are drawn after these, so that no line starts with one; spaces part the items
+    expect(wrapper.find('.outing-title').classes()).toContain('has-next');
+    expect(wrapper.find('.outing-rating').classes()).toContain('has-next');
+    expect(wrapper.find('.outing-rating').text()).not.toContain('•');
+    const text = wrapper.find('.partner-outing-main').element.textContent!.replace(/\s+/g, ' ');
+    expect(text).toContain('Monte Rosa BS Monte Rosa');
+    expect(wrapper.findAll('[data-test="approximate"]')).toHaveLength(1);
+    expect(wrapper.find('.outing-area [data-test="approximate"]').exists()).toBe(true);
   });
 
   it.each([
