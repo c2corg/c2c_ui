@@ -14,7 +14,10 @@ export const CAMPTOPO_BACKGROUND = `${CAMPTOPO_PREFIX}background`;
 
 // a layer which writes names (with their icon): the map draws them over its own layers, the rest of the style under them
 export const isCampTopoName = (layer: LayerSpecification) =>
-  layer.type === 'symbol' && layer.layout?.['text-field'] !== undefined;
+  layer.type === 'symbol' &&
+  layer.layout?.['text-field'] !== undefined &&
+  // the elevations of the contour lines (map-contours.ts)
+  !(layer.metadata as Record<string, unknown> | undefined)?.['c2c:contour'];
 
 // the tile server the published style points at
 const STYLE_TILES = 'https://serveur.cartes.app/zxy';

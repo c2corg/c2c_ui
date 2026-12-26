@@ -814,6 +814,7 @@ import {
   describeCampTopoFeature,
   pickCampTopoHit,
 } from './map-camptopo-features';
+import { withContours } from './map-contours';
 import {
   type Diff,
   type DocumentFeature,
@@ -2360,7 +2361,9 @@ async function vectorContent(title: string) {
     const vector = vectorMaps[title];
     return prepareVectorMap(vector, await fetchStyle(vector.styleUrl), VECTOR_PREFIX);
   }
-  const { layers, ...campTopo } = await fetchCampTopo(config.urls.campTopoStyle!, config.urls.campTopoTiles);
+  const { layers, ...campTopo } = await withContours(
+    await fetchCampTopo(config.urls.campTopoStyle!, config.urls.campTopoTiles)
+  );
   return { ...campTopo, ground: layers, labels: [] as LayerSpecification[] };
 }
 
