@@ -20,15 +20,11 @@ export function useBackCloses(mark: string, close: () => void) {
   // - 'open': the entry is the current one, the layer is shown
   // - 'leaving': the layer was closed by its own controls: history.back() is on its way
   let historyEntry: 'none' | 'open' | 'leaving' = 'none';
-  // once 'leaving' is over
-  let left: Promise<void> = Promise.resolve();
-  let onLeft = () => {};
 
   function release() {
     historyEntry = 'none';
     window.removeEventListener('popstate', onPopstate);
     router!.listening = true;
-    onLeft();
   }
 
   // the router's popstate listener, added first, has already ignored the event
@@ -40,13 +36,7 @@ export function useBackCloses(mark: string, close: () => void) {
     }
   }
 
-  const removeNavigationGuard = router?.beforeEach(async (to, from) => {
-    if (historyEntry === 'leaving') {
-      // what was picked in the layer changes the address (a filter): not before the page's entry is back, or going back
-      // would undo it
-      await left;
-      return;
-    }
+  const removeNavigationGuard = router?.beforeEach((to, from) => {
     if (historyEntry === 'open') {
       // a link of the layer or of the page: the new page takes the place of the layer's entry, back then goes to the
       // page the layer was opened on, as without the layer
@@ -79,17 +69,11 @@ export function useBackCloses(mark: string, close: () => void) {
     if (historyEntry === 'open') {
       // closed by the layer: its history entry goes, the router listens again once back on the page's entry
       historyEntry = 'leaving';
-      left = new Promise((resolve) => (onLeft = resolve));
       history.back();
     }
   }
 
   onBeforeUnmount(() => {
-    if (historyEntry === 'leaving') {
-      // the layer's component goes with it (a filter replaces its input): the router must still not see going back
-      void left.then(() => removeNavigationGuard?.());
-      return;
-    }
     removeNavigationGuard?.();
     if (historyEntry !== 'none') {
       release();

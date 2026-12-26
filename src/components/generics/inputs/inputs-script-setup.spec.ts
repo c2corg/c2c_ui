@@ -2,7 +2,7 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import dayjs from 'dayjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createApp, defineComponent, nextTick } from 'vue';
+import { createApp, nextTick } from 'vue';
 import { createMemoryHistory, createRouter, createWebHistory } from 'vue-router';
 
 import InputAddress from './InputAddress.vue';
@@ -748,44 +748,6 @@ describe('InputDocument', () => {
         expect(history.state.c2cSearchSheet).toBeUndefined();
         expect(router.listening).toBe(true);
         wrapper.unmount();
-      });
-
-      // a filter in the address: going back to leave the search must not undo it
-      it.each([
-        ['the search stays', false],
-        ['its input goes away', true],
-      ])('keeps the address changed by the document picked, when %s', async (_, replaced) => {
-        const path = `/moderation/${Math.random()}`;
-        await router.push(path);
-        const Page = defineComponent({
-          components: { InputDocument },
-          data: () => ({ picked: false }),
-          methods: {
-            pick() {
-              this.picked = replaced;
-              void router.replace({ query: { area: '2' } });
-            },
-          },
-          template: '<div><input-document v-if="!picked" document-type="route" @update:model-value="pick" /></div>',
-        });
-        const page = mount(Page, {
-          global: { ...global, plugins: [router], stubs: { ...global.stubs, Activities: true } },
-          attachTo: document.body,
-        });
-        await searchIn(page as never);
-        vi.useRealTimers();
-        // Vue drops an event older than its listener, added at the time of the fake clock, which is ahead
-        await new Promise((resolve) => setTimeout(resolve, 400));
-
-        const back = popstate();
-        await page.findAll('.dropdown-item-option')[1].trigger('mousedown');
-        await back;
-        await new Promise((resolve) => setTimeout(resolve, 20));
-
-        expect(router.currentRoute.value.fullPath).toBe(path + '?area=2');
-        expect(location.search).toBe('?area=2');
-        expect(router.listening).toBe(true);
-        page.unmount();
       });
     });
 
