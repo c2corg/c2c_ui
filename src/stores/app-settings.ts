@@ -1,5 +1,6 @@
 // Settings of the app on this device (theme, text size), not synchronized with the account, and its layout: written
-// as data-theme, data-text-size and data-shell on <html>, which the styles of App.vue follow
+// as data-theme, data-text-size and data-shell on <html>, which the styles of App.vue follow.
+// index.html reads the stored theme too, for its splash screen: change both together
 import { defineStore } from 'pinia';
 import { computed, reactive } from 'vue';
 
