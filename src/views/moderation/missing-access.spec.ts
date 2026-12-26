@@ -16,6 +16,7 @@ import documentUtils from '@/js/vue-plugins/document-utils';
 const api = vi.hoisted(() => ({
   moderator: { getMissingAccesses: vi.fn(), dismissMissingAccess: vi.fn(), restoreMissingAccess: vi.fn() },
   association: { create: vi.fn(), remove: vi.fn() },
+  waypoint: { getCooked: vi.fn() },
   // the titles in the language of the user
   getApiLang: (lang: string) => lang,
 }));
@@ -81,6 +82,7 @@ const global = () => ({
     IconDocument: true,
     IconWaypointType: true,
     ActivitiesIcons: true,
+    Markdown: { props: ['content'], template: '<div>{{ content }}</div>' },
     LazyMapView: { name: 'LazyMapView', props: ['documents'], template: '<div class="map-stub" />' },
     InputDocument: {
       name: 'InputDocument',
@@ -96,6 +98,7 @@ const global = () => ({
       $gettext: fakeGettext,
       $ngettext: fakeNgettext,
       $user: { lang: 'fr' },
+      $language: { current: 'fr' },
       $filters: { uppercaseFirstLetter: (s: string) => s },
       $dateUtils: { toLocalizedString: (value: string) => 'date:' + value },
     } as never,
@@ -410,6 +413,39 @@ describe('MissingAccessItem', () => {
     }
     expect(wrapper.emitted('done')).toHaveLength(1);
     expect(wrapper.emitted('undone')).toBeUndefined();
+  });
+
+  it('shows the access description of a hut when asked, in another language if needed', async () => {
+    expect(item().find('.show-description').exists()).toBe(false);
+
+    api.waypoint.getCooked.mockImplementation((id: number, lang: string) =>
+      answer({ cooked: { lang, access: lang === 'it' ? '<p>Da Courmayeur</p>' : null }, available_langs: ['fr', 'it'] })
+    );
+    const wrapper = item({ document_type: 'w', waypoint_type: 'hut' });
+    expect(api.waypoint.getCooked).not.toHaveBeenCalled();
+    await wrapper.find('.show-description').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('.hut-access [lang=it]').text()).toBe('<p>Da Courmayeur</p>');
+
+    // hidden, then shown again: not loaded again
+    const calls = api.waypoint.getCooked.mock.calls.length;
+    await wrapper.find('.show-description').trigger('click');
+    expect(wrapper.find('.hut-access').attributes('style')).toContain('display: none');
+    await wrapper.find('.show-description').trigger('click');
+    expect(api.waypoint.getCooked).toHaveBeenCalledTimes(calls);
+  });
+
+  it('tells a hut without access description from one not loaded', async () => {
+    const open = async () => {
+      const wrapper = item({ document_type: 'w', waypoint_type: 'hut' });
+      await wrapper.find('.show-description').trigger('click');
+      await flushPromises();
+      return wrapper.find('.hut-access').text();
+    };
+    api.waypoint.getCooked.mockReturnValue(answer({ cooked: { lang: 'fr', access: null }, available_langs: ['fr'] }));
+    expect(await open()).toContain('no access description');
+    api.waypoint.getCooked.mockReturnValue(failure());
+    expect(await open()).toContain('could not be loaded');
   });
 
   it('shows the document and its accesses on a map when asked', async () => {
