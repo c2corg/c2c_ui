@@ -199,3 +199,40 @@ describe('PartnerOutingRow, new and approximate', () => {
     });
   });
 });
+
+describe('PartnerOutingRow, flowing on a phone', () => {
+  const mountOn = (isMobile: boolean, flowOnMobile = true) =>
+    shallowMount(PartnerOutingRow, {
+      props: {
+        outing: partnerOuting({ has_track: true, gpx_url: 'https://www.gulliver.it/gpx/1.gpx' }),
+        isNew: true,
+        flowOnMobile,
+      },
+      global: {
+        config: { globalProperties: { $gettext: (text: string) => text, $screen: { isMobile } } as never },
+        stubs: { RouterLink: RouterLinkStub, SourceBadge },
+      },
+    });
+
+  it('ends the block with the credit, under the badge, and keeps the rest of the row', () => {
+    const wrapper = mountOn(true);
+    expect(wrapper.classes()).toContain('is-flowing');
+    const link = wrapper.find('[data-test="outing-link"]');
+    expect(link.classes()).not.toContain('is-flex');
+    expect(link.element.lastElementChild!.classList).toContain('outing-credit');
+    expect(wrapper.findAll('.outing-credit')).toHaveLength(1);
+    for (const kept of ['[data-test="new"]', '[data-test="track"]', '.external-icon', '[data-test="gpx"]']) {
+      expect(wrapper.find(kept).exists()).toBe(true);
+    }
+  });
+
+  it.each([
+    ['on a wider screen', false, true],
+    ['on a page that does not ask for it', true, false],
+  ])('keeps its columns %s', (_, isMobile, flowOnMobile) => {
+    const wrapper = mountOn(isMobile, flowOnMobile);
+    expect(wrapper.classes()).not.toContain('is-flowing');
+    expect(wrapper.find('[data-test="outing-link"]').classes()).toContain('is-flex');
+    expect(wrapper.find('.partner-outing-main > .outing-credit').exists()).toBe(true);
+  });
+});

@@ -1,10 +1,14 @@
 <template>
   <!-- the row: its link takes the whole row but the GPX link, a sibling of it (a link cannot hold another) -->
-  <div class="partner-outing-row is-flex has-hover-background" :class="{ 'has-conditions': conditions }">
+  <div
+    class="partner-outing-row is-flex has-hover-background"
+    :class="{ 'has-conditions': conditions, 'is-flowing': flowing }"
+  >
     <component
       :is="isPartner ? 'a' : 'router-link'"
       v-bind="linkProps"
-      class="partner-outing-link has-text-normal is-flex"
+      class="partner-outing-link has-text-normal"
+      :class="{ 'is-flex': !flowing }"
       data-test="outing-link"
     >
       <activities :activities="outing.activities" class="is-size-3 activity-icons" />
@@ -20,7 +24,7 @@
           data-test="approximate"
           :title="$gettext('Approximate location')"
         />
-        <span class="is-size-7 outing-credit">{{ credit }}</span>
+        <span v-if="!flowing" class="is-size-7 outing-credit">{{ credit }}</span>
       </span>
       <span class="outing-side">
         <fa-icon
@@ -33,6 +37,8 @@
         <source-badge :source="outing.source" :title="outing.credit.site" :site-name="outing.credit.site" />
         <fa-icon v-if="isPartner" icon="external-link-alt" class="external-icon" />
       </span>
+      <!-- flowing, the credit closes the block, under the badge -->
+      <span v-if="flowing" class="is-size-7 outing-credit">{{ credit }}</span>
     </component>
     <a
       v-if="gpxUrl"
@@ -101,9 +107,17 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  // on a phone, no columns: the row flows as one block of text (/metaskirando)
+  flowOnMobile: {
+    type: Boolean,
+    default: false,
+  },
 });
 
-const { $gettext } = useGlobalProperties();
+const globals = useGlobalProperties();
+const { $gettext } = globals;
+
+const flowing = computed(() => props.flowOnMobile && globals.$screen.isMobile);
 
 const conditions = computed(() => (props.showConditions ? outingConditions(props.outing) : null));
 const unfolded = ref(false);
@@ -256,5 +270,50 @@ const credit = computed(() => {
 .outing-conditions-more {
   margin-left: 0.25em;
   font-weight: bold;
+}
+
+/* flowing: the icons, title, rating, area and badge are one text over the whole width, wrapping where it has to; the
+   credit is under it, and the GPX link, out of the link of the row, on its own line */
+.partner-outing-row.is-flowing {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+.partner-outing-row.is-flowing .partner-outing-link {
+  flex-basis: 100%;
+}
+
+.is-flowing .activity-icons {
+  display: inline-flex;
+  vertical-align: middle;
+  margin-right: 0.3em;
+  font-size: var(--c2c-size-4) !important;
+}
+
+.is-flowing .partner-outing-main {
+  display: inline;
+  padding: 0;
+}
+
+.is-flowing .outing-new {
+  margin-right: 0.4em;
+}
+
+/* boxes of their own: a line can break before each, and they are spaced */
+.is-flowing .outing-rating,
+.is-flowing .outing-area,
+.is-flowing .outing-approximate {
+  display: inline-block;
+  margin-left: 0.4em;
+}
+
+.is-flowing .outing-side {
+  display: inline-flex;
+  vertical-align: middle;
+  margin-left: 0.4em;
+}
+
+.is-flowing .outing-credit {
+  display: block;
 }
 </style>

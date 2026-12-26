@@ -160,6 +160,7 @@
                 :outing="outing"
                 :is-new="store.newIds.includes(outing.id)"
                 :show-conditions="hasConditions && showConditions"
+                flow-on-mobile
                 :data-outing-id="outing.id"
                 :class="{ 'is-highlighted': outing.id === highlightedId }"
                 @mouseenter="highlightedId = outing.id"
