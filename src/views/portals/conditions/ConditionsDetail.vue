@@ -101,24 +101,35 @@
         <button v-if="failed" type="button" class="button is-small" @click="fetchBulletins">
           {{ $gettext('Retry') }}
         </button>
-
-        <section v-if="stationList && stationsShown" class="stations" data-test="stations">
-          <h3 class="title is-6 mb-2">{{ $gettext('Weather stations') }}</h3>
-          <p v-if="stationList.loading.value" role="status">
-            <fa-icon icon="spinner" spin /> {{ $gettext('Loading...') }}
-          </p>
-          <p v-else-if="stationList.failed.value" role="alert">
-            {{ $gettext('The weather stations are not available for now.') }}
-            <button type="button" class="button is-small ml-2" @click="stationList.load">
-              {{ $gettext('Retry') }}
-            </button>
-          </p>
-          <weather-station-table v-else-if="massifs.length" :massifs="massifs" />
-          <p v-else-if="stationList.stations.value" class="muted">
-            {{ $gettext('No weather station in this massif.') }}
-          </p>
-        </section>
       </div>
+
+      <section v-if="stationList && stationsShown" class="stations" data-test="stations">
+        <h3 class="title is-6 mb-2">{{ $gettext('Weather stations') }}</h3>
+        <p v-if="stationList.loading.value" role="status">
+          <fa-icon icon="spinner" spin /> {{ $gettext('Loading...') }}
+        </p>
+        <p v-else-if="stationList.failed.value" role="alert">
+          {{ $gettext('The weather stations are not available for now.') }}
+          <button type="button" class="button is-small ml-2" @click="stationList.load">
+            {{ $gettext('Retry') }}
+          </button>
+        </p>
+        <template v-else-if="massifs.length">
+          <weather-station-table :massifs="massifs" />
+          <button
+            v-if="hiddenStations"
+            type="button"
+            class="button is-small mt-2"
+            data-test="more-stations"
+            @click="allStations = true"
+          >
+            {{ $gettext('Show more') }} ({{ hiddenStations }})
+          </button>
+        </template>
+        <p v-else-if="stationList.stations.value" class="muted">
+          {{ $gettext('No weather station in this massif.') }}
+        </p>
+      </section>
     </div>
   </div>
 </template>
@@ -133,8 +144,9 @@ import type { Group } from './conditions';
 import { range, shortDay, trendLabel } from './conditions-format';
 
 import WeatherStationTable from '@/components/weather-stations/WeatherStationTable.vue';
-import { massifsOf, regionHolds } from '@/components/weather-stations/station-table';
+import { massifsOf, regionHolds, type ListedStation } from '@/components/weather-stations/station-table';
 import { weatherStationList } from '@/components/weather-stations/use-weather-stations';
+import { isStale } from '@/components/weather-stations/weather-stations';
 import BulletinDetail from '@/components/yeti/BulletinDetail.vue';
 import { problemLabel } from '@/components/yeti/avalanche-bulletin';
 import type { SelectedBulletin } from '@/components/yeti/yetix-types';
@@ -181,10 +193,36 @@ const stationsShown = computed(() => {
   return !stations?.length || stations.some((station) => station.region);
 });
 
+// the bulletin is what matters here: a few stations only until asked, those with a current snow depth first
+const STATIONS_SHOWN = 5;
+const allStations = ref(false);
+watch(
+  () => row.value?.id,
+  () => (allStations.value = false)
+);
+
+const massifStations = computed(() => {
+  const id = row.value?.id;
+  return (stationList?.stations.value ?? []).filter((station) => id && regionHolds(id, station.region));
+});
+
+const hiddenStations = computed(() =>
+  allStations.value ? 0 : Math.max(0, massifStations.value.length - STATIONS_SHOWN)
+);
+
 const massifs = computed(() => {
   const id = row.value?.id;
-  const found = (stationList?.stations.value ?? []).filter((station) => id && regionHolds(id, station.region));
+  let found = massifStations.value;
   if (!found.length) return [];
+  if (hiddenStations.value) {
+    const rank = (station: ListedStation) => {
+      const depth = station.latest?.snow_depth;
+      return !depth ? 2 : isStale(depth.time, station, props.now) ? 1 : 0;
+    };
+    found = [...found]
+      .sort((a, b) => rank(a) - rank(b) || (b.elevation ?? -Infinity) - (a.elevation ?? -Infinity))
+      .slice(0, STATIONS_SHOWN);
+  }
   // one table without heading: the stations of the micro-regions of the region together
   return massifsOf(
     found.map((station) => ({ ...station, region: id })),
@@ -248,6 +286,7 @@ watch(
 
 <style scoped>
 .conditions-detail {
+  container: conditions-detail / inline-size;
   padding: 0.25rem 0 0.75rem;
   font-weight: normal;
 }
@@ -270,22 +309,38 @@ watch(
   text-align: left;
 }
 
+/* one column: the facts, the bulletin, then the stations, which only complement it */
 .detail-columns {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
+  display: grid;
+  grid-template-areas:
+    'facts'
+    'bulletin'
+    'stations';
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem 2rem;
+  align-items: start;
 }
 
 .detail-facts {
-  flex: 1 1 18rem;
+  grid-area: facts;
   min-width: 0;
 }
 
 .detail-bulletin {
-  flex: 3 1 26rem;
+  grid-area: bulletin;
   max-width: 48rem;
   min-width: 0;
+}
+
+/* where there is room: the bulletin on the right, the stations under the facts */
+@container conditions-detail (min-width: 46rem) {
+  .detail-columns {
+    grid-template-areas:
+      'facts bulletin'
+      'stations bulletin';
+    grid-template-columns: minmax(18rem, 1fr) minmax(0, min(48rem, 60%));
+    grid-template-rows: auto 1fr;
+  }
 }
 
 .facts {
@@ -304,7 +359,8 @@ dt {
 }
 
 .stations {
-  margin-top: 1rem;
+  grid-area: stations;
+  min-width: 0;
 }
 
 .muted {

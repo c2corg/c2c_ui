@@ -224,6 +224,41 @@ describe('ConditionsView', () => {
     expect(stations).toHaveBeenCalledTimes(1);
   });
 
+  it('shows a few stations of a massif, those with a current snow depth first, the others on demand', async () => {
+    const features = Array.from({ length: 7 }, (_, index) => ({
+      geometry: { type: 'Point', coordinates: [6, 45] },
+      properties: {
+        id: `S${index}`,
+        provider: 'meteofrance',
+        name: `S${index}`,
+        country: 'FR',
+        elevation: 3000 - index * 100,
+        sensors: [],
+        attribution: 'Météo-France',
+        license: 'Licence Ouverte 2.0',
+        region: 'FR-14',
+        // the lowest one has a current snow depth, the one above an old one
+        latest:
+          index < 5
+            ? {}
+            : { snow_depth: { value: 80, time: index === 6 ? '2026-12-22T18:00:00Z' : '2026-12-10T18:00:00Z' } },
+      },
+    }));
+    stations.mockImplementation(
+      () => Promise.resolve(httpResponse({ data: { type: 'FeatureCollection', features } })) as never
+    );
+    const { wrapper } = await mountView();
+    const names = () => wrapper.findAll('.st-station-name').map((name) => name.text());
+
+    await wrapper.find('[data-row="FR-14"] .row-toggle').trigger('click');
+    await flushPromises();
+    expect(names()).toEqual(['S0', 'S1', 'S2', 'S5', 'S6']);
+
+    await wrapper.find('[data-test="more-stations"]').trigger('click');
+    expect(names()).toEqual(['S0', 'S1', 'S2', 'S3', 'S4', 'S5', 'S6']);
+    expect(wrapper.find('[data-test="more-stations"]').exists()).toBe(false);
+  });
+
   it('says the day of the recent outings', async () => {
     const outing = (id: string, date: string) => ({ id, date, title: `Outing ${id}` });
     outings.mockResolvedValue({
