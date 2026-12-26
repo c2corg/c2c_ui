@@ -113,8 +113,20 @@ const paint = (map: Mounted['map'], id: string, property: string) => {
   const changed = map.paint[`camptopo:${id}`] ?? {};
   return property in changed ? changed[property] : layer(map, id).paint[property];
 };
+// the icons of the setting are always there: muted, none chosen, while another map is shown
+const expectSettingMuted = (wrapper: Mounted['wrapper']) => {
+  expect(wrapper.find('.camptopo-tile--selected').exists()).toBe(false);
+  expect(wrapper.find('.camptopo-modes input:checked').exists()).toBe(false);
+};
+const expectSettingShown = (wrapper: Mounted['wrapper']) => {
+  expect(wrapper.find('.camptopo-tile--selected').exists()).toBe(true);
+  expect(wrapper.find('.camptopo-modes input:checked').exists()).toBe(true);
+};
 const selectedBase = (wrapper: Mounted['wrapper']) =>
-  wrapper.find('.ol-control-layer-switcher .layer-group').find(':scope > .selected').text();
+  wrapper
+    .find('.ol-control-layer-switcher .layer-group')
+    .find(':scope > .selected, :scope > .camptopo-tile > .selected')
+    .text();
 const stored = (name = 'settings') => JSON.parse(window.localStorage.getItem('DocumentMap.preferences') ?? '{}')[name];
 
 beforeEach(() => {
@@ -135,7 +147,7 @@ describe('C2cMap, CampTopo', () => {
 
     expect(fetch.mock.calls.map(([url]) => url)).toEqual([config.urls.campTopoStyle]);
     expect(campTopoIds(map)).toEqual(LAYERS);
-    expect(ids(map).indexOf('camptopo:label-peak')).toBe(ids(map).indexOf('grey-map') - 1);
+    expect(ids(map).indexOf('camptopo:route-ski')).toBeLessThan(ids(map).indexOf('grey-map'));
     expect(map.getLayer('camptopo:c2c-relief')).toMatchObject({ source: 'camptopo:c2c-anchors' });
     expect(campTopoSources(map)).toEqual(['camptopo:planet', 'camptopo:c2c-anchors']);
     expect(map.glyphs).toBe(style.glyphs);
@@ -143,7 +155,78 @@ describe('C2cMap, CampTopo', () => {
     expect(map.layout.OpenTopoMap!.visibility).toBe('none');
     expect(selectedBase(wrapper)).toBe('CampTopo');
     expect(router.currentRoute.value.query.layer).toBe('camptopo');
-    expect(wrapper.find('.camptopo-modes').exists()).toBe(true);
+    expectSettingShown(wrapper);
+    wrapper.unmount();
+  });
+
+  it('puts its names over the lines and the markers, the other layers staying in their order', async () => {
+    styleFetched();
+    const { wrapper, map } = await mountMap();
+    const before = ids(map);
+    await choose(wrapper, 'CampTopo');
+
+    const stack = ids(map);
+    const name = stack.indexOf('camptopo:label-peak');
+    expect(name).toBe(stack.indexOf('names-ceiling') - 1);
+    expect(name).toBeGreaterThan(stack.indexOf('highlighted-stroke'));
+    expect(name).toBeGreaterThan(stack.indexOf('documents-3d'));
+    // a symbol layer with no text is no name
+    expect(stack.indexOf('camptopo:label-path-sac')).toBeLessThan(stack.indexOf('grey-map'));
+    // the others, but the relief which goes inside the style, as before
+    const relief = ['grey-map', 'shading', 'Expert slopes', 'IGN Slopes', 'SwissTopo Slopes'];
+    const others = (list: string[]) => list.filter((id) => !id.startsWith('camptopo') && !relief.includes(id));
+    expect(others(stack)).toEqual(others(before));
+
+    // still set as the other layers of the style: the language, the settings
+    await chooseMode(wrapper, 'skitouring');
+    expect(ids(map).indexOf('camptopo:label-peak')).toBe(ids(map).indexOf('names-ceiling') - 1);
+    wrapper.unmount();
+  });
+
+  const DIAMONDS = 'yeti-bulletins-diamonds';
+  const loaded = (map: Mounted['map']) => vi.waitFor(() => expect(map.getLayer(DIAMONDS)).toBeDefined());
+  const overNames = (map: Mounted['map']) => ids(map).indexOf(DIAMONDS) > ids(map).indexOf('camptopo:label-peak');
+
+  it('has the danger ratings over its names, and back in their place on another map', async () => {
+    styleFetched();
+    const { wrapper, map } = await mountMap({ snowOverlays: true });
+    await loaded(map);
+    const before = ids(map);
+    expect(before.indexOf(DIAMONDS)).toBeLessThan(before.indexOf('waypoints-circle'));
+
+    await choose(wrapper, 'CampTopo');
+    expect(overNames(map)).toBe(true);
+
+    await choose(wrapper, 'OpenTopoMap');
+    expect(ids(map)).toEqual(before);
+    wrapper.unmount();
+  });
+
+  it('has the danger ratings over its names when they come after it', async () => {
+    styleFetched();
+    const { wrapper, map } = await mountMap({}, '/?layer=camptopo');
+    expect(map.getLayer(DIAMONDS)).toBeUndefined();
+
+    await wrapper.setProps({ snowOverlays: true });
+    await loaded(map);
+    await flushPromises();
+    expect(overNames(map)).toBe(true);
+
+    await choose(wrapper, 'OpenTopoMap');
+    expect(ids(map).indexOf(DIAMONDS)).toBeLessThan(ids(map).indexOf('waypoints-circle'));
+    wrapper.unmount();
+  });
+
+  it('is chosen with its setting by one click on an icon, another map shown', async () => {
+    styleFetched();
+    const { wrapper, map, router } = await mountMap();
+    expectSettingMuted(wrapper);
+
+    await chooseMode(wrapper, 'hiking');
+    expectSettingShown(wrapper);
+    expect(selectedBase(wrapper)).toBe('CampTopo');
+    expect(layer(map, 'route-hiking').layout.visibility).toBe('visible');
+    expect(router.currentRoute.value.query.layer).toBe('camptopo-hike');
     wrapper.unmount();
   });
 
@@ -151,7 +234,7 @@ describe('C2cMap, CampTopo', () => {
     styleFetched();
     const { wrapper, map, router } = await mountMap();
     const before = ids(map);
-    expect(wrapper.find('.camptopo-modes').exists()).toBe(false);
+    expectSettingMuted(wrapper);
 
     await choose(wrapper, 'CampTopo');
     expect(campTopoIds(map)).toEqual(LAYERS);
@@ -162,7 +245,7 @@ describe('C2cMap, CampTopo', () => {
     expect(campTopoSources(map)).toEqual([]);
     expect(map.sprites.size).toBe(0);
     expect(map.layout.OpenTopoMap!.visibility).toBe('visible');
-    expect(wrapper.find('.camptopo-modes').exists()).toBe(false);
+    expectSettingMuted(wrapper);
     wrapper.unmount();
   });
 
@@ -293,7 +376,7 @@ describe('C2cMap, CampTopo', () => {
     expect(campTopoSources(map)).toEqual([]);
     expect(ids(map)).toContain('vector-water');
     expect([...map.sprites]).toEqual([['default', 'https://swiss.example/sprite']]);
-    expect(wrapper.find('.camptopo-modes').exists()).toBe(false);
+    expectSettingMuted(wrapper);
 
     // the layer chosen in 3D stays in 2D
     await toggle3d();
@@ -301,9 +384,22 @@ describe('C2cMap, CampTopo', () => {
     await choose(wrapper, 'CampTopo');
     expectCampTopo();
 
-    // 3D choosing its layer by itself gives CampTopo back
+    // 3D choosing its layer by itself keeps CampTopo and its settings, over the world layer, which is not credited
     await toggle3d();
+    expectCampTopo();
+    expect(selectedBase(wrapper)).toBe('CampTopo');
+    expectSettingShown(wrapper);
+    expect(map.layout.world!.visibility).toBe('none');
+    expect(wrapper.find('.ol-attribution').text()).toContain('Cartes.app');
+    expect(wrapper.find('.ol-attribution').text()).not.toContain('Sentinel-2');
+    await chooseMode(wrapper, 'mountain_biking');
+    expect(layout(map, 'route-mtb', 'visibility')).toBe('visible');
+
+    await choose(wrapper, 'Sentinel-2');
     expect(campTopoIds(map)).toEqual([]);
+    expect(map.layout.world!.visibility).toBe('visible');
+    expect(wrapper.find('.ol-attribution').text()).toContain('Sentinel-2');
+    await choose(wrapper, 'CampTopo');
     await toggle3d();
     expectCampTopo();
     wrapper.unmount();
@@ -377,12 +473,12 @@ describe('C2cMap, CampTopo', () => {
       ['hiking', 'mtb', 'ski'].filter((id) => layout(map, `route-${id}`, 'visibility') === 'visible');
     expect(shownRoutes()).toEqual([]);
 
-    await chooseMode(wrapper, 'Hike');
+    await chooseMode(wrapper, 'hiking');
     expect(shownRoutes()).toEqual(['hiking']);
-    await chooseMode(wrapper, 'MTB');
+    await chooseMode(wrapper, 'mountain_biking');
     expect(shownRoutes()).toEqual(['mtb']);
 
-    await chooseMode(wrapper, 'Ski');
+    await chooseMode(wrapper, 'skitouring');
     expect(shownRoutes()).toEqual(['ski']);
     expect(layout(map, 'landcover-rock', 'visibility')).toBe('none');
     expect(layout(map, 'label-path-sac', 'visibility')).toBe('none');
@@ -426,7 +522,7 @@ describe('C2cMap, CampTopo', () => {
     styleFetched();
     const first = await mountMap({ documents: [route], rememberSettings: true }, '/routes/1');
     await choose(first.wrapper, 'CampTopo');
-    await chooseMode(first.wrapper, 'MTB');
+    await chooseMode(first.wrapper, 'mountain_biking');
     expect(stored()).toEqual({ category: 'camptopo', campTopo: 'mtb' });
     first.wrapper.unmount();
 
@@ -442,7 +538,7 @@ describe('C2cMap, CampTopo', () => {
     const props = { rememberSettings: true, rememberDisplay: true };
     const first = await mountMap(props);
     await choose(first.wrapper, 'CampTopo');
-    await chooseMode(first.wrapper, 'Hike');
+    await chooseMode(first.wrapper, 'hiking');
     expect(stored('display')).toEqual({ layer: 'camptopo-hike' });
     first.wrapper.unmount();
 
@@ -461,7 +557,7 @@ describe('C2cMap, CampTopo', () => {
     first.wrapper.unmount();
 
     const { wrapper } = await mountMap(props, '/?layer=camptopo-ski');
-    await chooseMode(wrapper, 'Hike');
+    await chooseMode(wrapper, 'hiking');
     expect(stored('display')).toEqual(kept);
     expect(stored()).toMatchObject({ campTopo: 'hike' });
     wrapper.unmount();
@@ -489,8 +585,8 @@ describe('C2cMap, CampTopo', () => {
       ...DEFAULT_ORDER,
       'camptopo:c2c-relief',
       'camptopo:water-lake',
-      'camptopo:label-peak',
       'Swiss tranquility zones',
+      'camptopo:label-peak',
     ];
     // and without: the grey of the whole map over all of it
     const GREY_OVER = [
@@ -498,9 +594,9 @@ describe('C2cMap, CampTopo', () => {
       ...DEFAULT_ORDER.slice(1),
       'camptopo:c2c-relief',
       'camptopo:water-lake',
-      'camptopo:label-peak',
       'grey-map',
       'Swiss tranquility zones',
+      'camptopo:label-peak',
     ];
     const toggleSlope = async (wrapper: Mounted['wrapper'], title: string) => {
       await wrapper
@@ -517,19 +613,54 @@ describe('C2cMap, CampTopo', () => {
 
     beforeEach(() => styleFetched());
 
+    it('turns CampTopo to its ski setting while slopes are shown, another one chosen over it for that time', async () => {
+      const { wrapper, map, router } = await mountMap({}, '/?layer=camptopo-mtb');
+      const checked = () => wrapper.find('.camptopo-modes input:checked').element.parentElement!.textContent!.trim();
+      const shown = (group: string) => layout(map, `route-${group}`, 'visibility');
+
+      await toggleSlope(wrapper, 'IGN Slopes');
+      expect(checked()).toBe('skitouring');
+      expect(shown('ski')).toBe('visible');
+      expect(shown('mtb')).toBe('none');
+      // the link keeps the user's own setting
+      expect(router.currentRoute.value.query.layer).toBe('camptopo-mtb');
+
+      await chooseMode(wrapper, 'hiking');
+      await toggleSlope(wrapper, 'SwissTopo Slopes');
+      expect(checked()).toBe('hiking');
+      expect(shown('hiking')).toBe('visible');
+
+      await toggleSlope(wrapper, 'SwissTopo Slopes');
+      expect(checked()).toBe('mountain_biking');
+      expect(shown('mtb')).toBe('visible');
+      expect(router.currentRoute.value.query.layer).toBe('camptopo-mtb');
+
+      // ski again with the next slopes
+      await toggleSlope(wrapper, 'Expert slopes');
+      expect(checked()).toBe('skitouring');
+      wrapper.unmount();
+    });
+
+    it('opens on its ski setting with the slopes of a link', async () => {
+      const { wrapper, map } = await mountMap({}, '/?layer=camptopo&slopes=ign');
+
+      expect(layout(map, 'route-ski', 'visibility')).toBe('visible');
+      wrapper.unmount();
+    });
+
     it('goes at the anchor of the style with the slopes, the grey under them', async () => {
       const { wrapper, map } = await mountMap({}, '/?layer=camptopo');
       expect(stack(map)).toEqual(GREY_OVER);
 
-      // one slope layer, then several: they keep their order in the same slot
+      // one slope layer, then another: in the same slot
       await toggleSlope(wrapper, 'IGN Slopes');
       expect(stack(map)).toEqual(IN_STYLE);
       expect(map.layout['grey-map']!.visibility).toBe('visible');
       expect(map.layout['IGN Slopes']!.visibility).toBe('visible');
       await toggleSlope(wrapper, 'SwissTopo Slopes');
       expect(stack(map)).toEqual(IN_STYLE);
+      expect(map.layout['IGN Slopes']!.visibility).toBe('none');
 
-      await toggleSlope(wrapper, 'IGN Slopes');
       await toggleSlope(wrapper, 'SwissTopo Slopes');
       expect(stack(map)).toEqual(GREY_OVER);
       // the grey map without slopes greys everything, as the raster maps
@@ -567,8 +698,11 @@ describe('C2cMap, CampTopo', () => {
 
       await wrapper.find('.ol-control-3d button').trigger('click');
       await flushPromises();
+      expect(stack(map)).toEqual(IN_STYLE);
+      await choose(wrapper, 'Sentinel-2');
       // the vector map of 3D apart
       expect(ids(map).filter((id) => !id.startsWith('vector-'))).toEqual(order);
+      await choose(wrapper, 'CampTopo');
       await wrapper.find('.ol-control-3d button').trigger('click');
       await flushPromises();
       expect(stack(map)).toEqual(IN_STYLE);
@@ -582,12 +716,12 @@ describe('C2cMap, CampTopo', () => {
       const { wrapper, map } = await mountMap({}, '/?layer=camptopo');
       await toggleSlope(wrapper, 'IGN Slopes');
 
-      expect(stack(map).slice(-6)).toEqual([...DEFAULT_ORDER, 'Swiss tranquility zones']);
+      expect(stack(map).slice(-7)).toEqual([...DEFAULT_ORDER, 'Swiss tranquility zones', 'camptopo:label-peak']);
       expect(warn).toHaveBeenCalledTimes(1);
       wrapper.unmount();
     });
 
-    it('is shaded at a strength of its own, the relief credited, in 2D only', async () => {
+    it('is shaded at a strength of its own in 2D, the relief credited, and as set in 3D', async () => {
       const { wrapper, map } = await mountMap({ documents: [route], show3d: true });
       const credits = () => wrapper.find('.ol-attribution').text();
       expect(map.layout.shading!.visibility).toBe('none');
@@ -599,11 +733,13 @@ describe('C2cMap, CampTopo', () => {
       expect(credits()).toContain('Mapterhorn');
       expect(credits()).toContain('Cartes.app');
 
-      // 3D has its own settings: its shading off, and the strength of its slider
+      // 3D has its own settings: its shading, on with a map without a relief, at the strength of its slider
       await wrapper.find('.ol-control-3d button').trigger('click');
       await flushPromises();
-      expect(map.layout.shading!.visibility).toBe('none');
+      expect(map.layout.shading!.visibility).toBe('visible');
       expect(map.paint.shading!['hillshade-exaggeration']).toBe(0.4);
+      await choose(wrapper, 'Sentinel-2');
+      expect(map.layout.shading!.visibility).toBe('none');
       await wrapper.find('.ol-control-3d button').trigger('click');
       await flushPromises();
       await choose(wrapper, 'OpenTopoMap');

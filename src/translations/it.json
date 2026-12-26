@@ -497,6 +497,7 @@
     "Birds nest in these cliffs: do not climb the routes closed during nesting, and stay quiet at the foot of the cliff.": "In queste pareti nidificano uccelli: non arrampicare sulle vie chiuse durante la nidificazione e resta in silenzio ai piedi della parete.",
     "Birds of prey and cliff birds": "Rapaci e uccelli rupicoli",
     "Bivouac only where and when it is allowed: one night for you, a whole night of stress for wildlife.": "Bivacca solo dove e quando è consentito: una notte per te, un'intera notte di stress per la fauna.",
+    "Bivouac or hut": "Rifugio o bivacco",
     "Blend pixels": "Sfuma i pixel",
     "Block account": "Blocca account",
     "Bolted rock climbing gear": "Arrampicata su vie sportive",
@@ -521,6 +522,7 @@
     "Calculate my return trip": "Calcola il viaggio di ritorno",
     "Calculate my trip": "Calcola il mio viaggio",
     "Camera refused. Allow it in the settings of the browser, then try again.": "Fotocamera rifiutata. Consentila nelle impostazioni del browser, poi riprova.",
+    "CampTopo setting": "Impostazione CampTopo",
     "Camptocamp Association": "Associazione Camptocamp",
     "Camptocamp app guide": "Guida dell'app Camptocamp",
     "Camptocamp document": "Documento Camptocamp",
@@ -835,6 +837,7 @@
     "Draw the area: click to add a point": "Disegna l'area: fai clic per aggiungere un punto",
     "Draw: click to add a point": "Disegna: fai clic per aggiungere un punto",
     "Drawn track": "Traccia disegnata",
+    "Drinking water": "Acqua potabile",
     "Drop GPX, KML, GeoJSON, FIT or TCX files on the map, or import them: they stay in this browser": "Trascina file GPX, KML, GeoJSON, FIT o TCX sulla carta, o importali: restano in questo browser",
     "Drop images here or click to upload": "Trascina qui le immagini o clicca per caricarle",
     "Drop your GPS files here: they stay in this browser": "Trascina qui i tuoi file GPS: restano in questo browser",
@@ -1008,6 +1011,7 @@
     "Group size": "Dimensione del gruppo",
     "Grouse and ptarmigan": "Tetraonidi e pernice bianca",
     "Grouse spend the winter in the snow on their last reserves, and each flight costs them dearly: keep to the existing tracks and avoid the edges of the forest.": "I tetraonidi passano l'inverno nella neve con le ultime riserve e ogni volo costa loro caro: resta sulle tracce esistenti ed evita i margini del bosco.",
+    "Guidepost": "Palo indicatore",
     "Had a timetable for the route been foreseen? Did you maintain the schedule? Was time a factor in causing the incident?": "Era stato previsto un orario per il percorso? È stato mantenuto l'orario? Il tempo è stato un fattore che ha causato l'incidente?",
     "Has this experience changed your habits? Describe the lessons you have learned from this experience": "Questa esperienza ha cambiato le tue abitudini? Descrivi le lezioni che hai appreso da questa esperienza",
     "Have an account?": "Già registrato?",
@@ -1207,6 +1211,9 @@
     "Level": "Livello",
     "Library: %{articles} and %{books}": "Biblioteca: %{articles} e %{books}",
     "Licenses": "Licenze",
+    "Lift": {
+      "Map feature": "Impianto di risalita"
+    },
     "Light": "Chiaro",
     "Limit the number of connections": "Limita il numero di coincidenze",
     "Line": "Linea",
@@ -1627,6 +1634,7 @@
       "API message": "La password è troppo corta"
     },
     "Past days": "Giorni passati",
+    "Path": "Sentiero",
     "Pause": {
       "$$noContext": "Pausa",
       "Map controls": "Pausa"
@@ -1690,6 +1698,7 @@
     "Print a selection of documents": "Stampare una selezione di documenti",
     "Printed on %{date}": "Stampato il %{date}",
     "Printing": "Stampa in corso",
+    "Private access": "Accesso privato",
     "Private address": "Indirizzo privato",
     "Prix Spécial du Jury": {
       "Sophie picture context": "Premio speciale della giuria"
@@ -1834,6 +1843,9 @@
     "Risk": "Rischio",
     "Risky slopes": "Pendii a rischio",
     "Risky slopes, increased risk due to orientation": "Pendii a rischio, orientazioni pericolose",
+    "Rock": {
+      "Map feature": "Roccia"
+    },
     "Rotate image left": "Girare a sinistra",
     "Rotate image right": "Girare a destra",
     "Route": "Itinerario",
@@ -1853,6 +1865,7 @@
     "Rules": "Regole",
     "Rules set by law: they must be followed": "Regole stabilite dalla legge: vanno rispettate",
     "Runs": "Esecuzioni",
+    "SAC scale": "Scala SAC",
     "SERAC database": "banca dati SERAC",
     "SERAC is a worldwide incidents and accidents database aiming at increasing safety in rock climbing and mountain sports.": "SERAC è una base di dati mondiale sugli accidenti e incidenti in montagna. Il suo scopo è di migliorare la sicurezza delle attività di arrampicata e degli sport di montagna.",
     "SERAC is built upon a kindness mindset. We thank you to improve it": "SERAC è costruito su una mentalità di gentilezza. Ti ringraziamo di aiutarci a migliorarlo",
@@ -1899,6 +1912,7 @@
     "See more": "Mostra di più",
     "See more results": "Più risultati",
     "See my profile": "Vedi il mio profilo",
+    "See on OpenStreetMap": "Vedi su OpenStreetMap",
     "See other documents nearby": "Vedi altri documenti nelle vicinanze",
     "See profile based on:": "Profilo altimetrico in funzione di:",
     "See the activity of this contributor in your feed": "Vedere tutte le attività di questo utente nella tua sezione Notizie",
@@ -2018,7 +2032,7 @@
     "Source unavailable": "Fonte non disponibile",
     "Source:": {
       "$$noContext": "Documento da unire (sorgente):",
-      "data": "Documento da unire (sorgente):"
+      "data": "Fonte:"
     },
     "South side: %{elevation}": "Versante sud: %{elevation}",
     "Spam word in the title": "Parola di spam nel titolo",
@@ -2029,6 +2043,9 @@
     },
     "Split into two segments here": "Dividi in due segmenti qui",
     "Split: the selection becomes a segment of its own": "Dividi: la selezione diventa un segmento a sé",
+    "Spring": {
+      "Water": "Sorgente"
+    },
     "Star a massif to keep it at the top of this page.": "Aggiungi un massiccio ai preferiti per tenerlo in cima a questa pagina.",
     "Start": "Via!",
     "Start a new outing": "Inizia una nuova gita",
@@ -2450,12 +2467,16 @@
     "Total: %{value}": "Totale: %{value}",
     "Touch mode: a tap adds a point at the centre of the map; a tapped point follows the map": "Modalità tocco: un tocco aggiunge un punto al centro della mappa; un punto toccato segue la mappa",
     "Trace": "Traccia GPS",
+    "Track": {
+      "Map feature": "Traccia"
+    },
     "Track shown on the map": "Traccia mostrata sulla mappa",
     "Track slope": "Pendenza della traccia",
     "Track used": "Traccia usata",
     "Track: {credit}": "Traccia: {credit}",
     "Tracking devices": "Dispositivi di rilevamento",
     "Tracks here": "Tracce qui",
+    "Train station": "Stazione ferroviaria",
     "Translate": "Tradurre",
     "Transport & road or PT access": "Accesso stradale / mezzi pubblici",
     "Trend": "Tendenza",
@@ -2533,6 +2554,7 @@
     "View in other lang": "Visualizzare in un'altra lingua",
     "View next comments and continue the discussion": "Vedere i prossimi commenti e proseguire la discussione",
     "View xreports": "Vedere i report d'incidenti",
+    "Viewpoint": "Punto panoramico",
     "Visibility": "Visibilità",
     "Visible": "Visibile",
     "Visible layer": "Livello visibile",

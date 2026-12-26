@@ -261,9 +261,16 @@ export const baseLayers: MapLayer[] = [
     maxzoom: 16,
     attribution: `© ${link('//www.ordnancesurvey.co.uk/', 'Ordnance Survey')}`,
   },
-  // where its style is configured only (not in production until its tiles are cached: vite.config.ts)
+  // where its style is configured only (every build has one: vite.config.ts)
   ...(config.urls.campTopoStyle ? [campTopoLayer] : []),
 ];
+
+// the base layers as the layer panel lists them: CampTopo first, its tile being as wide as two
+export function inPanelOrder(layers: MapLayer[]): MapLayer[] {
+  const campTopo = layers.find((layer) => layer.title === CAMPTOPO_TITLE);
+  if (!campTopo) return layers;
+  return [campTopo, ...layers.filter((layer) => layer !== campTopo)];
+}
 
 // the base layers drawn from raster tiles
 export const rasterBaseLayers = baseLayers.filter((layer) => !layer.vector);

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import BulletinDetail from './BulletinDetail.vue';
 
+import LoadingAnimation from '@/components/generics/LoadingAnimation.vue';
 import avalancheBulletins from '@/js/apis/avalanche-bulletin-service';
 
 const bulletin = {
@@ -25,6 +26,7 @@ const mountDetail = (props: Record<string, unknown>) =>
         } as never,
       },
       directives: { translate: {} },
+      components: { LoadingAnimation },
       stubs: { FaIcon: true, DangerLevel: true, InputOrientation: true, SubPanelTitle: true },
     },
   });

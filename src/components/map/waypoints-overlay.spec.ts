@@ -29,8 +29,9 @@ describe('the scope of a map', () => {
 describe('the state of the overlay', () => {
   afterEach(() => window.localStorage.removeItem('DocumentMap.preferences'));
 
-  it('is on by default on /map and on the pages of the waypoints only', () => {
+  it('is on by default on /map, the pages of the waypoints and the form of a new one only', () => {
     expect(defaultWaypointsOverlay('map')).toBe(true);
+    expect(defaultWaypointsOverlay('waypoint-add')).toBe(true);
     expect(defaultWaypointsOverlay('waypoint')).toBe(true);
     expect(defaultWaypointsOverlay('route')).toBe(false);
     expect(defaultWaypointsOverlay('outing')).toBe(false);

@@ -487,6 +487,7 @@
     "Birds nest in these cliffs: do not climb the routes closed during nesting, and stay quiet at the foot of the cliff.": "Des oiseaux nichent dans ces falaises : ne grimpez pas dans les voies fermées pendant la nidification, et restez discrets au pied de la falaise.",
     "Birds of prey and cliff birds": "Rapaces et oiseaux rupestres",
     "Bivouac only where and when it is allowed: one night for you, a whole night of stress for wildlife.": "Bivouaquez seulement où et quand c’est autorisé : une nuit pour vous, une nuit entière de stress pour la faune.",
+    "Bivouac or hut": "Refuge ou bivouac",
     "Blend pixels": "Lisser les pixels",
     "Block account": "Bloquer cet utilisateur",
     "Bolted rock climbing gear": "Escalade en grande voie sportive",
@@ -510,6 +511,7 @@
     "Calculate my return trip": "Calculer mon trajet retour",
     "Calculate my trip": "Calculer mon voyage ",
     "Camera refused. Allow it in the settings of the browser, then try again.": "Caméra refusée. Autorisez-la dans les réglages du navigateur, puis réessayez.",
+    "CampTopo setting": "Réglage CampTopo",
     "Camptocamp app guide": "Guide de l'application Camptocamp",
     "Camptocamp document": "Document Camptocamp",
     "Camptocamp is unavailable for now. Your outings stay waiting: try again later.": "Camptocamp est indisponible pour le moment. Vos sorties restent en attente : réessayez plus tard.",
@@ -809,6 +811,7 @@
     "Draw the area: click to add a point": "Dessiner la zone : cliquez pour ajouter un point",
     "Draw: click to add a point": "Dessiner : cliquez pour ajouter un point",
     "Drawn track": "Trace dessinée",
+    "Drinking water": "Eau potable",
     "Drop GPX, KML, GeoJSON, FIT or TCX files on the map, or import them: they stay in this browser": "Déposez des fichiers GPX, KML, GeoJSON, FIT ou TCX sur la carte, ou importez-les : ils restent dans ce navigateur",
     "Drop images here or click to upload": "Faites glisser des images ici ou cliquez pour les sélectionner\nCes images seront diffusées sous licence <a href=\"https://www.camptocamp.org/articles/106728\">Creative Commons</a>.\nSi vous n'êtes pas l'auteur de l'image, vous ne pouvez pas la téléverser, à moins que l'auteur n'ait donné son accord pour qu'elle soit diffusée sous la licence Creative-Commons correspondante.\nLes images de plus de 2Mo sont redimensionnées par le navigateur avant d'être envoyées.",
     "Drop your GPS files here: they stay in this browser": "Déposez vos fichiers GPS ici : ils restent dans ce navigateur",
@@ -976,6 +979,7 @@
     "Group size": "Taille du groupe",
     "Grouse and ptarmigan": "Tétras et lagopède",
     "Grouse spend the winter in the snow on their last reserves, and each flight costs them dearly: keep to the existing tracks and avoid the edges of the forest.": "Les tétras passent l’hiver dans la neige sur leurs dernières réserves, et chaque envol leur coûte cher : restez sur les traces existantes et évitez les lisières de forêt.",
+    "Guidepost": "Poteau indicateur",
     "Had a timetable for the route been foreseen? Did you maintain the schedule? Was time a factor in causing the incident?": "Un horaire avait-il été prévu ? A t-il été tenu ? La gestion du temps a t-elle eu une influence sur le déclenchement de l'événement ?",
     "Has this experience changed your habits? Describe the lessons you have learned from this experience": "Cet évènement a-t-il modifié vos habitudes ? Quels enseignements en avez-vous tiré ?",
     "Have an account?": "Déjà inscrit(e) ?",
@@ -1000,6 +1004,9 @@
     "High danger level from the avalanche bulletin": "Niveau de danger haut du bulletin d'avalanche",
     "High point": {
       "Track times": "Point haut"
+    },
+    "Hike": {
+      "CampTopo setting": "Randonnée"
     },
     "Hiking gear": "Randonnée pédestre estivale",
     "History": {
@@ -1179,6 +1186,9 @@
     "Level": "Niveau",
     "Library: %{articles} and %{books}": "Une bibliothèque comportant des %{articles} et des %{books}",
     "Licenses": "Licences",
+    "Lift": {
+      "Map feature": "Remontée mécanique"
+    },
     "Light": "Clair",
     "Limit the number of connections": "Limiter le nombre de correspondances",
     "Line": "Ligne",
@@ -1592,6 +1602,7 @@
       "API message": "Le mot de passe est trop court"
     },
     "Past days": "Jours précédents",
+    "Path": "Sentier",
     "Paused": "Pause",
     "People who were with you, and your feelings about this outing": "Les autres personnes qui étaient avec vous, ainsi que vos impressions sur la sortie",
     "Period of protection": "Période de protection",
@@ -1643,6 +1654,7 @@
     "Print a selection of documents": "Imprimer une sélection de documents",
     "Printed on %{date}": "Imprimé le %{date}",
     "Printing": "Impression",
+    "Private access": "Accès privé",
     "Private address": "Adresse privée",
     "Problems": "Problèmes",
     "Processed from %{date}": "Traité à partir du %{date}",
@@ -1775,6 +1787,9 @@
     "Risk": "Risque",
     "Risky slopes": "Pentes à risque",
     "Risky slopes, increased risk due to orientation": "Pentes à risque, orientation critique",
+    "Rock": {
+      "Map feature": "Rocher"
+    },
     "Rotate image left": "Tourner vers la gauche",
     "Rotate image right": "Tourner vers la droite",
     "Route": "Itinéraire",
@@ -1794,6 +1809,7 @@
     "Rules": "Règles",
     "Rules set by law: they must be followed": "Règles fixées par la loi : elles doivent être respectées",
     "Runs": "Passages",
+    "SAC scale": "Échelle SAC",
     "SERAC database": "base SERAC",
     "SERAC is a worldwide incidents and accidents database aiming at increasing safety in rock climbing and mountain sports.": "SERAC est une base de données mondiale sur les accidents et incidents en montagne. Sa vocation est d'améliorer la sécurité dans la pratique de l'escalade et des sports de montagne.",
     "SERAC is built upon a kindness mindset. We thank you to improve it": "SERAC est conçu dans un esprit de bienveillance et de partage, merci de l’encourager",
@@ -1840,6 +1856,7 @@
     "See more": "Voir plus",
     "See more results": "Plus de résultats",
     "See my profile": "Voir mon profil",
+    "See on OpenStreetMap": "Voir sur OpenStreetMap",
     "See other documents nearby": "À proximité de...",
     "See profile based on:": "Profil d'altitude selon :",
     "See the activity of this contributor in your feed": "Voir les activités de ce contributeur dans votre fil",
@@ -1958,7 +1975,7 @@
     "Source unavailable": "Source indisponible",
     "Source:": {
       "$$noContext": "Document à fusionner (source) :",
-      "data": "Document à fusionner (source) :"
+      "data": "Source :"
     },
     "South side: %{elevation}": "Versant sud : %{elevation}",
     "Spam word in the title": "Mot de spam dans le titre",
@@ -1969,6 +1986,9 @@
     },
     "Split into two segments here": "Scinder en deux segments ici",
     "Split: the selection becomes a segment of its own": "Scinder : la sélection devient un segment à part",
+    "Spring": {
+      "Water": "Source"
+    },
     "Star a massif to keep it at the top of this page.": "Ajoutez un massif à vos favoris pour le garder en haut de cette page.",
     "Start": "C'est parti",
     "Start a new outing": "Commencer une nouvelle sortie",
@@ -2382,12 +2402,16 @@
     "Total: %{value}": "Total:\\: %{value}",
     "Touch mode: a tap adds a point at the centre of the map; a tapped point follows the map": "Mode tactile : un appui ajoute un point au centre de la carte ; un point touché suit la carte",
     "Trace": "Trace GPS",
+    "Track": {
+      "Map feature": "Trace"
+    },
     "Track shown on the map": "Trace affichée sur la carte",
     "Track slope": "Pente de la trace",
     "Track used": "Trace utilisée",
     "Track: {credit}": "Trace : {credit}",
     "Tracking devices": "Dispositifs GPS",
     "Tracks here": "Traces ici",
+    "Train station": "Gare",
     "Translate": "Traduire",
     "Transport & road or PT access": "Accès routier/TC",
     "Trend": "Tendance",
@@ -2463,6 +2487,7 @@
     "View in other lang": "Voir dans une autre langue",
     "View next comments and continue the discussion": "Voir les commentaires suivants et continuer la discussion",
     "View xreports": "Voir les compte-rendus",
+    "Viewpoint": "Point de vue",
     "Visibility": "Visibilité",
     "Visible layer": "Afficher les itinéraires",
     "Visible on map": "Visibles sur la carte",

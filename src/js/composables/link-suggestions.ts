@@ -13,7 +13,7 @@ import c2c, { type LinkSuggestionsMatchRequest } from '@/js/apis/c2c';
 import { linkSuggestionsMatched } from '@/js/apis/c2c/schemas';
 import { checkResponse } from '@/js/apis/check-response';
 import constants from '@/js/constants';
-import { fromMatched, remap, type EditorSuggestion } from '@/js/link-suggestions';
+import { fromMatched, namesElsewhere, remap, type EditorSuggestion, type NameElsewhere } from '@/js/link-suggestions';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 import { useSyncedPreferencesStore } from '@/stores/synced-preferences';
 
@@ -48,6 +48,8 @@ export type LinkSuggestions = {
   status: Ref<LinkSuggestionsStatus>;
   /** The suggestions of a field, in the order of its text */
   forField(field: string): EditorSuggestion[];
+  /** The names of a field not suggested there, as another field links them or has their suggestion */
+  elsewhere(field: string): NameElsewhere[];
   /** Take a suggestion out of the list: linked, or changed, by the panel */
   drop(suggestion: EditorSuggestion): void;
   /** Ask again now, after an error */
@@ -304,6 +306,7 @@ export function useLinkSuggestions(options: {
   return {
     status,
     forField: (field) => suggestions.value.filter((s) => s.field === field).sort((a, b) => a.start - b.start),
+    elsewhere: (field) => namesElsewhere(field, texts.value, suggestions.value),
     drop: (suggestion) => {
       suggestions.value = suggestions.value.filter(
         (s) => !(s.field === suggestion.field && s.start === suggestion.start && s.end === suggestion.end)

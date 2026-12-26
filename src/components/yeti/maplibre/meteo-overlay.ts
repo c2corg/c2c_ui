@@ -61,6 +61,7 @@ export function meteoOverlay(): YetiOverlay {
         // regions of the bulletins (50): they cover the map, and would open their card instead of the forecast
         base.addHandler(host, {
           priority: 49,
+          takesAllClicks: () => meteoTab.value,
           onClick(event) {
             if (!meteoTab.value) return false;
             const { lng, lat } = event.lngLat;

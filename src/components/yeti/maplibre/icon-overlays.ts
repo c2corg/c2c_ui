@@ -3,14 +3,15 @@ import type { FilterSpecification } from 'maplibre-gl';
 
 import { type IconOverlayConfig, iconOverlay } from './icon-overlay';
 import type { Translate } from './overlay';
-import { dataAvalancheIcon, ffvlIcon, letterIcon } from './overlay-icons';
+import { dataAvalancheIcon, ffvlIcon, letterIcon, weatherStationIcon } from './overlay-icons';
 import DataAvalancheSheet from './sheets/DataAvalancheSheet.vue';
 import FfvlSheet from './sheets/FfvlSheet.vue';
 import NetworkStationSheet from './sheets/NetworkStationSheet.vue';
-import NivoseSheet from './sheets/NivoseSheet.vue';
+import WeatherStationSheet from './sheets/WeatherStationSheet.vue';
 
 import DataAvalancheLayerContent from '@/components/yeti/layers/DataAvalancheLayerContent.vue';
 import { useYetixStore } from '@/components/yeti/yetix';
+import type { WeatherStation } from '@/js/apis/c2c/schemas';
 
 const DAY = 24 * 60 * 60 * 1000;
 // how long an avalanche is shown as recent, and as of the season; after, only when all the history is asked for
@@ -78,9 +79,34 @@ const configs = (): IconOverlayConfig[] => {
       priority: 41,
       index: 4,
       snow: true,
-      images: letterImages('nivoses', NIVOSES_COLOR),
-      selector: ($t) => ({ title: $t('Nivose beacons'), image: 'nivose.png', small: true }),
-      card: (properties) => ({ component: NivoseSheet, props: { properties } }),
+      images: () => ({ default: weatherStationIcon(NIVOSES_COLOR) }),
+      // several hundred stations: smaller on a map of the Alps, whole from zoom 10
+      zoomedOut: 0.55,
+      selector: ($t) => ({ title: $t('Weather stations'), image: 'nivose.png', small: true }),
+      // some stations are at the same place (an automatic one and the observer's): the card then lets the user choose,
+      // the one heard of last first
+      card: (_properties, together) => {
+        const stations = Yetix.nivoses as unknown as WeatherStation[];
+        // the properties of a feature of the map lose their objects (latest, sensors): those of the store have them.
+        // By id: the map may give a feature twice
+        const choices = new Map(
+          together.map((properties) => {
+            const stationId = String(properties.id);
+            const station = stations.find(({ id }) => id === stationId);
+            return [stationId, { stationId, name: String(properties.name ?? ''), station }];
+          })
+        );
+        const sorted = [...choices.values()].sort(
+          (a, b) =>
+            (b.station?.last_observation ?? '').localeCompare(a.station?.last_observation ?? '') ||
+            a.name.localeCompare(b.name)
+        );
+        return {
+          component: WeatherStationSheet,
+          props: { ...sorted[0], choices: sorted.length > 1 ? sorted : undefined },
+        };
+      },
+      unavailable: ($t) => $t('The weather stations are not available for now.'),
     },
     {
       name: 'romma',

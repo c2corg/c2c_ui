@@ -1,11 +1,18 @@
 // The icons of the overlays of Yeti: SVG, as the OpenLayers layers drew them
 import { svgDataUrl } from './icon-images';
 
-// a disc of the colour with the first letter of the layer: nivoses (N), romma (R), flowcapt (F)
+// a disc of the colour with the first letter of the layer: romma (R), flowcapt (F)
 export const letterIcon = (letter: string, color: string) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="-10 -10 20 20">
       <circle r="9" fill="${color}" stroke="white" stroke-width="1.5" />
       <text y="4" text-anchor="middle" font-family="sans-serif" font-size="10px" font-weight="bold" fill="white">${letter}</text>
+    </svg>`;
+
+// a weather station: a disc of the colour with a snowflake
+export const weatherStationIcon = (color: string) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="-10 -10 20 20">
+      <circle r="9" fill="${color}" stroke="white" stroke-width="1.5" />
+      <path d="M0-6V6M-5.2-3L5.2 3M-5.2 3L5.2-3M-2-5.4L0-3.8L2-5.4M-2 5.4L0 3.8L2 5.4" fill="none" stroke="white" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
     </svg>`;
 
 // the glider of the FFVL
@@ -36,15 +43,7 @@ export const dataAvalancheIcon = (
     <circle cx="13" cy="19" r="1.5"></circle>
     </svg>`;
 
-// in the sheets: the graphs of a nivose beacon and of the history of an FFVL beacon
-export const nivoseGraph =
-  svgDataUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 37" width="50" height="37">
-  <path d="m2 2h34v2h-34z" fill-opacity="0.5" />
-  <path d="m2 14l4-7 3 5 3-3 4 5 7-8 2 4 2-3 3 6 1-2 2 3 2-4 6 3 6-7 1 3v6h-46z" fill="#fe8f00" />
-  <path d="m2 17l4 4 3-3 2 2 3-4 3 4 2-2 6 6-23-0zm37 23l3-3 2 3z" fill="#fe0000" />
-  <path d="m48 23l-1 1-3 2-3-3h-2l-4 3-5-1-4-1-3-1z" fill="#0000fe" />
-  <path d="m2 33l7-1 9 1h6l2-1 3-3 4-1 4 1 5 1 3-2 3 2v5h-46z" fill="#03c776" />
-</svg>`);
+// in the sheets: the graph of the history of an FFVL beacon
 export const ffvlHistoryGraph =
   svgDataUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 37" width="50" height="37">
   <path d="m2 2h2v33h-2z" fill-opacity="0.5" />

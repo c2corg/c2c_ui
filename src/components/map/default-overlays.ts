@@ -1,5 +1,5 @@
 // The overlays of the layer panel that are not tracks, waypoints nor sensitive areas: the avalanche bulletins,
-// Data-Avalanche, the ski routes, the Nivose beacons, the ROMMA stations, the FlowCapt sensors, the FFVL beacons
+// Data-Avalanche, the ski routes, the weather stations, the ROMMA stations, the FlowCapt sensors, the FFVL beacons
 // and the airspaces. ROMMA, FlowCapt and FFVL beacons are offered by every map; the airspaces by the maps of paragliding,
 // the outings and /map (the `airspaces-overlay` of C2cMap, airspaces-overlay.ts); the others by the maps of winter (the
 // `snow-overlays` of C2cMap). The icons are drawn by icon overlays, which ask for their data when first shown; the
@@ -10,7 +10,14 @@ import { computed, type Component } from 'vue';
 import type { OverlayChipLayer } from './OverlayChip.vue';
 import { AIRSPACE_COLORS } from './airspaces';
 import type { PointOverlayId } from './map-url-state';
-import { airspaceGlyph, dataAvalancheGlyph, ffvlGlyph, letterGlyph, lineGlyph } from './overlay-glyphs';
+import {
+  airspaceGlyph,
+  dataAvalancheGlyph,
+  ffvlGlyph,
+  letterGlyph,
+  lineGlyph,
+  weatherStationGlyph,
+} from './overlay-glyphs';
 
 import DataAvalancheLayerContent from '@/components/yeti/layers/DataAvalancheLayerContent.vue';
 import WinterRouteLayerLegend from '@/components/yeti/layers/WinterRouteLayerLegend.vue';
@@ -64,7 +71,7 @@ export const DEFAULT_OVERLAYS: DefaultOverlay[] = [
   {
     name: 'nivoses',
     id: 'nivoses',
-    layer: () => ({ title: 'Nivose beacons', glyph: letterGlyph('N', NIVOSES_COLOR) }),
+    layer: () => ({ title: 'Weather stations', glyph: weatherStationGlyph(NIVOSES_COLOR) }),
     snow: true,
   },
   { name: 'romma', id: 'romma', layer: () => ({ title: 'ROMMA stations', glyph: letterGlyph('R', ROMMA_COLOR) }) },

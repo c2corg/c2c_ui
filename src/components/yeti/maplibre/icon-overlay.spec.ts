@@ -9,8 +9,10 @@ import { fakeHost } from './overlay-test-utils';
 import type { MapAnchors } from '@/components/map/map-extension';
 import { FakeMap, resetMocks } from '@/components/map/maplibre-mock';
 import { useYetixStore } from '@/components/yeti/yetix';
+import c2c from '@/js/apis/c2c';
 import http from '@/js/apis/http';
 import { httpResponse } from '@/js/apis/http-test-utils';
+import * as toasts from '@/js/toast';
 
 // no image to decode in jsdom: the icons are the ones the map is given
 vi.mock('./icon-images', async (original) => ({
@@ -43,6 +45,17 @@ const collection = (...features: ReturnType<typeof station>[]): FeatureCollectio
   type: 'FeatureCollection',
   features,
 });
+const WEATHER_STATION = {
+  id: 'meteofrance:06073005',
+  name: 'ISOLA 2000',
+  sensors: ['snow_depth'],
+  latest: { snow_depth: { value: 52, time: '2026-12-24T03:00:00Z' } },
+};
+// the weather stations of the API answering (or failing)
+const weatherStations = (...features: ReturnType<typeof station>[]) =>
+  vi
+    .spyOn(c2c, 'getWeatherStations')
+    .mockImplementation(() => Promise.resolve(httpResponse({ data: collection(...features) })) as never);
 const overlayNamed = (id: string) => {
   const overlay = iconOverlays((text) => text).find(
     (_, index) => ['yeti-data-avalanche', 'yeti-nivoses', 'yeti-romma', 'yeti-flowcapt', 'yeti-ffvl'][index] === id
@@ -66,10 +79,10 @@ describe('iconOverlay', () => {
       'points',
     ]);
     expect(map.layout['yeti-nivoses'].visibility).toBe('none');
-    expect(Yetix.overlaysLayersSelector[4]).toMatchObject({ title: 'Nivose beacons', checked: false, small: true });
+    expect(Yetix.overlaysLayersSelector[4]).toMatchObject({ title: 'Weather stations', checked: false, small: true });
   });
   it('is neither drawn nor asked for on a map that does not offer it, the choice kept', async () => {
-    const get = vi.spyOn(http, 'get').mockResolvedValue(httpResponse({ data: collection(station('Col', 6.5)) }));
+    const get = weatherStations(station('Col', 6.5));
     const map = newMap();
     const host = fakeHost();
     host.state.snowOverlays.value = false;
@@ -87,7 +100,7 @@ describe('iconOverlay', () => {
     expect(get).toHaveBeenCalledOnce();
   });
   it('asks for its data when it is first shown only, and gives them to the store and the map, each with its icon', async () => {
-    const get = vi.spyOn(http, 'get').mockResolvedValue(httpResponse({ data: collection(station('Col', 6.5)) }));
+    const get = weatherStations(station('Col', 6.5));
     const map = newMap();
     const Yetix = useYetixStore();
     overlayNamed('yeti-nivoses').add(map as never, anchors, fakeHost());
@@ -101,13 +114,111 @@ describe('iconOverlay', () => {
     await flushPromises();
 
     expect(get).toHaveBeenCalledOnce();
-    expect(get.mock.calls[0][0]).toBe('https://api.ensg.eu/nivoses');
     expect(Yetix.nivoses).toEqual([{ name: 'Col' }]);
     expect((map.data['yeti-nivoses'] as FeatureCollection).features[0].properties).toMatchObject({
       icon: 'yeti-nivoses-default',
     });
     expect(map.hasImage('yeti-nivoses-default')).toBe(true);
     expect(map.layout['yeti-nivoses'].visibility).toBe('visible');
+  });
+  it('asks the API of c2c for all the weather stations, smaller zoomed out', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify(collection())));
+    const map = newMap();
+    const Yetix = useYetixStore();
+    overlayNamed('yeti-nivoses').add(map as never, anchors, fakeHost());
+    Yetix.setShowNivoses(true);
+    await flushPromises();
+
+    expect(fetchSpy.mock.calls.map(([url]) => String(url))).toEqual([expect.stringMatching(/\/weather-stations$/)]);
+    const layer = map.getLayer('yeti-nivoses') as { layout?: Record<string, unknown> };
+    expect(layer.layout?.['icon-size']).toEqual(['interpolate', ['linear'], ['zoom'], 6, 0.55, 10, 1]);
+  });
+  it('opens the card of a weather station with what the list said of it, which the map does not keep', async () => {
+    weatherStations({ ...station('ISOLA 2000', 7.15), properties: WEATHER_STATION });
+    const map = newMap();
+    const host = fakeHost();
+    const Yetix = useYetixStore();
+    overlayNamed('yeti-nivoses').add(map as never, anchors, host);
+    Yetix.setShowNivoses(true);
+    await flushPromises();
+    // as a queried feature of MapLibre: its objects written as text
+    const hit = {
+      id: 0,
+      properties: { ...WEATHER_STATION, latest: JSON.stringify(WEATHER_STATION.latest) },
+      geometry: { type: 'Point', coordinates: [7.15, 44.18] },
+    };
+    host.handlers[0].onClick!({} as never, [hit] as never);
+
+    expect(host.sheet.card!.props).toEqual({
+      stationId: 'meteofrance:06073005',
+      name: 'ISOLA 2000',
+      station: WEATHER_STATION,
+      icon: expect.stringMatching(/^data:image\/svg/),
+    });
+  });
+  it('lets the user choose among the weather stations under a click, the one heard of last first', async () => {
+    const observer = {
+      ...WEATHER_STATION,
+      id: 'meteofrance:06073400',
+      name: 'ISOLA_NIVO',
+      last_observation: '2026-12-23T07:00:00Z',
+    };
+    const automatic = { ...WEATHER_STATION, last_observation: '2026-12-24T03:00:00Z' };
+    weatherStations(
+      { ...station('ISOLA_NIVO', 7.15), properties: observer },
+      { ...station('ISOLA 2000', 7.15), properties: automatic }
+    );
+    const map = newMap();
+    const host = fakeHost();
+    overlayNamed('yeti-nivoses').add(map as never, anchors, host);
+    useYetixStore().setShowNivoses(true);
+    await flushPromises();
+    const hit = (id: number, properties: Record<string, unknown>) => ({ id, properties });
+    // the second one twice, as the map may give it
+    host.handlers[0].onClick!({} as never, [hit(0, observer), hit(1, automatic), hit(1, automatic)] as never);
+
+    expect(host.sheet.card!.props).toMatchObject({
+      stationId: 'meteofrance:06073005',
+      name: 'ISOLA 2000',
+      choices: [
+        { stationId: 'meteofrance:06073005', name: 'ISOLA 2000', station: automatic },
+        { stationId: 'meteofrance:06073400', name: 'ISOLA_NIVO', station: observer },
+      ],
+    });
+  });
+  it('says the weather stations are unavailable when the API has none yet', async () => {
+    const get = weatherStations();
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const notify = vi.spyOn(toasts, 'notify').mockImplementation(() => {});
+    const map = newMap();
+    const Yetix = useYetixStore();
+    overlayNamed('yeti-nivoses').add(map as never, anchors, fakeHost());
+    Yetix.setShowNivoses(true);
+    await flushPromises();
+
+    expect(notify).toHaveBeenCalledWith('The weather stations are not available for now.', 'is-warning');
+    Yetix.setShowNivoses(false);
+    await nextTick();
+    Yetix.setShowNivoses(true);
+    await flushPromises();
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+  it('says the weather stations are unavailable when the API fails, and asks again when shown again', async () => {
+    const get = vi.spyOn(c2c, 'getWeatherStations').mockImplementation(() => Promise.reject(new Error('404')) as never);
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const notify = vi.spyOn(toasts, 'notify').mockImplementation(() => {});
+    const map = newMap();
+    const Yetix = useYetixStore();
+    overlayNamed('yeti-nivoses').add(map as never, anchors, fakeHost());
+    Yetix.setShowNivoses(true);
+    await flushPromises();
+
+    expect(notify).toHaveBeenCalledWith('The weather stations are not available for now.', 'is-warning');
+    Yetix.setShowNivoses(false);
+    await nextTick();
+    Yetix.setShowNivoses(true);
+    await flushPromises();
+    expect(get).toHaveBeenCalledTimes(2);
   });
   it('opens the card of the icon clicked, closes it on a click elsewhere, and ignores the clicks while hidden', async () => {
     vi.spyOn(http, 'get').mockResolvedValue(httpResponse({ data: collection(station('Col', 6.5)) }));

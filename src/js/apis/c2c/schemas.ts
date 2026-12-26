@@ -1534,3 +1534,54 @@ export const routeCrowding = z.object({
 });
 
 export type RouteCrowding = z.output<typeof routeCrowding>;
+
+// The weather stations (GET /weather-stations of v6_api, docs/weather-stations.md): units are those of the API (cm, °C,
+// m/s, degrees), times in UTC. Each variable of `latest` has its own time: a sensor may stop before another
+const weatherReading = z.object({ value: z.number(), time: z.string() });
+
+export const weatherStation = z.object({
+  id: z.string(),
+  provider: z.string(),
+  network: z.nullish(z.string()),
+  code: z.string(),
+  name: z.string(),
+  country: z.nullish(z.string()),
+  elevation: z.nullable(z.number()),
+  // 'automatic', or 'manual': read by an observer once or twice a day
+  kind: z.string(),
+  // snow_depth, temperature, wind, humidity, precipitation
+  sensors: z.array(z.string()),
+  metadata_url: z.nullish(z.string()),
+  attribution: z.string(),
+  license: z.string(),
+  last_observation: z.nullish(z.string()),
+  // by variable: snow_depth, temperature, wind_speed...
+  latest: z.optional(z.record(z.string(), weatherReading)),
+  // in metres, when the stations are asked near a point
+  distance: z.optional(z.number()),
+});
+
+export const weatherStations = z.object({
+  type: z.literal('FeatureCollection'),
+  features: z.array(
+    z.object({
+      type: z.literal('Feature'),
+      id: z.optional(z.string()),
+      geometry: z.object({ type: z.literal('Point'), coordinates: z.array(z.number()) }),
+      properties: weatherStation,
+    })
+  ),
+});
+
+// GET /weather-stations/:id/observations: series of the length of `times`, null where nothing (or a doubtful value) was
+// measured, only for the variables the station has
+export const weatherObservations = z.object({
+  station: weatherStation,
+  times: z.array(z.string()),
+  series: z.record(z.string(), z.array(z.nullable(z.number()))),
+});
+
+export type WeatherReading = z.input<typeof weatherReading>;
+export type WeatherStation = z.input<typeof weatherStation>;
+export type WeatherStations = z.input<typeof weatherStations>;
+export type WeatherObservations = z.input<typeof weatherObservations>;

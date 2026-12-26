@@ -1,4 +1,4 @@
-// The activities of winter: their maps offer Data-Avalanche, the Nivose beacons, the avalanche bulletins and the ski
+// The activities of winter: their maps offer Data-Avalanche, the weather stations, the avalanche bulletins and the ski
 // routes (the `snow-overlays` of C2cMap), and keep their slopes offline
 export const WINTER_ACTIVITIES: readonly string[] = ['skitouring', 'snowshoeing', 'snow_ice_mixed', 'ice_climbing'];
 

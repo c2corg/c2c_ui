@@ -24,7 +24,7 @@ The Yeti portal is on it too (`YetiMap.vue`): OpenLayers is no longer used.
 - The overlays of points (`default-overlays.ts`; their code is in `src/components/yeti/maplibre/`): ROMMA, FlowCapt and
   FFVL beacons on every map; the airspaces of openAIP (`airspaces-overlay.ts`: vector tiles of the API, a card of those
   under a click, in the sheet of the map as that of a sensitive area) on the maps that say so (`airspacesOverlay`:
-  paragliding, the outings, /map); Data-Avalanche, the Nivose beacons, the avalanche bulletins and the winter hiking
+  paragliding, the outings, /map); Data-Avalanche, the weather stations, the avalanche bulletins and the winter hiking
   routes (ski routes) on the maps of winter only, those with `snowOverlays`. A page says so with `hasWinterActivity`
   (`src/js/winter-activities.ts`), /map, Yeti and the partner outings always. The choice of the user is kept where a
   layer is not offered: it is neither drawn, fetched, clickable nor written in the URL. With `skiRoutesSelectable` (/map,
@@ -37,15 +37,13 @@ The Yeti portal is on it too (`YetiMap.vue`): OpenLayers is no longer used.
 - For the page that owns the map (`map-extension.ts`; nothing in `C2cMap` is named after an owner): the `loaded` event
   gives the map, the anchors of the layer stack (`overlays`, `lines`, `points`, `top`: `map.addLayer(layer,
 anchors.lines)`) and the sheet of the map (`OverlaySheet`: the cards of the overlays of points and of the bulletins
-  are `DocumentSheet`s).
-  The style is made once and changed in place, so the layers added then stay. `addPointerHandler` adds a handler to the
-  ordered chain of the clicks and hovers (the first that returns `true` has the event: editor 0, 3D view 10, the icon
-  overlays 40 to 44, ski routes 45, protection areas 48, bulletins 50, documents 100, airspaces 110; the 3D view lets
-  its clicks go on).
-  The `context` of the `loaded` event tells an overlay of the owner what the map offers, its clicks and whether a
-  document is under the pointer. The `layer-sections` slot adds sections to the layer panel and
-  `layerSections` orders them (`owner`, `basemaps`, `slopes`, `overlays`, `terrain`), `layerPanelTarget` shows the panel
-  in the page, `settingsKey` keeps the settings under the owner's names. Yeti uses them (`YetiMap.vue`).
+  are `DocumentSheet`s). The style is made once and changed in place, so the layers added then stay. `addPointerHandler`
+  adds a handler to the ordered chain of the clicks and hovers (the first that returns `true` has the event: editor 0,
+  3D view 10, the icon overlays 40 to 44, ski routes 45, protection areas 48, bulletins 50, documents 100, airspaces
+  110; the 3D view lets its clicks go on). The `context` of the `loaded` event tells an overlay of the owner what the
+  map offers, its clicks and whether a document is under the pointer. The `layer-sections` slot adds sections to the
+  layer panel and `layerSections` orders them (`owner`, `basemaps`, `slopes`, `overlays`, `terrain`), `layerPanelTarget`
+  shows the panel in the page, `settingsKey` keeps the settings under the owner's names. Yeti uses them (`YetiMap.vue`).
 - What a map keeps on the device: only a map with `rememberSettings` reads and writes its layers (under `settingsKey`);
   /map and the lists have the URL only. The grey map is not one of them: "grey whenever slopes are shown" is a setting
   of the account (`map.force_grey_with_slopes`, `stores/synced-preferences.ts`), the same for every map. The "Grey map"
@@ -53,20 +51,48 @@ anchors.lines)`) and the sheet of the map (`OverlaySheet`: the cards of the over
   zoom 11), it sets that setting; otherwise it greys the page only, until the page is left. With `rememberDisplay` (Yeti),
   the map also keeps the base layer itself (not only its category), the Outings and Routes overlays, the opacities and a
   grey map of its own, apart from the account. The "Waypoints" overlay is kept per `overlayScope`
-  (`waypoints-overlay.ts`): the type of document on a document page, `map`, `list-<type>`, and one scope for each other
+  (`waypoints-overlay.ts`): the type of document on a document page, `map`, `list-<type>`, `waypoint-add` (the form of a
+  new waypoint, on by default), and one scope for each other
   map (`yeti`, `editor`, `partner-outings`, `itinevert`, `trip-planner`, `nearby-stops`, `outing-statistics`).
-- CampTopo (`map-camptopo.ts`) is the vector base layer of the 2D map: the style of
-  [camptopo](https://github.com/c2corg/camptopo) on the vector tiles of cartes.app, offered only where `campTopoStyle`
-  is configured (`vite.config.ts`; in production, `docker/runtime-config.sh`). Its layers go under the grey map, ids
-  prefixed `camptopo:`; one vector map is on the map at a time, that one or the one of the 3D view. The relief is the
-  app's: a hillshade and the slopes, moved to the `c2c-relief` anchor of the style (`arrangeRelief()`); with slopes, the
-  grey map stops there too, but the published style draws the sea under that anchor, so the sea is greyed (lakes are
-  not). While the style loads, the raster map shown before stays (OpenTopoMap at first), and OpenTopoMap is shown if it
-  does not come. Its settings (Base, Ski, Hike, MTB) are part of the id in the URL (`?layer=camptopo-ski`).
+- CampTopo (`map-camptopo.ts`) is the vector base layer of the map, in 2D and in 3D: the style of
+  [camptopo](https://github.com/c2corg/camptopo) on the vector tiles of cartes.app, offered where `campTopoStyle` is
+  configured (every build: `vite.config.ts`, replaced by `docker/runtime-config.sh`). Its layers go under the grey map,
+  ids prefixed `camptopo:`, but its names, drawn over the lines and markers of the app (only the danger ratings of the
+  bulletins and the points of the track editor are over them; a marker under a name keeps its clicks and hovers); one
+  vector map is on the map at a time, that one or a national one of the 3D view. The relief is the app's: a hillshade
+  and the slopes, moved to the `c2c-relief` anchor of the style (`arrangeRelief()`); with slopes, the grey map stops
+  there too, but the published style draws the sea under that anchor, so the sea is greyed (lakes are not). While the
+  style loads, the raster map shown before stays (OpenTopoMap at first), and OpenTopoMap is shown if it does not come.
+  Its settings (Base, Ski, Hike, MTB) are part of the id in the URL (`?layer=camptopo-ski`). While slopes are shown it
+  is on Ski, unless the user chooses another setting for that time; the URL and the device keep the user's own. In 3D,
+  it covers the world layer and the shading is that of the 3D view. The layer panel lists it first where the app is
+  tried (`isTestEnvironment`), second on camptocamp.org (`inPanelOrder()`); OpenTopoMap stays the default.
+- A click on a peak, a pass, a hut, a spring, a path, a lift... of CampTopo opens its card (`map-camptopo-features.ts`,
+  `CampTopoFeatureSheet.vue`): invisible `camptopo-hit:` layers with the source and filter of the symbols and lines of
+  the style, whose feature states highlight the feature under the pointer and the one of the card (those the tiles give
+  an id). What has a click or the pointer first, from the top (`map-extension.ts`, lower priorities first):
+  - the editor, the icons of Yeti's overlays, the point of the forecast, the diamonds of the bulletins;
+  - the points of CampTopo (51), not over a document or a track (`hasDocumentAt()`; the page's own document takes no
+    click);
+  - the documents (100), then the lines of CampTopo (105, not over the track of the outing of the page, a tap on which
+    shows the profile), then the airspaces.
+
+  The protection areas and their tooltip give way to the features of CampTopo (`campTopoAt()`), as large surfaces, and
+  so does the list of the most recent documents of a density: it is asked beside them. A handler which takes every click
+  (`takesAllClicks`, the forecast) leaves CampTopo nothing. A ski route found under the click takes the place of the
+  card, unless the user closed it first.
+
+- The card of a point asks the site, as it opens, for a waypoint of its kind there (`map-camptopo-waypoint.ts`; huts,
+  gîtes, shelters and bivouacs are one kind), and shows its title only meanwhile, 3 s at most. The sheet of one with the
+  same name within 300 m takes the place of the card. Else the card shows in full, with a link to the nearest one within
+  100 m, if any, and offers a signed-in user to create one: the form of a new waypoint, filled from its URL
+  (`prefill-from-query.ts`: type, name, elevation, `lon` and `lat`).
+
 - Shift+click: MapLibre's box zoom takes Shift+press and suppresses the click after it, so the map makes the click itself
   when the pointer did not move (`onShiftClick`); a drag zooms to the box as before.
 - Specs: `maplibre-mock.ts` stands for MapLibre (no WebGL in jsdom), `test-utils.ts` mounts the map.
-- What a click opens is a `DocumentSheet`, one at a time: opening one closes the others. Escape closes it, or goes back
+- What a click opens is a `DocumentSheet`, one at a time: opening one closes the others, but
+  for the tracks of a density over airspaces: listed under them, in the same sheet. Escape closes it, or goes back
   one step (from a sheet to the "Tracks here" list it was opened from, from a summit to the panorama). On a low map, the
   sheet hangs below the map, where the page scrolls to it; on a page that fills the window (`.fills-window`), it is docked
   at the bottom of the window, above the tab bar of a phone.

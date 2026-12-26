@@ -9,6 +9,7 @@
     <template #subtitle>
       <span>{{ $ngettext('%{n} airspace here', '%{n} airspaces here', airspaces.length) }}</span>
     </template>
+    <slot name="before" />
     <div class="airspace-content">
       <!-- the types of airspaces.ts: $gettext('Restricted area') $gettext('Danger area') $gettext('Prohibited area')
            $gettext('Gliding sector') $gettext('Air sports or recreational activity')
@@ -32,6 +33,8 @@
       </p>
       <p class="airspace-warning">{{ warning }}</p>
     </div>
+    <!-- what else is under the click: the list of the tracks (C2cMap.vue) -->
+    <slot />
   </document-sheet>
 </template>
 

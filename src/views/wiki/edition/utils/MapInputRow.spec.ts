@@ -38,6 +38,18 @@ describe('MapInputRow', () => {
     expect(wrapper.findComponent({ name: 'C2cMap' }).props('show3d')).toBe(true);
   });
 
+  it('shows the waypoints around a new waypoint, not on the other forms', async () => {
+    const wrapper = await mountRow(() => Promise.resolve({ data: {} }));
+    const scope = async (document: Record<string, unknown>) => {
+      await wrapper.setProps({ document: { ...document, geometry: { geom: null, geom_detail: null } } as never });
+      return wrapper.findComponent({ name: 'C2cMap' }).props('overlayScope');
+    };
+
+    expect(await scope({ type: 'w' })).toBe('waypoint-add');
+    expect(await scope({ type: 'w', document_id: 1 })).toBe('editor');
+    expect(await scope({ type: 'r' })).toBe('editor');
+  });
+
   it('offers the layers of winter as the activities of the form say', async () => {
     const wrapper = await mountRow(() => Promise.resolve({ data: {} }));
     const snowOverlays = () => wrapper.findComponent({ name: 'C2cMap' }).props('snowOverlays');

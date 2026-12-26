@@ -83,3 +83,11 @@ The e2e user: [e2e/README.md](e2e/README.md) (from another container: `python - 
   Stub it by width with `vi.stubGlobal('matchMedia', ...)` (see `src/App.spec.ts`,
   `src/js/composables/side-menu.spec.ts`).
 - **Screenshots at exact sizes**: see the `ui-screenshots` skill (the VS Code browser clamps the viewport).
+- **Node version matters for specs**: `sessionStorage` is a global only on recent Node (Node 26 has it, Node 22 and
+  24 do not). CI runs `lts/*`, where the spec passes, so a spec using it in the node environment fails locally with
+  `ReferenceError: sessionStorage is not defined`. Check a failure against `origin/master` before blaming a
+  dependency bump. Run the suite on Node 26, e.g. `npx -y -p node@26 -c 'node node_modules/vitest/vitest.mjs run'`,
+  or stub the missing global as `src/stores/moderation-count.spec.ts` does.
+- **Dependabot bumps that must move together**: `ag-grid-community` and `ag-grid-vue3` (one alone fails the type check),
+  and `github/codeql-action` `init` and `analyze` (CodeQL refuses two versions in one workflow). Bump them in one pull
+  request, or the lone dependabot pull request fails.

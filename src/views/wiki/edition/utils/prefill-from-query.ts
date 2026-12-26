@@ -6,23 +6,32 @@
 // ignored, as if it was not given: the form opens anyway, and the user fills that field in. The associations (?r=,
 // ?w=…) and ?act= are read by document-edition.ts.
 //
+// The place of a waypoint is not one of its fields (the map edits it): given in longitude and latitude, in degrees,
+// both or neither:
+//
+//   /waypoints/add/fr?waypoint_type=summit&title=Le%20Buet&elevation=3096&lon=6.85276&lat=46.02535
+//
 // The track of an outing is given in the fragment instead, percent-encoded: #geom=<the text of a GPS file>. The
 // fragment never reaches the server, which refuses a query string over 8 KB, when a track of a few hours is tens of KB
 import type { LocationQuery } from 'vue-router';
 
 import type Field from '@/js/constants/Field';
+import { fromLonLat } from '@/js/geo/projection';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
 // not a value of the document itself: its associations, a filter of the lists, the conditions per level
 const SKIPPED_TYPES = ['document', 'dates', 'Array'];
 // the language is the one of the form's url
 const SKIPPED_FIELDS = ['lang'];
+// the latitude where the square of Web Mercator ends: its maps show nothing beyond
+const MAX_LATITUDE = 85.0511;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 // as InputDatetime writes it (YYYY-MM-DD[T]HH:mm:ssZ): 2026-10-24T09:00:00+02:00, its "+" percent-encoded (%2B)
 const DATE_TIME = /^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(Z|[+-]([01]\d|2[0-3]):[0-5]\d)$/;
 
-/** Fills the document from the query; returns the names of the fields it filled */
+/** Fills the document from the query, its place included; returns the names of the fields it filled */
 export function prefillFromQuery(document: C2cDocument, fields: Record<string, Field>, query: LocationQuery) {
+  prefillPlace(document, query);
   const filled: string[] = [];
   for (const field of Object.values(fields)) {
     const text = queryText(query, field.name);
@@ -45,6 +54,24 @@ export function prefillFromQuery(document: C2cDocument, fields: Record<string, F
     }
   }
   return filled;
+}
+
+// ?lon= and ?lat= as the point of a new waypoint, in the projection of the API
+function prefillPlace(document: C2cDocument, query: LocationQuery) {
+  if (document.type !== 'w' || !document.geometry) {
+    return;
+  }
+  const lon = parseDegrees(queryText(query, 'lon'), 180);
+  const lat = parseDegrees(queryText(query, 'lat'), MAX_LATITUDE);
+  if (lon !== undefined && lat !== undefined) {
+    document.geometry.geom = JSON.stringify({ type: 'Point', coordinates: fromLonLat([lon, lat]) });
+  }
+}
+
+// Number() takes a blank for 0
+function parseDegrees(text: string | undefined, max: number) {
+  const degrees = text?.trim() ? Number(text) : NaN;
+  return Math.abs(degrees) <= max ? degrees : undefined;
 }
 
 /** The value of a field from the text of its query parameter, or undefined when it does not fit the field */

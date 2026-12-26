@@ -14,12 +14,29 @@ import {
   rotatedImage,
   routeCrowding,
   searchResults,
+  weatherObservations,
+  weatherStations,
   documentLink,
   linkSuggestionsMatched,
   videoCredits,
 } from './schemas';
 import { type SessionRefusal, sentWithFormerToken, sessionRefusal } from './session-refusal';
 import type { Params } from './types';
+
+/** The filters of GET /weather-stations, all optional */
+export type WeatherStationsParams = {
+  // west,south,east,north (WGS84)
+  bbox?: string;
+  // only those with a snow depth sensor
+  snow?: boolean;
+  elevation_min?: number;
+  // lon,lat: the nearest first, with their distance
+  near?: string;
+  // with `near`
+  limit?: number;
+  // false: also the stations without observation in the last 7 days
+  active?: boolean;
+};
 
 /** What the editor sends to find the names to link in the language it edits (see matchLinkSuggestions) */
 export type LinkSuggestionsMatchRequest = {
@@ -146,6 +163,18 @@ export class CamptocampApi extends BaseApi {
   // the thumbnail of a video, `provider:id`, passed on by the API: the browser asks nothing of the site of the video
   videoThumbnailUrl(id: string): string {
     return `${config.urls.api}/videos/thumbnail?id=${encodeURIComponent(id)}`;
+  }
+
+  // the weather stations with their latest values, and the observations of one over the last days
+  getWeatherStations(params?: WeatherStationsParams, signal?: AbortSignal) {
+    return this.getValidated('/weather-stations', weatherStations, { params, signal });
+  }
+
+  getWeatherObservations(id: string, days = 7, signal?: AbortSignal) {
+    return this.getValidated(`/weather-stations/${encodeURI(id)}/observations`, weatherObservations, {
+      params: { days },
+      signal,
+    });
   }
 
   getRecentChanges(params?: Params) {
