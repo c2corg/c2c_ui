@@ -1,0 +1,1 @@
+var e=`/c2c_ui/feat-map-cards-in-sheet/assets/logo-fondation-petzl-DWkkvBso.jpg`;export{e as t};

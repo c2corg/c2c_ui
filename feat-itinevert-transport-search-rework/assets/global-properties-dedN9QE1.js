@@ -1,0 +1,1 @@
+import{Ai as e}from"./vendor-BB_hyWj4.js";function t(){return e().appContext.config.globalProperties}export{t};

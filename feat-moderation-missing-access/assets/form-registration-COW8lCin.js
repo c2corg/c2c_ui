@@ -1,0 +1,1 @@
+import{Hi as e,Ii as t,Ki as n,ga as r}from"./vendor-fm6xMr66.js";function i(e){let t=r([]);return n(e,{register:e=>t.value.push(e),unregister:e=>{let n=t.value.indexOf(e);n!==-1&&t.value.splice(n,1)}}),{formFields:t}}function a(n,r){let i=t(n,null);i&&(i.register(r),e(()=>i.unregister(r)))}export{a as n,i as t};

@@ -1,0 +1,1 @@
+var e=`/c2c_ui/fix-print-route-without-itinevert/assets/logo-fondation-petzl-DWkkvBso.jpg`;export{e as t};

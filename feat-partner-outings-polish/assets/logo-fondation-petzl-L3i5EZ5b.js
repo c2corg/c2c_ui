@@ -1,0 +1,1 @@
+var e=`/c2c_ui/feat-partner-outings-polish/assets/logo-fondation-petzl-DWkkvBso.jpg`;export{e as t};

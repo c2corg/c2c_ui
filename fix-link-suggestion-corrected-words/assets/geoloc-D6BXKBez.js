@@ -1,0 +1,1 @@
+var e=`/c2c_ui/fix-link-suggestion-corrected-words/assets/geoloc-vUn12TMQ.svg`;export{e as t};

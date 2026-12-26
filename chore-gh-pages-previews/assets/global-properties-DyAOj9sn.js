@@ -1,0 +1,1 @@
+import{Di as e}from"./vendor-DwEBDesg.js";function t(){return e().appContext.config.globalProperties}export{t};

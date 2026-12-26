@@ -1,0 +1,1 @@
+var e=`/c2c_ui/feat-route-when-to-go/assets/logo-fondation-petzl-DWkkvBso.jpg`;export{e as t};

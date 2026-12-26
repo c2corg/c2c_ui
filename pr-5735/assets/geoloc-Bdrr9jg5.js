@@ -1,0 +1,1 @@
+var e=`/c2c_ui/pr-5735/assets/geoloc-vUn12TMQ.svg`;export{e as t};

@@ -1,0 +1,2 @@
+function e(){let e=navigator.userAgent||``,t=navigator.platform||``;return/iPad|iPhone|iPod/i.test(e)||/iPad|iPhone|iPod/i.test(t)?!0:t===`MacIntel`&&navigator.maxTouchPoints>1}export{e as t};
+//# sourceMappingURL=is-ios-ZUaPKoTA.js.map

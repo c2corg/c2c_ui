@@ -1,0 +1,1 @@
+var e=`/c2c_ui/fix-sensitive-months-dark-mode/assets/logo-fondation-petzl-DWkkvBso.jpg`;export{e as t};

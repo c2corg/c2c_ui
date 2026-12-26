@@ -1,0 +1,1 @@
+import{Sr as e}from"./vendor-BB_hyWj4.js";var t=e();function n(e,n){let r=i=>{t.off(e,r),n(i)};return t.on(e,r),()=>t.off(e,r)}export{n,t};

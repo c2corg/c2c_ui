@@ -1,0 +1,1 @@
+var e=`/c2c_ui/fix-snow-stations-source-label/assets/logo-fondation-petzl-DWkkvBso.jpg`;export{e as t};

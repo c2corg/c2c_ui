@@ -1,0 +1,1 @@
+import{_a as e,ea as t,fa as n}from"./vendor-CGb_LlL3.js";import{o as r}from"./time-zone-WAXBloeF.js";function i(i){let a=n(null);return t(()=>e(i),async t=>{if(a.value=null,!t)return;let n=await r(t);e(i)===t&&(a.value=n)},{immediate:!0}),a}export{i as t};

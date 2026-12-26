@@ -1,0 +1,1 @@
+import{Hi as e,Vi as t}from"./vendor-SgKjcgOa.js";var n=new Set;function r(r){e(()=>n.add(r)),t(()=>n.delete(r))}async function i(){if(!n.size)return window.location.reload(),new Promise(()=>{});await Promise.allSettled([...n].map(e=>e()))}export{r as n,i as t};

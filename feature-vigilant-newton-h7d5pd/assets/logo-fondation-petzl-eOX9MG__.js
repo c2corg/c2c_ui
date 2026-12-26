@@ -1,0 +1,1 @@
+var e=`/c2c_ui/feature-vigilant-newton-h7d5pd/assets/logo-fondation-petzl-DWkkvBso.jpg`;export{e as t};

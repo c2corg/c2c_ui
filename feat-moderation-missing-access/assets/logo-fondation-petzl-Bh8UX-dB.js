@@ -1,0 +1,1 @@
+var e=`/c2c_ui/feat-moderation-missing-access/assets/logo-fondation-petzl-DWkkvBso.jpg`;export{e as t};

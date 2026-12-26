@@ -1,0 +1,1 @@
+var e=`/c2c_ui/fix-map-new-tab-base-path/assets/logo-fondation-petzl-DWkkvBso.jpg`;export{e as t};

@@ -1,0 +1,1 @@
+import{Zi as e,la as t,ma as n}from"./vendor-DwEBDesg.js";import{o as r}from"./time-zone-DSlvQ8Y5.js";function i(i){let a=t(null);return e(()=>n(i),async e=>{if(a.value=null,!e)return;let t=await r(e);n(i)===e&&(a.value=t)},{immediate:!0}),a}export{i as t};

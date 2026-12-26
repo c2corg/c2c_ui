@@ -1,0 +1,1 @@
+var e=`/c2c_ui/feat-camptopo-names-above-tracks/assets/logo-fondation-petzl-DWkkvBso.jpg`;export{e as t};

@@ -1,0 +1,2 @@
+import{Fi as e,Pi as t}from"./vendor-Cza_o721.js";var n=new Set;function r(r){e(()=>n.add(r)),t(()=>n.delete(r))}async function i(){if(!n.size)return window.location.reload(),new Promise(()=>{});await Promise.allSettled([...n].map(e=>e()))}export{r as n,i as t};
+//# sourceMappingURL=pull-refresh-CiahPK8B.js.map

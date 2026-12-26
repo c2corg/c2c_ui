@@ -1,0 +1,1 @@
+import{Ni as e}from"./vendor-SgKjcgOa.js";function t(){return e().appContext.config.globalProperties}export{t};

@@ -1,0 +1,1 @@
+var e=`/c2c_ui/feature-tender-albattani-o2dze6/assets/geoloc-vUn12TMQ.svg`;export{e as t};

@@ -1,0 +1,1 @@
+var e=`/c2c_ui/feature-gifted-wozniak-48pej3/assets/geoloc-vUn12TMQ.svg`;export{e as t};

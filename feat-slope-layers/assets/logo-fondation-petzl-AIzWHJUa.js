@@ -1,0 +1,1 @@
+var e=`/c2c_ui/feat-slope-layers/assets/logo-fondation-petzl-DWkkvBso.jpg`;export{e as t};

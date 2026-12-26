@@ -1,0 +1,1 @@
+var e=`/c2c_ui/feature-clever-babbage-z2inqn/assets/geoloc-vUn12TMQ.svg`;export{e as t};

@@ -1,0 +1,1 @@
+import{Fi as e,ki as t,la as n,zi as r}from"./vendor-DwEBDesg.js";function i(e){let t=n([]);return r(e,{register:e=>t.value.push(e),unregister:e=>{let n=t.value.indexOf(e);n!==-1&&t.value.splice(n,1)}}),{formFields:t}}function a(n,r){let i=t(n,null);i&&(i.register(r),e(()=>i.unregister(r)))}export{a as n,i as t};

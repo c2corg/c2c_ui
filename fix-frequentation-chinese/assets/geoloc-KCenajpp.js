@@ -1,0 +1,1 @@
+var e=`/c2c_ui/fix-frequentation-chinese/assets/geoloc-vUn12TMQ.svg`;export{e as t};

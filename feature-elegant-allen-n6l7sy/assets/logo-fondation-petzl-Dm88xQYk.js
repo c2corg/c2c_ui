@@ -1,0 +1,1 @@
+var e=`/c2c_ui/feature-elegant-allen-n6l7sy/assets/logo-fondation-petzl-DWkkvBso.jpg`;export{e as t};

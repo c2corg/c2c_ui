@@ -1,0 +1,1 @@
+var e=`/c2c_ui/fix-snow-stations-source-label/assets/geoloc-vUn12TMQ.svg`;export{e as t};

@@ -1,0 +1,2 @@
+import{ca as e,hi as t,ti as n}from"./vendor-Cza_o721.js";var r=1024,i=1216,a=n(`screen`,()=>{let n=e(-1),a=[769,r,i].map(e=>window.matchMedia(`only screen and (max-width: ${e-1}px)`)),o=()=>{n.value=a.findIndex(e=>e.matches)};a.forEach(e=>e.addEventListener(`change`,o)),o();let s=t(()=>n.value===0),c=t(()=>n.value===1);return{isMobile:s,isTablet:c,isDesktop:t(()=>n.value===2),isWidescreen:t(()=>n.value===-1),isDesktopOrWider:t(()=>!s.value&&!c.value)}});export{a as t};
+//# sourceMappingURL=screen-DqhxTs3P.js.map

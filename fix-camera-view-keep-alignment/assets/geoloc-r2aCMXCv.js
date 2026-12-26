@@ -1,0 +1,1 @@
+var e=`/c2c_ui/fix-camera-view-keep-alignment/assets/geoloc-vUn12TMQ.svg`;export{e as t};

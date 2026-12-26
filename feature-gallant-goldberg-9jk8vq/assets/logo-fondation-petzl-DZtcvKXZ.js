@@ -1,0 +1,1 @@
+var e=`/c2c_ui/feature-gallant-goldberg-9jk8vq/assets/logo-fondation-petzl-DWkkvBso.jpg`;export{e as t};

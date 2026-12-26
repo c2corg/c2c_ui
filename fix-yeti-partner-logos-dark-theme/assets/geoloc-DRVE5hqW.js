@@ -1,0 +1,1 @@
+var e=`/c2c_ui/fix-yeti-partner-logos-dark-theme/assets/geoloc-vUn12TMQ.svg`;export{e as t};

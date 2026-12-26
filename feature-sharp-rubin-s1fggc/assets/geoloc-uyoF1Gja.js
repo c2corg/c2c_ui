@@ -1,0 +1,1 @@
+var e=`/c2c_ui/feature-sharp-rubin-s1fggc/assets/geoloc-vUn12TMQ.svg`;export{e as t};

@@ -1,0 +1,2 @@
+var e=e=>`/`+(e===`map`?`papermap`:e)+`s`,t=e=>e.normalize(`NFD`).replace(/[\u0300-\u036f]/g,``).toLowerCase().replace(/[^a-z0-9]+/g,`-`);export{t as n,e as t};
+//# sourceMappingURL=document-paths-DY-jJoP9.js.map

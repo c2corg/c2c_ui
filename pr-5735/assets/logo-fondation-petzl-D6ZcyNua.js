@@ -1,0 +1,1 @@
+var e=`/c2c_ui/pr-5735/assets/logo-fondation-petzl-DWkkvBso.jpg`;export{e as t};

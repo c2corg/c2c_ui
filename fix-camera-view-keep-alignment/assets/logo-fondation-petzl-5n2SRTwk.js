@@ -1,0 +1,1 @@
+var e=`/c2c_ui/fix-camera-view-keep-alignment/assets/logo-fondation-petzl-DWkkvBso.jpg`;export{e as t};

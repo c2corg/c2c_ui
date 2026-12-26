@@ -1,0 +1,1 @@
+var e=`/c2c_ui/feature-tender-albattani-o2dze6/assets/logo-fondation-petzl-DWkkvBso.jpg`;export{e as t};

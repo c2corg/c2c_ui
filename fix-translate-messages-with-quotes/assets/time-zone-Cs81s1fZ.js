@@ -1,0 +1,1 @@
+import{ba as e,ha as t,ra as n}from"./vendor-SgKjcgOa.js";import{o as r}from"./time-zone-BAm2k68L.js";function i(i){let a=t(null);return n(()=>e(i),async t=>{if(a.value=null,!t)return;let n=await r(t);e(i)===t&&(a.value=n)},{immediate:!0}),a}export{i as t};

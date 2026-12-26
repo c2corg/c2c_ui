@@ -1,0 +1,1 @@
+import{Tr as e}from"./vendor-SixLDlZP.js";var t=e();function n(e,n){let r=i=>{t.off(e,r),n(i)};return t.on(e,r),()=>t.off(e,r)}export{n,t};

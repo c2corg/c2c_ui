@@ -1,0 +1,1 @@
+var e=`/c2c_ui/feature-clever-lamport-r8lrw6/assets/logo-fondation-petzl-DWkkvBso.jpg`;export{e as t};

@@ -1,0 +1,1 @@
+var e=`/c2c_ui/fix-yeti-legend-dark-mode/assets/geoloc-vUn12TMQ.svg`;export{e as t};

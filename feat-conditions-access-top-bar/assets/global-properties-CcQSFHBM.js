@@ -1,0 +1,1 @@
+import{Ai as e}from"./vendor-CGb_LlL3.js";function t(){return e().appContext.config.globalProperties}export{t};

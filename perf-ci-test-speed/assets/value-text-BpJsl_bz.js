@@ -1,0 +1,1 @@
+import{t as e}from"./global-properties-DyAOj9sn.js";import{t}from"./common-BwWjS5Kj.js";function n(){let{$gettext:n,$dateUtils:r}=e();return(e,i)=>{if(i===`months`){let n=t.attributes.months.indexOf(e);return n===-1?e:r.month(n)}return n(e,i)}}export{n as t};

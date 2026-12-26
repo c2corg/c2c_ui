@@ -1,0 +1,2 @@
+import{Yi as e,fa as t,sa as n}from"./vendor-kDIzLtFz.js";import{o as r}from"./time-zone-Y7vXmt3Y.js";function i(i){let a=n(null);return e(()=>t(i),async e=>{if(a.value=null,!e)return;let n=await r(e);t(i)===e&&(a.value=n)},{immediate:!0}),a}export{i as t};
+//# sourceMappingURL=time-zone-uNSv-69N.js.map

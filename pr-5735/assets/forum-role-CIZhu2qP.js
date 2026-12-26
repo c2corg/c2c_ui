@@ -1,0 +1,1 @@
+import{ua as e}from"./vendor-CPcsDB1C.js";var t=e(!1);export{t};
