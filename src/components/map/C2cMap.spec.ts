@@ -2562,7 +2562,7 @@ describe('C2cMap', () => {
       expect(chips(wrapper)).toEqual(
         expect.arrayContaining([
           'Data-Avalanche',
-          'Nivose beacons',
+          'Weather stations',
           'ROMMA stations',
           'FlowCapt sensors',
           'FFVL beacons',
@@ -2572,7 +2572,7 @@ describe('C2cMap', () => {
       expect(yetix.showNivoses).toBe(false);
       await wrapper
         .findAll('.overlay-chip')
-        .find((chip) => chip.find('.overlay-chip-title').text() === 'Nivose beacons')!
+        .find((chip) => chip.find('.overlay-chip-title').text() === 'Weather stations')!
         .trigger('click');
       expect(yetix.showNivoses).toBe(true);
       // only Data-Avalanche has settings: the whole history
@@ -2587,7 +2587,7 @@ describe('C2cMap', () => {
       expect(
         wrapper
           .findAll('.overlay-chip')
-          .find((chip) => chip.find('.overlay-chip-title').text() === 'Nivose beacons')!
+          .find((chip) => chip.find('.overlay-chip-title').text() === 'Weather stations')!
           .classes()
       ).toContain('selected');
       wrapper.unmount();
@@ -2601,7 +2601,7 @@ describe('C2cMap', () => {
         'Avalanche bulletins',
         'Data-Avalanche',
         'Winter hiking routes',
-        'Nivose beacons',
+        'Weather stations',
         'ROMMA stations',
         'FlowCapt sensors',
         'FFVL beacons',
@@ -2620,7 +2620,7 @@ describe('C2cMap', () => {
       await import('@/components/yeti/maplibre/bulletins-overlay');
       await import('@/components/yeti/maplibre/winter-routes-overlay');
       await flushPromises();
-      for (const title of ['Avalanche bulletins', 'Data-Avalanche', 'Winter hiking routes', 'Nivose beacons']) {
+      for (const title of ['Avalanche bulletins', 'Data-Avalanche', 'Winter hiking routes', 'Weather stations']) {
         expect(chips(wrapper)).not.toContain(title);
       }
       // nothing of them is drawn, asked or written, and the choice stays for the next map that offers them
@@ -2631,7 +2631,9 @@ describe('C2cMap', () => {
         'none',
         'none',
       ]);
-      expect(fetchSpy.mock.calls.map(([url]) => String(url)).join()).not.toMatch(/nivose|avalanche|bulletin|ensg/i);
+      expect(fetchSpy.mock.calls.map(([url]) => String(url)).join()).not.toMatch(
+        /weather-stations|avalanche|bulletin|ensg/i
+      );
       expect(router.currentRoute.value.query.overlays).toBe('romma');
       expect([yetix.showAvalancheBulletins, yetix.showWinterRoute, yetix.showDataAvalanche, yetix.showNivoses]).toEqual(
         [true, true, true, true]

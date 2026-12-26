@@ -21,6 +21,7 @@ import type {
   YetiTab,
 } from './yetix-types';
 
+import c2c from '@/js/apis/c2c';
 import http from '@/js/apis/http';
 import { fromLonLat, toLonLat } from '@/js/geo/projection';
 import { getPreferences } from '@/js/vue-plugins/local-storage';
@@ -457,8 +458,10 @@ export const useYetixStore = defineStore('yetix', () => {
   function fetchAreas() {
     return fetchApi('yeti-extent');
   }
+  // the weather stations of the API of c2c, under the name of the beacons of Yeti they replaced: the id `nivoses` is in
+  // the URLs people shared and in the stored preferences
   function fetchNivoses() {
-    return fetchApi('nivoses');
+    return c2c.getWeatherStations();
   }
   function fetchRomma() {
     return fetchApi('romma');

@@ -348,7 +348,7 @@
                   v-model:opacity="protectionAreasOpacity"
                   @click="protectionAreasVisible = !protectionAreasVisible"
                 />
-                <!-- $gettext('Avalanche bulletins') $gettext('Data-Avalanche') $gettext('Winter hiking routes') $gettext('Nivose beacons') $gettext('ROMMA stations') $gettext('FlowCapt sensors') $gettext('FFVL beacons') $gettext('Airspaces') -->
+                <!-- $gettext('Avalanche bulletins') $gettext('Data-Avalanche') $gettext('Winter hiking routes') $gettext('Weather stations') $gettext('ROMMA stations') $gettext('FlowCapt sensors') $gettext('FFVL beacons') $gettext('Airspaces') -->
                 <overlay-chip
                   v-for="overlay of overlayButtons"
                   :key="overlay.name"
@@ -1059,7 +1059,7 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
-  // on: a map of winter, which offers Data-Avalanche, the Nivose beacons, the avalanche bulletins and the ski routes. A
+  // on: a map of winter, which offers Data-Avalanche, the weather stations, the avalanche bulletins and the ski routes. A
   // layer switched on but not offered is neither drawn, fetched, clickable nor written in the URL; the choice is kept
   snowOverlays: {
     type: Boolean,

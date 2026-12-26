@@ -5,7 +5,7 @@ import OverlayChip from './OverlayChip.vue';
 
 const mountChip = (props: Record<string, unknown> = {}) =>
   mount(OverlayChip, {
-    props: { layer: { title: 'Nivose beacons', glyph: '<svg id="glyph"></svg>' }, ...props },
+    props: { layer: { title: 'Weather stations', glyph: '<svg id="glyph"></svg>' }, ...props },
     global: {
       config: { globalProperties: { $gettext: (text: string) => text } as never },
       stubs: { FaIcon: true, InputSlider: true },
@@ -15,7 +15,7 @@ const mountChip = (props: Record<string, unknown> = {}) =>
 describe('OverlayChip', () => {
   it('shows its icon and its name, and tells a click', async () => {
     const wrapper = mountChip();
-    expect(wrapper.text()).toBe('Nivose beacons');
+    expect(wrapper.text()).toBe('Weather stations');
     expect(wrapper.find('#glyph').exists()).toBe(true);
     await wrapper.trigger('click');
     expect(wrapper.emitted('click')).toHaveLength(1);

@@ -1,6 +1,6 @@
 // The small icons of the overlays in the layer panel (OverlayChip.vue): SVG, 24 pixels wide. The icons of the overlays of
 // points are those of the map, so that a chip looks like what it shows
-import { dataAvalancheIcon, ffvlIcon, letterIcon } from '@/components/yeti/maplibre/overlay-icons';
+import { dataAvalancheIcon, ffvlIcon, letterIcon, weatherStationIcon } from '@/components/yeti/maplibre/overlay-icons';
 
 // a track: its colour on a white tile
 export const lineGlyph = (color: string) =>
@@ -14,4 +14,9 @@ export const dotGlyph = (color: string) =>
 export const airspaceGlyph = (controlled: string, restricted: string) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20"><path d="M2 4h11v9H2z" fill="${controlled}" fill-opacity=".15" stroke="${controlled}" stroke-width="1.5"/><path d="M8 9h10v8H8z" fill="${restricted}" fill-opacity=".15" stroke="${restricted}" stroke-width="1.5"/></svg>`;
 
-export { dataAvalancheIcon as dataAvalancheGlyph, ffvlIcon as ffvlGlyph, letterIcon as letterGlyph };
+export {
+  dataAvalancheIcon as dataAvalancheGlyph,
+  ffvlIcon as ffvlGlyph,
+  letterIcon as letterGlyph,
+  weatherStationIcon as weatherStationGlyph,
+};

@@ -1,8 +1,14 @@
-// An overlay of icons from the API of Yeti (nivose beacons, ROMMA and FlowCapt stations, FFVL beacons, Data-Avalanche):
+// An overlay of icons from the API of Yeti (weather stations, ROMMA and FlowCapt stations, FFVL beacons, Data-Avalanche):
 // the points of a GeoJSON file as a symbol layer, each opening its card when clicked. They differ by their icon, their
 // card and the data they ask the store for: IconOverlayConfig
 import type { FeatureCollection, Point } from 'geojson';
-import type { FilterSpecification, GeoJSONSource, Map as MapLibreMap, MapGeoJSONFeature } from 'maplibre-gl';
+import type {
+  ExpressionSpecification,
+  FilterSpecification,
+  GeoJSONSource,
+  Map as MapLibreMap,
+  MapGeoJSONFeature,
+} from 'maplibre-gl';
 import { computed, type Component, watch } from 'vue';
 
 import { addSvgImage, svgDataUrl } from './icon-images';
@@ -11,12 +17,15 @@ import { overlayScope, type OverlayHost, type Translate, visibility, type YetiOv
 import type { MapAnchors } from '@/components/map/map-extension';
 import { useYetixStore } from '@/components/yeti/yetix';
 import type { SelectorLayer } from '@/components/yeti/yetix-types';
+import { notify } from '@/js/toast';
 
 const ICON_SIZE = 26;
 const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] };
 const HOVER = (id: string) => `${id}-hover`;
 // the icon under the pointer is a third bigger
 const RAISED = 1.3;
+// the zooms between which the icons of a crowded overlay grow to their size (`zoomedOut`)
+const ZOOMS = [6, 10];
 // no feature has this id
 const NONE: FilterSpecification = ['==', ['id'], -1];
 
@@ -33,6 +42,11 @@ export interface IconOverlayConfig {
   index: number;
   // only on the maps that offer the overlays of winter (the `snow-overlays` of C2cMap)
   snow?: boolean;
+  // for a crowded overlay, the scale of its icons zoomed out
+  zoomedOut?: number;
+  // what to tell the user when its data cannot be read, or has no point at all (all of them are asked for: none is no
+  // answer); if absent, a failure is only logged
+  unavailable?: (translate: Translate) => string;
   // its icons, SVG by image name
   images: (translate: Translate) => Record<string, string>;
   // the image of a feature, 'default' for all if absent
@@ -41,8 +55,12 @@ export interface IconOverlayConfig {
   filter?: () => FilterSpecification | undefined;
   // its button, without what the store gives it
   selector: (translate: Translate) => Pick<SelectorLayer, 'title' | 'image' | 'small' | 'contentComponent'>;
-  // its card in the sheet of the map, given the image of its icon (`icon`) besides these props
-  card: (properties: Record<string, unknown>) => { component: Component; props: Record<string, unknown> };
+  // its card in the sheet of the map, given the image of its icon (`icon`) besides these props. `together`: the
+  // properties of every feature under the click, the first included, for a card that lets the user choose among them
+  card: (
+    properties: Record<string, unknown>,
+    together: Record<string, unknown>[]
+  ) => { component: Component; props: Record<string, unknown> };
 }
 
 const capitalized = (name: string) => name.charAt(0).toUpperCase() + name.slice(1);
@@ -57,6 +75,12 @@ export function iconOverlay(config: IconOverlayConfig, $gettext: Translate): Yet
   const setShown = store['setShow' + Name] as (show: boolean) => void;
   const setData = store['set' + Name] as (data: unknown[]) => void;
   const fetchData = store['fetch' + Name] as () => Promise<{ data: FeatureCollection<Point> }>;
+
+  // the size of the icons, `scale` times the usual one
+  const iconSize = (scale: number): number | ExpressionSpecification =>
+    config.zoomedOut === undefined
+      ? scale
+      : ['interpolate', ['linear'], ['zoom'], ZOOMS[0], scale * config.zoomedOut, ZOOMS[1], scale];
 
   return {
     add(map: MapLibreMap, anchors: MapAnchors, host: OverlayHost) {
@@ -74,6 +98,7 @@ export function iconOverlay(config: IconOverlayConfig, $gettext: Translate): Yet
               visibility: 'none',
               'icon-image': ['get', 'icon'],
               'icon-allow-overlap': true,
+              'icon-size': iconSize(1),
             },
           },
           anchors.points
@@ -90,7 +115,7 @@ export function iconOverlay(config: IconOverlayConfig, $gettext: Translate): Yet
               visibility: 'none',
               'icon-image': ['get', 'icon'],
               'icon-allow-overlap': true,
-              'icon-size': RAISED,
+              'icon-size': iconSize(RAISED),
             },
           },
           anchors.points
@@ -121,6 +146,7 @@ export function iconOverlay(config: IconOverlayConfig, $gettext: Translate): Yet
             .then(() => fetchData())
             .then(({ data }) => {
               if (removed) return;
+              if (config.unavailable && !data.features.length) throw new Error(`No data for ${config.id}`);
               // what the panels read from the store: the properties
               setData(data.features.map((feature) => feature.properties ?? {}));
               (map.getSource(config.id) as GeoJSONSource).setData({
@@ -135,7 +161,10 @@ export function iconOverlay(config: IconOverlayConfig, $gettext: Translate): Yet
               });
               loaded = true;
             })
-            .catch((error) => console.warn(error))
+            .catch((error) => {
+              console.warn(error);
+              if (!removed && config.unavailable) notify(config.unavailable($gettext), 'is-warning');
+            })
             .finally(() => (loading = null));
         };
 
@@ -180,7 +209,10 @@ export function iconOverlay(config: IconOverlayConfig, $gettext: Translate): Yet
               close();
               return false;
             }
-            const { component, props } = config.card(hit.properties);
+            const { component, props } = config.card(
+              hit.properties,
+              hits.map(({ properties }) => properties)
+            );
             const icon = svgDataUrl(config.images($gettext)[config.imageOf?.(hit.properties) ?? 'default']);
             host.sheet.open(component, { ...props, icon }, event, { owner });
             return true;

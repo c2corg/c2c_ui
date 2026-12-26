@@ -5,7 +5,9 @@ import type { Component } from 'vue';
 import DataAvalancheSheet from './DataAvalancheSheet.vue';
 import FfvlSheet from './FfvlSheet.vue';
 import NetworkStationSheet from './NetworkStationSheet.vue';
-import NivoseSheet from './NivoseSheet.vue';
+import WeatherStationSheet from './WeatherStationSheet.vue';
+
+import WeatherStationReport from '@/components/weather-stations/WeatherStationReport.vue';
 
 const icon = 'data:image/svg+xml,icon';
 const mountSheet = (component: Component, props: Record<string, unknown>) =>
@@ -18,7 +20,7 @@ const mountSheet = (component: Component, props: Record<string, unknown>) =>
           $ngettext: (one: string, many: string, n: number) => (n === 1 ? one : many).replace('%{n}', String(n)),
         } as never,
       },
-      stubs: { FaIcon: true, RouterLink: true },
+      stubs: { FaIcon: true, RouterLink: true, WeatherStationReport: true },
     },
   });
 const linksOf = (wrapper: ReturnType<typeof mountSheet>) =>
@@ -38,16 +40,41 @@ describe('the cards of the stations', () => {
     expect(wrapper.emitted('close')).toHaveLength(1);
   });
 
-  it('has the graphs of a Nivose beacon', () => {
-    const wrapper = mountSheet(NivoseSheet, {
-      properties: { name: 'Bellecote', massif: 'Vanoise', url1: 'https://n.example/3', url2: 'https://n.example/7' },
+  it('has the name, the elevation and the report of a weather station, and closes', async () => {
+    const wrapper = mountSheet(WeatherStationSheet, {
+      stationId: 'meteofrance:06073005',
+      name: 'ISOLA 2000',
+      station: { elevation: 1912 },
     });
-    expect(wrapper.find('h2').text()).toBe('Bellecote');
-    expect(wrapper.find('.document-sheet-subtitle').text()).toBe('Nivose beacon · Vanoise');
-    expect(linksOf(wrapper)).toEqual([
-      ['3 months', 'https://n.example/3'],
-      ['7 days', 'https://n.example/7'],
+    expect(wrapper.find('h2').text()).toBe('ISOLA 2000');
+    expect(wrapper.find('.document-sheet-subtitle').text()).toBe('Weather station · 1912\u00a0m');
+    expect(wrapper.findComponent(WeatherStationReport).props('stationId')).toBe('meteofrance:06073005');
+    await wrapper.find('.document-sheet-close').trigger('click');
+    expect(wrapper.emitted('close')).toHaveLength(1);
+  });
+
+  it('lets the user choose among several weather stations, with buttons', async () => {
+    const choices = [
+      { stationId: 'meteofrance:06073005', name: 'ISOLA 2000', station: { elevation: 1912 } },
+      { stationId: 'meteofrance:06073400', name: 'ISOLA_NIVO', station: { elevation: 2100 } },
+    ];
+    const wrapper = mountSheet(WeatherStationSheet, { ...choices[0], choices });
+    const buttons = wrapper.findAll('.weather-station-choices button');
+    expect(buttons.map((button) => [button.text(), button.attributes('aria-pressed')])).toEqual([
+      ['ISOLA 2000', 'true'],
+      ['ISOLA_NIVO', 'false'],
     ]);
+
+    await buttons[1].trigger('click');
+    expect(wrapper.find('h2').text()).toBe('ISOLA_NIVO');
+    expect(wrapper.find('.document-sheet-subtitle').text()).toBe('Weather station · 2100\u00a0m');
+    expect(wrapper.findComponent(WeatherStationReport).props('stationId')).toBe('meteofrance:06073400');
+    expect(buttons[1].attributes('aria-pressed')).toBe('true');
+
+    // another click on the map: its station
+    await wrapper.setProps({ ...choices[0], choices: undefined });
+    expect(wrapper.find('h2').text()).toBe('ISOLA 2000');
+    expect(wrapper.find('.weather-station-choices').exists()).toBe(false);
   });
 
   it('has the history of an FFVL beacon, and its credit', () => {
