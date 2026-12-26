@@ -330,12 +330,11 @@ function load() {
     });
   } else if (query.validate_register_email) {
     // after account creation: the link of the email signs the user in, on the forum too, as the sign in form does.
-    // Another account already signed in here stays so: its forum session is open, nothing more to do.
+    // Another account signed in here stays so (the store kept its session): its forum session is open, nothing to do.
     mode.value = 'validateAccountCreation';
-    const alreadySignedIn = $user.isLogged;
     promise.value = $user
       .validateRegisterEmail(query.validate_register_email)
-      .then(() => (alreadySignedIn ? router.push({ name: 'home' }) : openPageAfterSignIn()));
+      .then(({ data }) => ($user.token === data.token ? openPageAfterSignIn() : router.push({ name: 'home' })));
   } else if (route.name === 'auth-sso' && query.sso && $user.isLogged) {
     // already logged in (e.g. sent here by onSuccessSigin() below): answer
     // the forum's SSO handshake without asking for the password again. On

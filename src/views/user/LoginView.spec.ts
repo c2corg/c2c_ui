@@ -198,9 +198,15 @@ describe('LoginView', () => {
 
   describe('validation of a new account', () => {
     const path = '/auth?validate_register_email=nonce';
+    // the store when the API has answered: the session of the new account, or the one it kept
+    const userWith = (token: string, isLogged = false) => ({
+      isLogged,
+      token,
+      validateRegisterEmail: vi.fn(() => Promise.resolve({ data: { token: 'new' } })),
+    });
 
     it('signs in with the link of the email, then opens the home page', async () => {
-      const $user = { isLogged: false, validateRegisterEmail: vi.fn(() => Promise.resolve({ data: {} })) };
+      const $user = userWith('new');
       const { router } = await mountLogin(path, $user);
 
       expect($user.validateRegisterEmail).toHaveBeenCalledExactlyOnceWith('nonce');
@@ -211,7 +217,7 @@ describe('LoginView', () => {
       vi.spyOn(forumSite, 'isForumSite').mockReturnValue(true);
       const location = { href: '', hostname: 'www.camptocamp.org', origin: 'https://www.camptocamp.org' };
       vi.stubGlobal('location', location);
-      const $user = { isLogged: false, validateRegisterEmail: vi.fn(() => Promise.resolve({ data: {} })) };
+      const $user = userWith('new');
 
       await mountLogin(path, $user);
 
@@ -220,9 +226,18 @@ describe('LoginView', () => {
       );
     });
 
+    it('opens the forum session when another tab signed out meanwhile', async () => {
+      const isForumSite = vi.spyOn(forumSite, 'isForumSite').mockReturnValue(false);
+
+      // signed in when the link was opened, but the store opened the session of the new account
+      await mountLogin(path, userWith('new', true));
+
+      expect(isForumSite).toHaveBeenCalled();
+    });
+
     it('opens the home page only when an account is already signed in', async () => {
       const isForumSite = vi.spyOn(forumSite, 'isForumSite').mockReturnValue(true);
-      const $user = { isLogged: true, validateRegisterEmail: vi.fn(() => Promise.resolve({ data: {} })) };
+      const $user = userWith('other', true);
 
       const { router } = await mountLogin(path, $user);
 
