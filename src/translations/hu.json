@@ -93,10 +93,6 @@
       "%{n} méter",
       "%{n} méter"
     ],
-    "%{n} month": [
-      "%{n} hónap",
-      "%{n} hónap"
-    ],
     "%{n} not saved": [
       "%{n} nincs mentve",
       "%{n} nincs mentve"

@@ -75,9 +75,6 @@
     "%{n} meter": [
       "%{n}米"
     ],
-    "%{n} month": [
-      "%{n}个月"
-    ],
     "%{n} not saved": [
       "%{n} 项未保存"
     ],
@@ -692,8 +689,6 @@
     "New password": "新的密码",
     "New route": "新的路线",
     "New waypoint": "新的路点",
-    "Nivose beacon": "Nivose 信标",
-    "Nivose beacons": "Nivose 信标",
     "No account yet?": "没有账号？",
     "No activity found": "未找到活动",
     "No activity retrieved yet. Have you connected your trackers?": "尚未检索到任何活动。你有没有连接你的追踪器？",
