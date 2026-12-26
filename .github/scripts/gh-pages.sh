@@ -4,7 +4,8 @@
 #   gh-pages.sh deploy <folder> <site dir> <message>  deploys the build in <site dir> to <folder>
 #   gh-pages.sh remove <folder> <message>             removes <folder>
 #   gh-pages.sh comment <folder> <sha>                comments the preview URL on pull request $PR
-# For a pull request, deploy and comment read $PR, $REPO and $GH_TOKEN (gh).
+#   gh-pages.sh sweep                                 removes the folders of no open pull request, but master
+# For a pull request, deploy and comment read $PR, $REPO and $GH_TOKEN (gh); sweep reads $REPO and $GH_TOKEN.
 set -euo pipefail
 
 pr_state() {
@@ -46,6 +47,22 @@ publish() { # $1: folder, $2: commit message, $3: the build to deploy, none to r
 git config user.email "action@github.com"
 git config user.name "GitHub Action"
 
+# Listed after the checkout of gh-pages: a folder found there was deployed for a pull request opened before, so one
+# missing from the list is closed. A failed listing fails the job (set -e) before anything is removed
+sweep() {
+  local open folder
+  # the folder names of ci.yml: pr-<number> for a fork, else the branch with its "/" replaced by "-"
+  open=$(gh api --paginate "repos/$REPO/pulls?state=open&per_page=100" \
+    --jq '.[] | if .head.repo.full_name == .base.repo.full_name then .head.ref | gsub("/"; "-")
+      else "pr-\(.number)" end')
+  for folder in */; do
+    folder=${folder%/}
+    if [ "$folder" != master ] && ! grep -qxF -- "$folder" <<< "$open"; then
+      publish "$folder" "Remove $folder preview"
+    fi
+  done
+}
+
 case $1 in
 deploy)
   publish "$2" "$4" "$3"
@@ -59,6 +76,7 @@ deploy)
   fi
   ;;
 remove) publish "$2" "$3" ;;
+sweep) sweep ;;
 comment)
   # A single comment per pull request, found by its marker and updated on later deploys
   [ "$(pr_state)" = OPEN ] || exit 0
@@ -74,7 +92,7 @@ comment)
   fi
   ;;
 *)
-  echo "Usage: $0 deploy|remove|comment ..." >&2
+  echo "Usage: $0 deploy|remove|comment|sweep ..." >&2
   exit 1
   ;;
 esac
