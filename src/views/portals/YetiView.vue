@@ -102,7 +102,7 @@
                 </a>
               </div>
               <div class="column has-text-centered">
-                <a href="https://www.petzl.com/fondation/fondation-petzl?language=fr">
+                <a href="https://fondation.petzl.com">
                   <picture>
                     <source srcset="@/assets/img/yeti/logo-fondation-petzl.webp" type="image/webp" />
                     <source srcset="@/assets/img/yeti/logo-fondation-petzl.avif" type="image/avif" />

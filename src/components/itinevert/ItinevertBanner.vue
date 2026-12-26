@@ -62,11 +62,7 @@
           <img src="@/assets/img/logo_itinévert_orange.svg" alt="Itinévert" />
         </router-link>
         <p class="petzl-header" v-translate>This device is supported by the Petzl Foundation</p>
-        <a
-          href="https://www.petzl.com/fondation"
-          target="_blank"
-          class="menu-brand has-text-centered logo-fondation-petzl"
-        >
+        <a href="https://fondation.petzl.com" target="_blank" class="menu-brand has-text-centered logo-fondation-petzl">
           <img src="@/assets/img/yeti/logo-fondation-petzl.jpg" alt="Fondation Petzl" />
         </a>
       </div>
