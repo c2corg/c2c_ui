@@ -497,9 +497,13 @@ const hint = computed(() => {
 
 .map-hint {
   position: absolute;
-  top: 0.5rem;
-  left: 50%;
-  transform: translateX(-50%);
+  /* under the search of a place (C2cMap.vue), which is too wide on a narrow map for both to fit on one row */
+  top: 2.75rem;
+  /* between the buttons of the map, on several lines if needed */
+  right: 3rem;
+  left: 3rem;
+  width: fit-content;
+  margin-inline: auto;
   z-index: 2;
   padding: 0.25rem 0.75rem;
   border-radius: 4px;
@@ -507,7 +511,7 @@ const hint = computed(() => {
   color: var(--c2c-text);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
   font-size: 0.9rem;
-  white-space: nowrap;
+  text-align: center;
   /* the map stays usable under it */
   pointer-events: none;
 
@@ -516,5 +520,10 @@ const hint = computed(() => {
     top: auto;
     bottom: 0.5rem;
   }
+}
+
+/* the places found are listed under the search, where the hint is */
+.waypoints-map-view-map:has(:deep(.ol-control-recenter-on input:focus)) .map-hint {
+  visibility: hidden;
 }
 </style>
