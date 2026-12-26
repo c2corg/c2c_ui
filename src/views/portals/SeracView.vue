@@ -114,6 +114,22 @@
         </div>
       </div>
     </div>
+
+    <p class="serac-logo has-text-centered">
+      <a href="https://www.petzl.com/fondation/fondation-petzl?language=fr">
+        <picture>
+          <source srcset="@/assets/img/yeti/logo-fondation-petzl.webp" type="image/webp" />
+          <source srcset="@/assets/img/yeti/logo-fondation-petzl.avif" type="image/avif" />
+          <img
+            src="@/assets/img/yeti/logo-fondation-petzl.jpg"
+            alt="Fondation Petzl"
+            width="90"
+            height="73"
+            loading="lazy"
+          />
+        </picture>
+      </a>
+    </p>
   </div>
 </template>
 
@@ -276,6 +292,22 @@ const analyses = computed(() =>
     margin-top: 1.25rem;
     padding-top: 1.25rem;
     border-top: 1px solid var(--app-border);
+  }
+}
+
+/* the logo is a black picture on white: its background disappears once multiplied, or inverted then screened on the dark
+   page (as in YetiView) */
+.serac-logo {
+  mix-blend-mode: multiply;
+}
+
+@media screen {
+  html[data-theme='dark'] .serac-logo {
+    mix-blend-mode: screen;
+
+    img {
+      filter: invert(1);
+    }
   }
 }
 
