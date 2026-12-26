@@ -20,6 +20,23 @@ export const kmh = (metresPerSecond: number) => metresPerSecond * 3.6;
 // the eight points of the compass the wind comes from: 0 north, 1 north-east...
 export const compassPoint = (degrees: number) => Math.round(degrees / 45) % 8;
 
+// the labels of the points of `compassPoint`
+export const compassLabels = ($gettext: (text: string, context: string) => string) => [
+  $gettext('N', 'wind direction'),
+  $gettext('NE', 'wind direction'),
+  $gettext('E', 'wind direction'),
+  $gettext('SE', 'wind direction'),
+  $gettext('S', 'wind direction'),
+  $gettext('SW', 'wind direction'),
+  $gettext('W', 'wind direction'),
+  $gettext('NW', 'wind direction'),
+];
+
+// the point of the compass of a wind, none for a calm: Météo-France writes it 0 (north is 360), which a speed shown as
+// 0 must not turn into a north wind
+export const windFrom = (speed: number, degrees: number | null | undefined) =>
+  typeof degrees === 'number' && Math.round(kmh(speed)) > 0 ? compassPoint(degrees) : null;
+
 // Intl wants a BCP 47 language: zh-CN, not zh_CN
 const locale = (language?: string | null) => language?.replace('_', '-') || undefined;
 
@@ -31,6 +48,13 @@ export function formatNumber(value: number, language?: string | null, digits = 0
 }
 
 export const formatSnowDepth = (cm: number, language?: string | null) => `${formatNumber(cm, language)}\u00a0cm`;
+
+// a change of the snow depth, with its sign: "+12 cm", "−5 cm", "0 cm"
+export function formatSnowChange(cm: number, language?: string | null) {
+  const rounded = Math.round(cm);
+  const sign = rounded > 0 ? '+' : rounded < 0 ? '\u2212' : '';
+  return `${sign}${formatSnowDepth(Math.abs(rounded), language)}`;
+}
 
 export const formatTemperature = (celsius: number, language?: string | null) =>
   `${formatNumber(celsius, language, 1)}\u00a0°C`;
@@ -54,6 +78,10 @@ export function formatTime(time: string | number, language?: string | null, now 
     hourCycle: 'h23',
   });
 }
+
+// 24 Dec
+export const formatShortDay = (time: string, language?: string | null) =>
+  inParis(Date.parse(time), language, { day: 'numeric', month: 'short' });
 
 // a day of the axis of a chart: "Fri 18", or "18" where the room lacks
 export const formatDay = (time: number, language: string | null | undefined, short: boolean) =>

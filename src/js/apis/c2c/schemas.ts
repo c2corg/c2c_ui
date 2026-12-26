@@ -1510,8 +1510,10 @@ export const weatherStation = z.object({
   last_observation: z.nullish(z.string()),
   // by variable: snow_depth, temperature, wind_speed...
   latest: z.optional(z.record(z.string(), weatherReading)),
-  // in metres, when the stations are asked near a point
-  distance: z.optional(z.number()),
+  // cm, the latest trusted snow depth less the one of 7 days before it; not given by an older API
+  snow_depth_change_7d: z.nullish(z.number()),
+  // the id of the avalanche micro-region the station is in; not given by an older API
+  region: z.nullish(z.string()),
 });
 
 export const weatherStations = z.object({

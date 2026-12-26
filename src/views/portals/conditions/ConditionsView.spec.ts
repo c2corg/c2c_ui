@@ -8,6 +8,8 @@ import RecentOutings from './RecentOutings.vue';
 import { dangerDay, newSnowOf, region } from './fixtures';
 
 import avalancheBulletins from '@/js/apis/avalanche-bulletin-service';
+import c2c from '@/js/apis/c2c';
+import { httpResponse } from '@/js/apis/http-test-utils';
 import partnerOutings from '@/js/apis/partner-outings-service';
 import { getPosition } from '@/js/geolocation';
 import { getPreferences } from '@/js/vue-plugins/local-storage';
@@ -45,6 +47,7 @@ const regions = [
 let outings: ReturnType<typeof vi.spyOn>;
 let bulletins: ReturnType<typeof vi.spyOn>;
 let snow: ReturnType<typeof vi.spyOn>;
+let stations: ReturnType<typeof vi.spyOn>;
 
 // the pages left would still listen to the document
 enableAutoUnmount(afterEach);
@@ -64,6 +67,11 @@ beforeEach(() => {
     .mockResolvedValue([{ region: 'FR-14', date: '2026-12-22', snow: newSnowOf(20, 40) }]);
   bulletins = vi.spyOn(avalancheBulletins, 'getBulletins').mockResolvedValue([]);
   outings = vi.spyOn(partnerOutings, 'getAll').mockResolvedValue({ items: [], total: 0 } as never);
+  stations = vi
+    .spyOn(c2c, 'getWeatherStations')
+    .mockImplementation(
+      () => Promise.resolve(httpResponse({ data: { type: 'FeatureCollection', features: [] } })) as never
+    );
 });
 
 afterEach(() => {
@@ -177,6 +185,43 @@ describe('ConditionsView', () => {
       expect.anything()
     );
     expect(wrapper.text()).toContain('No outing in the last 14 days');
+  });
+
+  it('shows the stations of the unfolded massif, asking for the list only then, and once', async () => {
+    const station = (name: string, regionId: string) => ({
+      geometry: { type: 'Point', coordinates: [6, 45] },
+      properties: {
+        id: name,
+        provider: 'meteofrance',
+        name,
+        country: 'FR',
+        elevation: 2000,
+        sensors: [],
+        attribution: 'Météo-France',
+        license: 'Licence Ouverte 2.0',
+        region: regionId,
+      },
+    });
+    stations.mockImplementation(
+      () =>
+        Promise.resolve(
+          httpResponse({
+            data: { type: 'FeatureCollection', features: [station('ALPE', 'FR-14'), station('COL', 'FR-15')] },
+          })
+        ) as never
+    );
+    const { wrapper } = await mountView();
+    expect(stations).not.toHaveBeenCalled();
+
+    await wrapper.find('[data-row="FR-14"] .row-toggle').trigger('click');
+    await flushPromises();
+    expect(wrapper.findAll('.st-station-name').map((name) => name.text())).toEqual(['ALPE']);
+    expect(wrapper.find('.st-massif-name').exists()).toBe(false);
+
+    await wrapper.find('[data-row="FR-15"] .row-toggle').trigger('click');
+    await flushPromises();
+    expect(wrapper.findAll('.st-station-name').map((name) => name.text())).toEqual(['ALPE', 'COL']);
+    expect(stations).toHaveBeenCalledTimes(1);
   });
 
   it('says the day of the recent outings', async () => {

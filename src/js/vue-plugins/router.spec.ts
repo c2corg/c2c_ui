@@ -81,7 +81,7 @@ describe('router scroll behavior', () => {
   });
 
   it('stays where it is when a page changes a display key of its own (meta.displayQueryKeys)', () => {
-    const stations = (query = {}) => route('', query, '/snow-stations');
+    const stations = (query = {}) => route('', query, '/snow-stations-images');
     expect(scrollBehavior(stations({ open: 'pyrenees,corsica' }), stations({ open: 'pyrenees' }), null)).toBe(false);
     expect(scrollBehavior(stations(), stations({ open: 'pyrenees' }), null)).toBe(false);
     // the filters and the sort of the conditions: all the keys that page writes

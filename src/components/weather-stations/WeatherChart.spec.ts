@@ -89,7 +89,7 @@ describe('WeatherChart', () => {
 
     const wind = mountChart({ sensors: ['wind'] });
     expect(wind.find('.weather-chart-panels').exists()).toBe(false);
-    expect(sentences(wind)).toEqual([]);
+    expect(sentences(wind)).toEqual(['No wind measured over the last 7 days.']);
   });
 
   it('sums up the chart in sentences, the times those of France', () => {
@@ -144,5 +144,40 @@ describe('WeatherChart', () => {
     expect(wrapper.find('.weather-chart-tooltip').exists()).toBe(true);
     await panels.trigger('blur');
     expect(wrapper.find('.weather-chart-tooltip').exists()).toBe(false);
+  });
+
+  it('draws the wind in km/h, the mean over the gusts, and says their strongest', () => {
+    const wrapper = mountChart({
+      sensors: ['wind'],
+      windSpeed: [0, 5, 10, 5, 5],
+      windGust: [5, 10, 20, 10, 5],
+      windDirection: [0, 90, 270, 180, 0],
+    });
+    const wind = wrapper.find('[data-test="wind"]');
+    expect(wind.find('.weather-chart-title').text()).toContain('Wind (km/h)');
+    expect(wind.findAll('.weather-chart-key').map((key) => key.text())).toEqual(['Mean wind', 'Gusts']);
+    expect(wind.findAll('g.gust path.line')).toHaveLength(1);
+    expect(wind.findAll('g.speed path.line')).toHaveLength(1);
+    expect(wind.findAll('path.area')).toHaveLength(0);
+    expect(sentences(wrapper)[0]).toMatch(/mean wind up to 36\u00a0km\/h.*gusts up to 72\u00a0km\/h/);
+  });
+
+  it('draws the wind of an observer as points', () => {
+    const wrapper = mountChart({ manual: true, windSpeed: [1, 2, 3, 4, 5] });
+    const wind = wrapper.find('[data-test="wind"]');
+    expect(wind.findAll('path')).toHaveLength(0);
+    expect(wind.findAll('circle.dot')).toHaveLength(5);
+  });
+
+  it('reads the direction with the mean wind, none for a calm', async () => {
+    const wrapper = mountChart({ windSpeed: [5, 5, 5, 0, 5], windDirection: [90, 90, 90, 0, 270] });
+    const panels = wrapper.find('.weather-chart-panels');
+    const read = async (key: string) => {
+      await panels.trigger('keydown', { key });
+      return wrapper.find('.weather-chart-tooltip').text();
+    };
+    expect(await read('End')).toContain('18\u00a0km/h W');
+    expect(await read('ArrowLeft')).toContain('0\u00a0km/h');
+    expect(wrapper.find('.weather-chart-tooltip').text()).not.toContain('N');
   });
 });

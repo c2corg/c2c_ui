@@ -1,6 +1,6 @@
 <template>
-  <!-- the snow depth and the temperature of the last days, in two panels on one time axis (two units: never two axes on
-       one panel). A missing value is a gap. A station read by an observer has points, no line. The values are read with
+  <!-- the snow depth, the temperature and the wind of the last days, in panels on one time axis (a unit each: never two
+       axes on one panel). A missing value is a gap. A station read by an observer has points, no line. The values are read with
        the pointer or the arrow keys; the sentences under the panels say what they show -->
   <figure ref="root" class="weather-chart">
     <div
@@ -17,7 +17,14 @@
       @blur="leave"
     >
       <div v-for="(panel, index) of panels" :key="panel.name" class="weather-chart-panel" :data-test="panel.name">
-        <div class="weather-chart-title" aria-hidden="true">{{ panel.title }}</div>
+        <div class="weather-chart-title" aria-hidden="true">
+          {{ panel.title }}
+          <template v-if="panel.legend">
+            <span v-for="item of panel.legend" :key="item.name" class="weather-chart-key" :class="item.name">
+              {{ item.label }}
+            </span>
+          </template>
+        </div>
         <svg :width="width" :height="panel.height" aria-hidden="true">
           <defs v-if="panel.name === 'temperature'">
             <clipPath :id="`${id}-warm`">
@@ -53,12 +60,12 @@
             :class="part.name"
             :clip-path="part.clip ? `url(#${id}-${part.name})` : undefined"
           >
-            <path v-for="(d, i) of panel.areas" :key="`area-${i}`" class="area" :d="d" />
-            <path v-for="(d, i) of panel.lines" :key="`line-${i}`" class="line" :d="d" />
+            <path v-for="(d, i) of part.areas" :key="`area-${i}`" class="area" :d="d" />
+            <path v-for="(d, i) of part.lines" :key="`line-${i}`" class="line" :d="d" />
           </g>
           <circle
             v-for="dot of panel.dots"
-            :key="dot.time"
+            :key="`${dot.tone}-${dot.time}`"
             class="dot"
             :class="dot.tone"
             :cx="x(dot.time)"
@@ -115,7 +122,17 @@ import {
   type Sample,
   type Series,
 } from './weather-chart';
-import { formatDay, formatNumber, formatSnowDepth, formatTemperature, formatTime } from './weather-stations';
+import {
+  compassLabels,
+  formatDay,
+  formatNumber,
+  formatSnowDepth,
+  formatTemperature,
+  formatTime,
+  formatWindSpeed,
+  kmh,
+  windFrom,
+} from './weather-stations';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
 
@@ -124,6 +141,11 @@ const props = defineProps<{
   times: string[];
   snowDepth?: Series;
   temperature?: Series;
+  /** M/s, as the API gives them */
+  windSpeed?: Series;
+  windGust?: Series;
+  /** Degrees the wind comes from */
+  windDirection?: Series;
   /** Read by an observer once or twice a day: points */
   manual?: boolean;
   /** The sensors of the station, to say which of them measured nothing */
@@ -184,59 +206,113 @@ const measured = (values: Series | undefined) => {
 };
 const snowRuns = computed(() => measured(props.snowDepth));
 const temperatureRuns = computed(() => measured(props.temperature));
+// the wind is shown in km/h
+const inKmh = (values: Series | undefined) =>
+  values?.map((value) => (value === null || value === undefined ? null : kmh(value)));
+const speedRuns = computed(() => measured(inKmh(props.windSpeed)));
+const gustRuns = computed(() => measured(inKmh(props.windGust)));
 
-function panelOf(name: 'snowDepth' | 'temperature', title: string, all: Sample[][], isLast: boolean) {
-  const values = all.flat().map((sample) => sample.value);
-  const snow = name === 'snowDepth';
+type PanelName = 'snowDepth' | 'temperature' | 'wind';
+
+// a line of a panel: its class gives its colour
+type Line = { name: string; runs: Sample[][]; label?: string };
+
+type Panel = {
+  name: PanelName;
+  title: string;
+  /** What has values only: a panel without any is not drawn */
+  lines: Line[];
+  /** The lowest top of the scale, and the least it spans: a flat day is not blown up */
+  minHigh: number;
+  minSpan: number;
+  /** Filled down to 0 */
+  area: boolean;
+  /** The line above and under 0 in two colours: drawn twice, each cut at 0 */
+  split?: boolean;
+};
+
+const configs = computed<Panel[]>(() => {
+  const line = (name: string, all: Sample[][] | null, label?: string): Line[] =>
+    all ? [{ name, runs: all, label }] : [];
+  const panels: Panel[] = [
+    {
+      name: 'snowDepth',
+      title: `${$gettext('Snow depth')} (cm)`,
+      lines: line('snow', snowRuns.value),
+      minHigh: 10,
+      minSpan: 4,
+      area: true,
+    },
+    {
+      name: 'temperature',
+      title: `${$gettext('Temperature')} (°C)`,
+      lines: line('temperature', temperatureRuns.value),
+      minHigh: 0,
+      minSpan: 4,
+      area: true,
+      split: true,
+    },
+    {
+      name: 'wind',
+      title: `${$gettext('Wind')} (km/h)`,
+      // the gusts first: the mean wind is drawn over them
+      lines: [
+        ...line('gust', gustRuns.value, $gettext('Gusts')),
+        ...line('speed', speedRuns.value, $gettext('Mean wind')),
+      ],
+      minHigh: 20,
+      minSpan: 20,
+      area: false,
+    },
+  ];
+  return panels.filter((panel) => panel.lines.length);
+});
+
+const toneOf = (config: Panel, line: Line, value: number) => (config.split ? (value > 0 ? 'warm' : 'cold') : line.name);
+
+function panelOf(config: Panel, isLast: boolean) {
+  const values = config.lines.flatMap((line) => line.runs.flat()).map((sample) => sample.value);
   let low = Math.min(0, ...values);
-  let high = Math.max(snow ? 10 : 0, ...values);
-  // a few degrees at least, so that a flat day is not blown up
-  if (high - low < 4) {
-    if (high > 0) high = low + 4;
-    else low = high - 4;
+  let high = Math.max(config.minHigh, ...values);
+  if (high - low < config.minSpan) {
+    if (high > 0) high = low + config.minSpan;
+    else low = high - config.minSpan;
   }
   const scale = scaleLinear()
     .domain([low, high])
     .nice(3)
     .range([TOP + PLOT_HEIGHT, TOP]);
   const y = (value: number) => scale(value);
-  const joined = props.manual ? [] : all.filter((run) => run.length > 1);
-  const alone = props.manual ? all.flat() : all.filter((run) => run.length === 1).flat();
+  const joined = (line: Line) => (props.manual ? [] : line.runs.filter((run) => run.length > 1));
+  const alone = (line: Line) => (props.manual ? line.runs : line.runs.filter((run) => run.length === 1)).flat();
+  const parts = config.lines.flatMap((line) => {
+    const paths = {
+      areas: config.area ? joined(line).map((run) => areaPath(run, x, y)) : [],
+      lines: joined(line).map((run) => linePath(run, x, y)),
+    };
+    return config.split
+      ? ['cold', 'warm'].map((name) => ({ name, clip: true, ...paths }))
+      : [{ name: line.name, clip: false, ...paths }];
+  });
   return {
-    name,
-    title,
+    name: config.name,
+    title: config.title,
+    legend:
+      config.lines.length > 1 || config.name === 'wind'
+        ? config.lines.map(({ name, label }) => ({ name, label })).reverse()
+        : null,
     height: TOP + PLOT_HEIGHT + (isLast ? AXIS_HEIGHT : TOP),
     bottom: TOP + PLOT_HEIGHT,
     zero: y(0),
     ticks: scale.ticks(3).map((value) => ({ value, y: y(value), label: formatNumber(value, language.value) })),
-    // the temperature above 0 °C in orange: its line drawn twice, each cut at 0
-    parts: snow
-      ? [{ name: 'snow', clip: false }]
-      : [
-          { name: 'cold', clip: true },
-          { name: 'warm', clip: true },
-        ],
-    areas: joined.map((run) => areaPath(run, x, y)),
-    lines: joined.map((run) => linePath(run, x, y)),
-    dots: alone.map((sample) => ({
-      time: sample.time,
-      y: y(sample.value),
-      tone: snow ? 'snow' : sample.value > 0 ? 'warm' : 'cold',
-    })),
+    parts,
+    dots: config.lines.flatMap((line) =>
+      alone(line).map((sample) => ({ time: sample.time, y: y(sample.value), tone: toneOf(config, line, sample.value) }))
+    ),
   };
 }
 
-const titles = computed(() => ({ snowDepth: $gettext('Snow depth'), temperature: $gettext('Temperature') }));
-const panels = computed(() => {
-  const shown = [
-    { name: 'snowDepth' as const, all: snowRuns.value },
-    { name: 'temperature' as const, all: temperatureRuns.value },
-  ].filter((item) => item.all);
-  const units = { snowDepth: 'cm', temperature: '°C' };
-  return shown.map((item, i) =>
-    panelOf(item.name, `${titles.value[item.name]} (${units[item.name]})`, item.all!, i === shown.length - 1)
-  );
-});
+const panels = computed(() => configs.value.map((config, i) => panelOf(config, i === configs.value.length - 1)));
 
 const summary = computed(() => {
   const sentences: string[] = [];
@@ -267,6 +343,33 @@ const summary = computed(() => {
   } else if (props.sensors.includes('temperature')) {
     sentences.push($gettext('No temperature measured over the last 7 days.'));
   }
+  const speed = extremes(speedRuns.value?.flat() ?? [])?.max;
+  const gust = extremes(gustRuns.value?.flat() ?? [])?.max;
+  // back to m/s: the format converts
+  const wind = (sample: Sample) => formatWindSpeed(sample.value / kmh(1), language.value);
+  if (speed && gust) {
+    sentences.push(
+      $gettext('Wind over 7 days: mean wind up to %{speed} (%{speedTime}), gusts up to %{gust} (%{gustTime}).', {
+        speed: wind(speed),
+        speedTime: at(speed),
+        gust: wind(gust),
+        gustTime: at(gust),
+      })
+    );
+  } else if (speed) {
+    sentences.push(
+      $gettext('Wind over 7 days: mean wind up to %{speed} (%{speedTime}).', {
+        speed: wind(speed),
+        speedTime: at(speed),
+      })
+    );
+  } else if (gust) {
+    sentences.push(
+      $gettext('Wind over 7 days: gusts up to %{gust} (%{gustTime}).', { gust: wind(gust), gustTime: at(gust) })
+    );
+  } else if (props.sensors.includes('wind')) {
+    sentences.push($gettext('No wind measured over the last 7 days.'));
+  }
   if (panels.value.length) sentences.push($gettext('Times are those of France (Europe/Paris).'));
   return sentences;
 });
@@ -285,14 +388,31 @@ const reading = computed(() => {
     const measure = series?.[index];
     return measure === null || measure === undefined ? $gettext('no value') : format(measure, language.value);
   };
+  // the mean wind with the direction it comes from
+  const wind = () => {
+    const speed = props.windSpeed?.[index];
+    if (speed === null || speed === undefined) return $gettext('no value');
+    const from = windFrom(speed, props.windDirection?.[index]);
+    const text = formatWindSpeed(speed, language.value);
+    return from === null ? text : `${text} ${compassLabels($gettext)[from]}`;
+  };
   return {
     time: formatTime(activeTime.value, language.value),
-    values: panels.value.map(({ name }) => ({
-      name,
-      title: titles.value[name],
-      text:
-        name === 'snowDepth' ? value(props.snowDepth, formatSnowDepth) : value(props.temperature, formatTemperature),
-    })),
+    values: configs.value.flatMap(({ name, lines }) => {
+      if (name === 'snowDepth') {
+        return [{ name, title: $gettext('Snow depth'), text: value(props.snowDepth, formatSnowDepth) }];
+      }
+      if (name === 'temperature') {
+        return [{ name, title: $gettext('Temperature'), text: value(props.temperature, formatTemperature) }];
+      }
+      const has = (line: string) => lines.some((other) => other.name === line);
+      return [
+        ...(has('speed') ? [{ name: 'speed', title: $gettext('Wind'), text: wind() }] : []),
+        ...(has('gust')
+          ? [{ name: 'gust', title: $gettext('Gusts'), text: value(props.windGust, formatWindSpeed) }]
+          : []),
+      ];
+    }),
   };
 });
 
@@ -408,6 +528,42 @@ function leave() {
 
 .warm {
   --series: var(--app-chart-warm);
+}
+
+.speed {
+  --series: var(--c2c-text);
+}
+
+.gust {
+  --series: var(--app-chart-snow);
+
+  .line {
+    stroke-width: 1.5;
+    stroke-opacity: 0.7;
+  }
+
+  &.dot {
+    fill-opacity: 0.7;
+  }
+}
+
+.weather-chart-key {
+  margin-left: 0.5rem;
+  color: var(--app-text-muted);
+  font-weight: normal;
+
+  &::before {
+    display: inline-block;
+    width: 0.9rem;
+    margin-right: 0.25rem;
+    border-top: 2px solid var(--series);
+    vertical-align: middle;
+    content: '';
+  }
+
+  &.gust::before {
+    opacity: 0.7;
+  }
 }
 
 .dot {

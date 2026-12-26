@@ -29,6 +29,9 @@
       :times="observations.times"
       :snow-depth="observations.series.snow_depth"
       :temperature="observations.series.temperature"
+      :wind-speed="observations.series.wind_speed"
+      :wind-gust="observations.series.wind_gust"
+      :wind-direction="observations.series.wind_direction"
       :manual="observations.station.kind === 'manual'"
       :sensors="observations.station.sensors"
     />
@@ -51,13 +54,14 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 
 import WeatherChart from './WeatherChart.vue';
 import {
-  compassPoint,
+  compassLabels,
+  formatSnowChange,
   formatSnowDepth,
   formatTemperature,
   formatTime,
   formatWindSpeed,
   isStale,
-  kmh,
+  windFrom,
 } from './weather-stations';
 
 import c2c from '@/js/apis/c2c';
@@ -70,8 +74,6 @@ const props = defineProps<{
   stationId: string;
   /** The station as the list of stations gave it: shown until the observations come, and if they do not */
   station?: WeatherStation;
-  /** No link to the charts of Météo-France where they are beside */
-  withoutGif?: boolean;
 }>();
 
 const { $gettext, $language } = useGlobalProperties();
@@ -110,18 +112,7 @@ onBeforeUnmount(() => request?.abort());
 const shown = computed(() => observations.value?.station ?? props.station);
 const isEmpty = computed(() => !!observations.value && !observations.value.times.length);
 const metadataUrl = computed(() => httpUrl(shown.value?.metadata_url));
-const gif = computed(() => (props.withoutGif ? undefined : gifStationOf(props.stationId)));
-
-const directions = computed(() => [
-  $gettext('N', 'wind direction'),
-  $gettext('NE', 'wind direction'),
-  $gettext('E', 'wind direction'),
-  $gettext('SE', 'wind direction'),
-  $gettext('S', 'wind direction'),
-  $gettext('SW', 'wind direction'),
-  $gettext('W', 'wind direction'),
-  $gettext('NW', 'wind direction'),
-]);
+const gif = computed(() => gifStationOf(props.stationId));
 
 type Item = {
   key: string;
@@ -152,17 +143,32 @@ const readings = computed(() => {
       },
     ];
   };
+  // how the depth changed, dated as the depth it is counted from
+  const change = (): Item[] => {
+    const depth = latest.snow_depth;
+    const value = station.snow_depth_change_7d;
+    if (!depth || typeof value !== 'number') return [];
+    return [
+      {
+        key: 'snow_change',
+        label: $gettext('Snow change, 7 days'),
+        value: formatSnowChange(value, language),
+        time: depth.time,
+        formattedTime: formatTime(depth.time, language),
+        stale: isStale(depth.time, station.provider),
+      },
+    ];
+  };
   return [
     ...item('snow_depth', 'snow_depth', $gettext('Snow depth'), ({ value }) => formatSnowDepth(value, language)),
+    ...change(),
     ...item('temperature', 'temperature', $gettext('Temperature'), ({ value }) => formatTemperature(value, language)),
     ...item('wind_speed', 'wind', $gettext('Wind'), ({ value, time }) => {
       const speed = formatWindSpeed(value, language);
       const direction = latest.wind_direction;
-      // the direction of the same measure only, and none for a calm: Météo-France writes it 0 (north is 360), which a
-      // speed shown as 0 must not turn into a north wind
-      return direction?.time === time && Math.round(kmh(value)) > 0
-        ? `${speed} ${directions.value[compassPoint(direction.value)]}`
-        : speed;
+      // the direction of the same measure only
+      const from = windFrom(value, direction?.time === time ? direction.value : null);
+      return from === null ? speed : `${speed} ${compassLabels($gettext)[from]}`;
     }),
     // no row for gusts the station does not give
     ...(latest.wind_gust

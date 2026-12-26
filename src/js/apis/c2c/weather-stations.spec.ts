@@ -55,15 +55,11 @@ describe('the weather stations of the API', () => {
     );
   });
 
-  it('asks for the stations, all of them or the nearest ones', async () => {
+  it('asks for the stations', async () => {
     const all = answer(list);
     const { data } = await c2c.getWeatherStations();
     expect(urlOf(all)).toBe('/weather-stations');
     expect(data.features[0].properties.name).toBe('ISOLA 2000');
-
-    all.mockClear();
-    await c2c.getWeatherStations({ near: '7.150,44.180', limit: 10 });
-    expect(urlOf(all)).toBe('/weather-stations?near=7.150,44.180&limit=10');
   });
 
   it('asks for the observations of a station over the last days', async () => {

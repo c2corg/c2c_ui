@@ -170,7 +170,25 @@ describe('WeatherStationReport', () => {
         'https://rwg.meteofrance.com/internet2018client/2.0/files/mountain/observations/MILLE.gif',
       ],
     ]);
-    expect(links(mountReport({ stationId: id, station: { ...STATION, id }, withoutGif: true }))).toHaveLength(1);
+  });
+
+  it('says how the snow depth changed over 7 days, as old as the depth, and nothing when it is unknown', () => {
+    const card = (change: number | null | undefined, time = '2026-12-24T03:00:00Z') => {
+      answer(observations());
+      const station = {
+        ...STATION,
+        snow_depth_change_7d: change,
+        latest: { snow_depth: { value: 52, time } },
+      };
+      return reading(mountReport({ station }), 'snow_change');
+    };
+    expect(card(12).find('strong').text()).toBe('+12\u00a0cm');
+    expect(card(-5).find('strong').text()).toBe('\u22125\u00a0cm');
+    expect(card(0).find('strong').text()).toBe('0\u00a0cm');
+    expect(card(null).exists()).toBe(false);
+    expect(card(undefined).exists()).toBe(false);
+    expect(card(12).classes()).not.toContain('is-stale');
+    expect(card(12, '2026-12-20T03:00:00Z').classes()).toContain('is-stale');
   });
 
   it('takes the station of the observations over that of the list, which is read once', async () => {
