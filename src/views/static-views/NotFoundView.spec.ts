@@ -83,7 +83,7 @@ describe('NotFoundView', () => {
     // a document icon used to get the icon attribute of the button, undefined, in place of its own icon
     const icons = wrapper
       .findAll('a[data-to]')
-      .map((link) => link.findAll('i[data-icon]').map((icon) => icon.attributes('data-icon')));
+      .map((link) => link.findAll('[data-icon]').map((icon) => icon.attributes('data-icon')));
     expect(icons).toHaveLength(9);
     icons.forEach((names) => expect(names.length).toBeGreaterThan(0));
     expect(icons[0]).toEqual(['home']);

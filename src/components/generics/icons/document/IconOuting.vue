@@ -1,6 +1,6 @@
 <template>
   <fa-layers :fixed-width="fixedWidth">
-    <svg class="svg-inline--fa" viewBox="0 0 576 512" role="img" aria-hidden="true">
+    <svg class="svg-inline--fa" data-icon="outing" viewBox="0 0 576 512" role="img" aria-hidden="true">
       <!-- the gap between the sun and the cloud is cut out of the sun, not painted: it suits any background -->
       <mask :id="maskId" maskUnits="userSpaceOnUse" x="-288" y="-256" width="1152" height="1024">
         <rect x="-288" y="-256" width="1152" height="1024" fill="white" />
