@@ -146,11 +146,6 @@
       "%{n} de metros",
       "%{n} metros"
     ],
-    "%{n} month": [
-      "%{n} mes",
-      "%{n} de meses",
-      "%{n} meses"
-    ],
     "%{n} more…": "%{n} más…",
     "%{n} not saved": [
       "%{n} sin guardar",
@@ -1416,8 +1411,6 @@
     "Next": "Siguiente",
     "Next day": "Día siguiente",
     "Next page": "Página siguiente",
-    "Nivose beacon": "Baliza Nivose",
-    "Nivose beacons": "Balizas Nivose",
     "No access on foot: the area is left to wildlife.": "Acceso a pie prohibido: la zona se deja a la fauna.",
     "No access points available": "No hay puntos de acceso disponibles",
     "No account yet?": "¿No tienes cuenta?",

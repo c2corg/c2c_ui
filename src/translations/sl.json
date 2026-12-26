@@ -131,12 +131,6 @@
       "%{n} metri",
       "%{n} metrov"
     ],
-    "%{n} month": [
-      "%{n} mesec",
-      "%{n} meseca",
-      "%{n} meseci",
-      "%{n} mesecev"
-    ],
     "%{n} not saved": [
       "%{n} neshranjena",
       "%{n} neshranjeni",
@@ -1150,8 +1144,6 @@
     "Next": "Naprej",
     "Next day": "Naslednji dan",
     "Next page": "Naslednja stran",
-    "Nivose beacon": "Nivose postaja",
-    "Nivose beacons": "Nivose postaje",
     "No access points available": "Na voljo ni izhodišč",
     "No account yet?": "Še nimate računa?",
     "No activity found": "Na voljo ni nobena dejavnost",
