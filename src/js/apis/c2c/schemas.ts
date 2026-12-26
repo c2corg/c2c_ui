@@ -724,7 +724,8 @@ const embeddingDocument = z.object({
 
 export type EmbeddingDocument = z.input<typeof embeddingDocument>;
 
-// GET /documents/missing-access: the routes or the huts without access, the most used first (moderators)
+// GET /documents/missing-access: the routes, the huts or the climbing sites without access, the most used first
+// (moderators)
 const accessPoint = z.object({ geom: z.string() });
 
 const suggestedAccess = z.object({
@@ -752,9 +753,9 @@ const documentWithoutAccess = z.object({
   areas: z.array(
     z.object({ document_id: z.number(), title: z.nullable(z.string()), area_type: z.nullable(z.string()) })
   ),
-  // null for a hut
+  // null for a waypoint
   activities: z.nullable(z.array(z.string())),
-  // the outings of the route, the routes of the hut
+  // the outings of the route, the routes of the waypoint
   uses: z.number(),
   geometry: z.nullable(accessPoint),
   suggestions: z.array(suggestedAccess),

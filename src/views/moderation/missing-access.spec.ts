@@ -160,6 +160,20 @@ describe('MissingAccesses', () => {
     expect(wrapper.find('#missing-access-activity').exists()).toBe(false);
   });
 
+  it('lists the climbing sites, without activity', async () => {
+    await router.push('/moderation/missing-access?activity=hiking');
+    const wrapper = await list([missing(1)]);
+    await wrapper.find('.kind-climbing-sites').trigger('click');
+    await flushPromises();
+    expect(lastCall()![2]).toEqual({ kind: 'climbing_sites', activity: '', area: undefined, dismissed: false });
+    expect(router.currentRoute.value.query).toEqual({ kind: 'climbing_sites' });
+    expect(wrapper.find('#missing-access-activity').exists()).toBe(false);
+
+    // loaded again with this address
+    await list([]);
+    expect(lastCall()![2].kind).toBe('climbing_sites');
+  });
+
   it('takes the filters of the address, the unknown ones left out', async () => {
     await router.push('/moderation/missing-access?activity=slacklining&area=14&kind=nope');
     const wrapper = await list([missing(1)]);

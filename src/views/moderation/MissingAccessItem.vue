@@ -408,7 +408,7 @@ watch(
   (hasLeft) => (hasLeft ? emit('done') : emit('undone'))
 );
 
-// the description of the route, or the access one of the hut, null until asked: loaded once
+// the description of the route, or the access one of the waypoint, null until asked: loaded once
 const descriptionShown = ref<boolean | null>(null);
 
 // the document and the accesses on a map, asked: a map for each document of the list would be too much

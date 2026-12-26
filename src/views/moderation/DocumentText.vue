@@ -19,12 +19,12 @@
       The description could not be loaded.
     </p>
     <p v-else-if="documentType === 'r'" class="has-text-grey" v-translate>This route has no description.</p>
-    <p v-else class="has-text-grey" v-translate>This hut has no access description.</p>
+    <p v-else class="has-text-grey" v-translate>There is no access description.</p>
   </div>
 </template>
 
 <script setup lang="ts">
-// What tells where a route or a hut starts from: the description of the route, the access description of the hut. In
+// What tells where a document starts from: the description of a route, the access description of a waypoint. In
 // the language of the user, or in the first other one that has it; its start, the rest when asked
 import { onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue';
 

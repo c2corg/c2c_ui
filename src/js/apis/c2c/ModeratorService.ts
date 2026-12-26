@@ -119,7 +119,8 @@ export default class ModeratorService {
   }
 
   /*
-   * The routes (or the huts) with no access linked, the most used first; dismissed: those told to need none
+   * The routes (or the huts, or the climbing sites) with no access linked, the most used first; dismissed: those told
+   * to need none
    */
   getMissingAccesses(offset = 0, limit = 30, { kind, activity, area, dismissed }: MissingAccessFilters = {}) {
     return this.api.getValidated('/documents/missing-access', missingAccessesPage, {
@@ -451,8 +452,10 @@ export default class ModeratorService {
   }
 }
 
+export type MissingAccessKind = 'routes' | 'huts' | 'climbing_sites';
+
 export interface MissingAccessFilters {
-  kind?: 'routes' | 'huts';
+  kind?: MissingAccessKind;
   activity?: string;
   area?: number;
   dismissed?: boolean;

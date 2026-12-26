@@ -1,12 +1,12 @@
 <template>
   <div>
     <p class="mb-4" v-translate>
-      The routes and huts with no access linked, the most used first. Link one of the suggested accesses, search for
-      another one, or tell that none is needed.
+      The routes, huts and climbing sites with no access linked, the most used first. Link one of the suggested
+      accesses, search for another one, or tell that none is needed.
     </p>
     <p class="mb-4" v-translate>
-      A route with the access of its climbing site is not listed. A route with the access of its hut is: it may not
-      start there.
+      The routes of a climbing site are not listed: link the access to the site. A route with the access of its hut is:
+      it may not start there.
     </p>
 
     <div class="buttons has-addons mb-4">
@@ -28,6 +28,16 @@
         v-translate
       >
         Huts
+      </button>
+      <button
+        type="button"
+        class="button kind-climbing-sites"
+        :class="{ 'is-primary is-selected': filters.kind === 'climbing_sites' }"
+        :aria-pressed="filters.kind === 'climbing_sites'"
+        @click="setKind('climbing_sites')"
+        v-translate
+      >
+        Climbing sites
       </button>
     </div>
 
@@ -115,6 +125,7 @@ import MissingAccessItem from './MissingAccessItem.vue';
 
 import { ApiData } from '@/js/apis/BaseApi';
 import c2c from '@/js/apis/c2c';
+import type { MissingAccessKind } from '@/js/apis/c2c/ModeratorService';
 import type { DocumentWithoutAccess } from '@/js/apis/c2c/schemas';
 import constants from '@/js/constants';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
@@ -130,18 +141,18 @@ const router = useRouter();
 /** The filters of the address, each one checked: an unknown value is no filter */
 function filtersOfRoute() {
   const { kind, activity, area, dismissed } = route.query;
-  const huts = kind === 'huts';
+  const known: MissingAccessKind = kind === 'huts' || kind === 'climbing_sites' ? kind : 'routes';
   return {
-    kind: huts ? ('huts' as const) : ('routes' as const),
-    // the huts have no activity
-    activity: !huts && ACTIVITIES.includes(activity as string) ? (activity as string) : '',
+    kind: known,
+    // the waypoints have no activity
+    activity: known === 'routes' && ACTIVITIES.includes(activity as string) ? (activity as string) : '',
     area: typeof area === 'string' && /^\d+$/.test(area) ? area : '',
     dismissed: dismissed === '1' ? '1' : '',
   };
 }
 
 // in the address: a page loaded again keeps them
-const filters = reactive<{ kind: 'routes' | 'huts'; activity: string; area: string; dismissed: string }>(
+const filters = reactive<{ kind: MissingAccessKind; activity: string; area: string; dismissed: string }>(
   filtersOfRoute()
 );
 
@@ -240,7 +251,7 @@ watch(
   }
 );
 
-function setKind(kind: 'routes' | 'huts') {
+function setKind(kind: MissingAccessKind) {
   Object.assign(filters, { kind, activity: '' });
 }
 
