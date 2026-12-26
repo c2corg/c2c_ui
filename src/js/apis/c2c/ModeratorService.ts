@@ -24,6 +24,7 @@ import {
   linkSuggestionsApplied,
   linkSuggestionsPage,
   linkSuggestionUndone,
+  missingAccessesPage,
   siteAddressesPage,
   siteAddressesRewrite,
   orphanImagesPage,
@@ -115,6 +116,34 @@ export default class ModeratorService {
     return this.api.getValidated('/images/orphans', orphanImagesPage, {
       params: { offset, limit, image_type: imageType || undefined },
     });
+  }
+
+  /*
+   * The routes (or the huts, or the climbing sites) with no access linked, the most used first; dismissed: those told
+   * to need none
+   */
+  getMissingAccesses(offset = 0, limit = 30, { kind, activity, area, dismissed }: MissingAccessFilters = {}) {
+    return this.api.getValidated('/documents/missing-access', missingAccessesPage, {
+      params: {
+        offset,
+        limit,
+        kind: kind || undefined,
+        activity: activity || undefined,
+        area: area ?? undefined,
+        dismissed: dismissed || undefined,
+      },
+    });
+  }
+
+  dismissMissingAccess(documentId: DocumentId, reason?: string) {
+    return this.api.post('/documents/missing-access/dismiss', {
+      document_id: documentId,
+      reason: reason || undefined,
+    });
+  }
+
+  restoreMissingAccess(documentId: DocumentId) {
+    return this.api.post('/documents/missing-access/restore', { document_id: documentId });
   }
 
   /*
@@ -421,6 +450,15 @@ export default class ModeratorService {
       version_id: versionId,
     });
   }
+}
+
+export type MissingAccessKind = 'routes' | 'huts' | 'climbing_sites';
+
+export interface MissingAccessFilters {
+  kind?: MissingAccessKind;
+  activity?: string;
+  area?: number;
+  dismissed?: boolean;
 }
 
 /** The filters of the deleted documents: a type letter, user ids, days (YYYY-MM-DD, included) */
