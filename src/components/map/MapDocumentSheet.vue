@@ -305,8 +305,9 @@ const subtitle = computed(() => {
   const document = merged.value;
   const parts: string[] = [];
   if (document.type === 'w') {
-    parts.push($filters.uppercaseFirstLetter($gettext(document.waypoint_type!, 'waypoint_types')));
+    // the altitude first: a long type (translated) is cut off at the end of the line
     if (document.elevation) parts.push(`${document.elevation} m`);
+    parts.push($filters.uppercaseFirstLetter($gettext(document.waypoint_type!, 'waypoint_types')));
   }
   if (document.type === 'o') {
     if (document.date_end) parts.push($dateUtils.toLocalizedString(document.date_end, 'll'));
