@@ -81,10 +81,6 @@
       "%{n} metro",
       "%{n} metro"
     ],
-    "%{n} month": [
-      "%{n} hilabete",
-      "%{n} hilabete"
-    ],
     "%{n} not saved": [
       "%{n} gorde gabe",
       "%{n} gorde gabe"
