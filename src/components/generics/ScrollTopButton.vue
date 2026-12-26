@@ -1,13 +1,14 @@
 <template>
   <!-- shown once the page is scrolled a screen down: back to the top of the page. It moves up over a button marked
-  data-scroll-top-avoid (the More of a list) when that button comes under it -->
+  data-scroll-top-avoid (the More of a list) when that button comes under it.
+  In the middle of the page, or of the element given as `over` -->
   <transition name="scroll-top-fade">
     <button
       v-if="visible"
       ref="button"
       type="button"
       class="scroll-top-button"
-      :style="{ '--scroll-top-lift': `${lift}px` }"
+      :style="{ '--scroll-top-lift': `${lift}px`, left: center === null ? undefined : `${center}px` }"
       :title="$gettext('Back to the top')"
       :aria-label="$gettext('Back to the top')"
       @click="toTop"
@@ -18,10 +19,17 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
+import { nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
+
+const props = defineProps<{
+  // the element to be in the middle of (a list beside a column), instead of the page
+  over?: HTMLElement | null;
+}>();
 
 const visible = ref(false);
 const lift = ref(0);
+// the middle of the `over` element in the window, in pixels
+const center = ref<number | null>(null);
 const button = useTemplateRef<HTMLButtonElement>('button');
 let frame = 0;
 let observer: ResizeObserver | null = null;
@@ -39,18 +47,26 @@ function update() {
   }
 }
 
-// up over the marked buttons under it: its place without the lift, compared to theirs
+// in the middle of its element, and up over the marked buttons under it: its place without the lift, compared to theirs
 function place() {
   if (!button.value) {
     return;
   }
   const own = button.value.getBoundingClientRect();
+  let left = own.left;
+  if (props.over) {
+    const over = props.over.getBoundingClientRect();
+    center.value = over.left + over.width / 2;
+    left = center.value - own.width / 2;
+  } else {
+    center.value = null;
+  }
   const bottom = own.bottom + lift.value;
   const top = bottom - own.height;
   let needed = 0;
   for (const other of document.querySelectorAll('[data-scroll-top-avoid]')) {
     const rect = other.getBoundingClientRect();
-    const across = rect.left < own.right && rect.right > own.left;
+    const across = rect.left < left + own.width && rect.right > left;
     if (across && rect.height && rect.top < bottom + GAP && rect.bottom > top - GAP) {
       needed = Math.max(needed, bottom - rect.top + GAP);
     }
@@ -76,9 +92,27 @@ onMounted(() => {
   if (typeof ResizeObserver !== 'undefined') {
     observer = new ResizeObserver(onScroll);
     observer.observe(document.body);
+    if (props.over) {
+      observer.observe(props.over);
+    }
   }
   update();
 });
+
+// a template ref of the parent: set once the parent is mounted, after this button. Observed too: the side menu pinned
+// open changes its width
+watch(
+  () => props.over,
+  (over, former) => {
+    if (former) {
+      observer?.unobserve(former);
+    }
+    if (over) {
+      observer?.observe(over);
+    }
+    onScroll();
+  }
+);
 
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', onScroll);

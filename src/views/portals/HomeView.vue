@@ -57,8 +57,6 @@
         <!-- Feed/Dashboard -->
         <div class="feed-view" v-if="feed">
           <feed-widget :type="isPersonal && $user.isLogged ? 'personal' : 'default'" hide-empty-documents />
-          <!-- the feed goes on as the page is scrolled -->
-          <scroll-top-button />
         </div>
         <div v-if="!feed">
           <dashboard-images-gallery v-if="!$screen.isMobile" />
@@ -100,7 +98,6 @@ import ForumWidget from './utils/ForumWidget.vue';
 import UsefulLinks from './utils/UsefulLinks.vue';
 
 import FeedWidget from '@/components/feed-widget/FeedWidget.vue';
-import ScrollTopButton from '@/components/generics/ScrollTopButton.vue';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { getPreferences } from '@/js/vue-plugins/local-storage';
 import { useAppSettingsStore } from '@/stores/app-settings';

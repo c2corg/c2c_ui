@@ -4,6 +4,7 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 
 import FeedWidget from './FeedWidget.vue';
 
+import ScrollTopButton from '@/components/generics/ScrollTopButton.vue';
 import { ApiData } from '@/js/apis/BaseApi';
 import c2c from '@/js/apis/c2c';
 
@@ -40,6 +41,12 @@ describe('FeedWidget', () => {
     await flushPromises();
     expect(wrapper.findAll('.skeleton-card')).toHaveLength(0);
     expect(wrapper.findAll('.feed-card.stub')).toHaveLength(1);
+  });
+
+  it('has the button back to the top, over its columns', async () => {
+    const wrapper = await mountFeed(Promise.resolve({ data: { feed: [] } }));
+    await flushPromises();
+    expect(wrapper.findComponent(ScrollTopButton).props('over')).toBe(wrapper.element);
   });
 
   it('drops the answer of the former type when the type changes while it loads', async () => {
