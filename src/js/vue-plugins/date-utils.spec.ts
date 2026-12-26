@@ -1,4 +1,6 @@
 // @vitest-environment node
+import { readdirSync } from 'node:fs';
+
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from 'vue';
 
@@ -19,6 +21,17 @@ describe('$dateUtils', () => {
     expect(install('fr').toTechnicalString('2026-07-14T08:05:09')).toBe('2026-07-14 08:05:09');
   });
 
+  it.each(
+    readdirSync('src/translations')
+      .filter((file) => file.endsWith('.json'))
+      .map((file) => file.replace('.json', ''))
+  )('has the dates of %s, a language with translations', (lang) => {
+    const utils = install(lang);
+    expect(utils.toLocalizedString('2026-07-14', 'YYYY')).toBe('2026');
+    expect(utils.month(6)).toBeTruthy();
+    expect(utils.timeAgo('2026-07-14')).toBeTruthy();
+  });
+
   it.each([
     ['fr', 'mardi 14 juillet 2026'],
     ['it', 'martedì 14 luglio 2026'],
@@ -29,6 +42,7 @@ describe('$dateUtils', () => {
     ['es', 'martes 14 de julio de 2026'],
     ['eu', 'asteartea 2026ko uztailaren 14a'],
     ['hu', '2026. július 14., kedd'],
+    ['ru', 'вторник, 14 июля 2026 г.'],
     ['zh_CN', '2026年7月14日星期二'],
   ])('formats @1 dates the way %s writes them', (lang, expected) => {
     expect(install(lang).toLocalizedString('2026-07-14', '@1')).toBe(expected);
@@ -45,6 +59,7 @@ describe('$dateUtils', () => {
     ['sl', '5.–7. okt. 2026', '28. sep. – 2. okt. 2026', '28. dec. 2025 – 2. jan. 2026'],
     ['eu', '2026ko urr. 5a–7a', '2026ko ira. 28a – urr. 2a', '2025ko abe. 28a – 2026ko urt. 2a'],
     ['hu', '2026. okt 5.–7.', '2026. szept 28. – okt 2.', '2025. dec 28. – 2026. jan 2.'],
+    ['ru', '5–7 окт. 2026 г.', '28 сент. – 2 окт. 2026 г.', '28 дек. 2025 г. – 2 янв. 2026 г.'],
     ['zh_CN', '2026年10月5日–7日', '2026年9月28日 – 10月2日', '2025年12月28日 – 2026年1月2日'],
   ])('formats date ranges the way %s writes them', (lang, month, year, other) => {
     const utils = install(lang);
@@ -56,6 +71,7 @@ describe('$dateUtils', () => {
   it('names months in the current language', () => {
     expect(install('fr').month(6)).toBe('juillet');
     expect(install('en').month(0)).toBe('January');
+    expect(install('ru').month(6)).toBe('июль');
   });
 
   it('tells how long ago a date was', () => {

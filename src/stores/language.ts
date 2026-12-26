@@ -15,7 +15,7 @@ import {
 import { getPreferences } from '@/js/vue-plugins/local-storage';
 import { useUserStore } from '@/stores/user';
 
-export type Lang = 'ca' | 'es' | 'eu' | 'de' | 'fr' | 'hu' | 'it' | 'sl' | 'zh_CN' | 'en';
+export type Lang = 'ca' | 'es' | 'eu' | 'de' | 'fr' | 'hu' | 'it' | 'ru' | 'sl' | 'zh_CN' | 'en';
 
 const TEXT_NODE = 3;
 
@@ -256,6 +256,7 @@ export const useLanguageStore = defineStore('language', () => {
       case 'es':
       case 'zh':
       case 'hu':
+      case 'ru':
       case 'sl':
         return lang;
       case 'zh_CN':
@@ -284,6 +285,8 @@ export const useLanguageStore = defineStore('language', () => {
         return 'es_ES';
       case 'hu':
         return 'hu_HU';
+      case 'ru':
+        return 'ru_RU';
       case 'zh':
       case 'zh_CN':
         return 'zh_CN';
