@@ -11,11 +11,18 @@
     >
       <span
         class="menu-item is-ellipsed"
-        :class="{ 'router-link-active': item.match.includes(String($route.name)), 'is-touch': touch }"
+        :class="{
+          'router-link-active': item.match.includes(String($route.name)),
+          'is-touch': touch,
+          'has-detail': item.detail,
+        }"
       >
         <component :is="item.iconComponent" v-if="item.iconComponent" fixed-width />
         <fa-icon v-else :icon="item.icon!" fixed-width />
-        <span class="menu-item-text"> {{ item.label }} </span>
+        <span class="menu-item-text">
+          {{ item.label }}
+          <span v-if="item.detail" class="menu-item-detail">{{ item.detail }}</span>
+        </span>
         <span v-if="item.badge" class="tag is-danger is-rounded menu-badge" :title="$gettext('To handle')">{{
           item.badge
         }}</span>
@@ -67,6 +74,46 @@ defineProps<{
 .menu-item-text {
   margin-left: 0;
   font-size: 1.1rem;
+}
+
+/* the detail under the label, the icon in the middle of them. The gap: the space between the icon and the text of the
+   other entries */
+.menu-item.has-detail {
+  display: flex;
+  align-items: center;
+  gap: 0.28em;
+
+  > :first-child {
+    flex: none;
+  }
+
+  .menu-item-text {
+    min-width: 0;
+    line-height: 1.2;
+  }
+}
+
+/* too long for the menu (large text): it wraps, never cut */
+.menu-item-detail {
+  display: block;
+  font-size: 0.75rem;
+  white-space: normal;
+}
+
+/* on a phone, beside the label: the row stays as tall as the others. Under it when too long */
+.menu-item.is-touch.has-detail {
+  gap: 0.5rem;
+
+  .menu-item-text {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 0.4em;
+  }
+
+  .menu-item-detail {
+    font-size: 0.875rem;
+  }
 }
 
 .menu-item.router-link-active {

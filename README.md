@@ -111,4 +111,5 @@ le droit d'écrire sur `gh-pages`) et `github-pages-deploy` (`master`) restent s
 Les tags (releases) ne sont pas publiés : rien ne supprimait leur dossier, et
 un par release a fait dépasser au site la limite de 1 Go de GitHub Pages, ce
 qui faisait échouer ses déploiements. Les previews d'une PR sont supprimées à
-sa fermeture (`.github/workflows/gh-pages-cleanup.yml`).
+sa fermeture, celles d'un fork au passage quotidien
+(`.github/workflows/gh-pages-cleanup.yml`).

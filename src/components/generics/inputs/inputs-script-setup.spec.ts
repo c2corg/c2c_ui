@@ -157,6 +157,28 @@ describe('InputDocument', () => {
     expect(wrapper.emitted('load-options')).toHaveLength(1);
   });
 
+  it('proposes the waypoints of the type asked only, among more results', async () => {
+    const wrapper = mountInput({ documentType: 'waypoint', waypointType: 'access', inputId: 'the-access' });
+    expect(wrapper.find('input').attributes('id')).toBe('the-access');
+    vi.useFakeTimers();
+    const documents = Array.from({ length: 20 }, (_, i) => ({
+      document_id: i + 1,
+      type: 'w',
+      waypoint_type: i < 10 ? 'hut' : 'access',
+    }));
+    vi.spyOn(c2c, 'search').mockReturnValue(
+      new ApiData(Promise.resolve({ data: { waypoints: { documents } } } as never))
+    );
+    await wrapper.find('input').setValue('berarde');
+    await vi.advanceTimersByTimeAsync(300);
+    await flushPromises();
+    expect(c2c.search).toHaveBeenCalledWith({ q: 'berarde', t: 'w', limit: 50, l: 'fr', pl: 'fr' });
+    const options = wrapper.findAll('.dropdown-item-option');
+    expect(options).toHaveLength(7);
+    await options[0]!.trigger('mousedown');
+    expect(wrapper.emitted('update:modelValue')![0]).toEqual([documents[10]]);
+  });
+
   it('searches a name of two characters holding a digit, not two letters', async () => {
     const wrapper = mountInput({});
     await search(wrapper, 'K2');

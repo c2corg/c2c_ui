@@ -10,13 +10,11 @@ import avalancheBulletins from '@/js/apis/avalanche-bulletin-service';
 import c2c from '@/js/apis/c2c';
 import { httpResponse } from '@/js/apis/http-test-utils';
 import { getPosition } from '@/js/geolocation';
+import { fakeGettext, fakeNgettext } from '@/js/gettext-test-utils';
 import { getPreferences } from '@/js/vue-plugins/local-storage';
 import { region } from '@/views/portals/conditions/fixtures';
 
 vi.mock('@/js/geolocation', () => ({ getPosition: vi.fn() }));
-
-const interpolate = (text: string, params: Record<string, unknown> = {}) =>
-  text.replace(/%\{(\w+)\}/g, (_, name) => String(params[name]));
 
 const feature = (name: string, [lon, lat]: number[], regionId: string | null | undefined, extra = {}) => ({
   type: 'Feature',
@@ -66,8 +64,8 @@ async function mountView(url = '/snow-stations?open=all') {
       plugins: [router],
       config: {
         globalProperties: {
-          $gettext: interpolate,
-          $ngettext: (one: string, many: string, n: number) => interpolate(n === 1 ? one : many, { n }),
+          $gettext: fakeGettext,
+          $ngettext: fakeNgettext,
           $language: reactive({ current: 'fr' }),
         } as never,
       },
@@ -110,6 +108,25 @@ describe('SnowStationsView', () => {
     expect(wrapper.text()).toContain('Data: Météo-France (Licence Ouverte 2.0)');
     expect(wrapper.find('[data-station="meteofrance:TOUR"] .st-change').text()).toBe('+12\u00a0cm');
     expect(wrapper.find('[data-test="images-link"]').attributes('href')).toBe('/snow-stations-images');
+  });
+
+  it('credits each provider once, with a link to the site of SLF', async () => {
+    const slf = { provider: 'slf', country: 'CH', attribution: 'SLF (www.slf.ch)', license: 'CC BY 4.0' };
+    // 40 hours before now: current for an observer only
+    const latest = { snow_depth: { value: 90, time: '2026-12-22T14:00:00Z' } };
+    answer([
+      ...STATIONS,
+      feature('STUDY', [9.8, 46.8], 'CH-5123', { ...slf, id: 'slf:STUDY', kind: 'manual', latest }),
+      feature('IMIS', [9.8, 46.8], 'CH-5123', { ...slf, id: 'slf:IMIS', latest }),
+    ]);
+    const { wrapper } = await mountView();
+    const credit = wrapper.find('.st-credit');
+    expect(credit.text()).toBe('Data: Météo-France (Licence Ouverte 2.0), SLF (www.slf.ch) (CC BY 4.0)');
+    expect(credit.findAll('a').map((link) => [link.text(), link.attributes('href')])).toEqual([
+      ['SLF (www.slf.ch)', 'https://www.slf.ch'],
+    ]);
+    const stale = (id: string) => wrapper.find(`[data-station="${id}"] .st-snow`).classes().includes('is-stale');
+    expect([stale('slf:STUDY'), stale('slf:IMIS')]).toEqual([false, true]);
   });
 
   it('shows the report of a station when its row is clicked, not before', async () => {

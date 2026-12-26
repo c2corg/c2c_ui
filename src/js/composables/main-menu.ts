@@ -19,6 +19,8 @@ import { useOutingQueueStore } from '@/stores/outing-queue';
 export interface MainMenuItem {
   key: string;
   label: string;
+  // what the label means, in smaller text under it (beside it on a phone)
+  detail?: string;
   // a page of the UI, or another site (the forum) by its address
   to?: RouteLocationRaw;
   href?: string;
@@ -80,7 +82,9 @@ export function useMainMenuItems() {
     // at the bottom: the home page links to them too, and the side menu scrolls when the window is too short
     {
       key: 'serac',
-      label: label($gettext('Accident database')),
+      // a name, the same in every language
+      label: 'SERAC',
+      detail: label($gettext('Accident database')),
       to: { name: 'serac' },
       match: ['serac', 'xreports', 'xreport'],
       iconComponent: IconXreport,

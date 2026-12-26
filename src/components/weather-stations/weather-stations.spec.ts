@@ -38,11 +38,21 @@ describe('the values of a weather station', () => {
     expect([0, 22, 23, 90, 225, 337, 338, 360].map(compassPoint)).toEqual([0, 0, 1, 2, 5, 7, 0, 0]);
   });
 
-  it('holds a value older than a day and a half for old, later for the daily files of Météo-France', () => {
-    expect(isStale('2026-12-23T03:00:00Z', 'arpa_piemonte', now)).toBe(false);
-    expect(isStale('2026-12-22T17:00:00Z', 'arpa_piemonte', now)).toBe(true);
-    expect(isStale('2026-12-22T17:00:00Z', 'meteofrance', now)).toBe(false);
-    expect(isStale('2026-12-22T00:00:00Z', 'meteofrance', now)).toBe(false);
-    expect(isStale('2026-12-21T23:00:00Z', 'meteofrance', now)).toBe(true);
+  const automatic = (provider: string) => ({ provider, kind: 'automatic' });
+  const manual = (provider: string) => ({ provider, kind: 'manual' });
+
+  it('holds a value older than a day and a half for old', () => {
+    for (const provider of ['arpa_piemonte', 'slf', 'meteoswiss', 'geosphere']) {
+      expect(isStale('2026-12-22T18:00:00Z', automatic(provider), now)).toBe(false);
+      expect(isStale('2026-12-22T17:00:00Z', automatic(provider), now)).toBe(true);
+    }
+  });
+
+  it('waits 54 hours for the daily files of Météo-France and the stations read by an observer', () => {
+    for (const station of [automatic('meteofrance'), manual('slf'), manual('meteoswiss'), manual('meteotrentino')]) {
+      expect(isStale('2026-12-22T17:00:00Z', station, now)).toBe(false);
+      expect(isStale('2026-12-22T00:00:00Z', station, now)).toBe(false);
+      expect(isStale('2026-12-21T23:00:00Z', station, now)).toBe(true);
+    }
   });
 });

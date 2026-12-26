@@ -19,7 +19,7 @@ const WMS = 'https://api.ensg.eu/geoserver/yeti/wms';
 const ROUTES = 'yeti-winter-routes';
 const SELECTED = 'yeti-winter-routes-selected';
 const HALO = `${SELECTED}-halo`;
-const ATTRIBUTION = '<a href="https://www.petzl.com/fondation/s/?language=fr">© PETZL</a>';
+const ATTRIBUTION = '<a href="https://fondation.petzl.com">© PETZL</a>';
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
 
 const LAYER = 'yeti:TRACERANDOHIVERNALE';

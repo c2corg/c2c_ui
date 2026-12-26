@@ -53,7 +53,7 @@ const OutingsStatsView = translatedView(
   () => import('@/views/portals/outings-stats/OutingsStatsView.vue')
 );
 const LocateImagesView = translatedView('user/LocateImagesView', () => import('@/views/user/LocateImagesView.vue'));
-const SeracView = translatedView('static-views/SeracView', () => import('@/views/static-views/SeracView.vue'));
+const SeracView = translatedView('portals/SeracView', () => import('@/views/portals/SeracView.vue'));
 const SchussView = translatedView('SchussView', () => import('@/views/SchussView.vue'));
 const TopoguideView = translatedView(
   'static-views/TopoguideView',
