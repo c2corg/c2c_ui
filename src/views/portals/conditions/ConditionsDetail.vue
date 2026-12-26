@@ -215,8 +215,10 @@ const massifs = computed(() => {
   let found = massifStations.value;
   if (!found.length) return [];
   if (hiddenStations.value) {
-    const rank = ({ latest, provider }: ListedStation) =>
-      !latest?.snow_depth ? 2 : isStale(latest.snow_depth.time, provider, props.now) ? 1 : 0;
+    const rank = (station: ListedStation) => {
+      const depth = station.latest?.snow_depth;
+      return !depth ? 2 : isStale(depth.time, station, props.now) ? 1 : 0;
+    };
     found = [...found]
       .sort((a, b) => rank(a) - rank(b) || (b.elevation ?? -Infinity) - (a.elevation ?? -Infinity))
       .slice(0, STATIONS_SHOWN);
