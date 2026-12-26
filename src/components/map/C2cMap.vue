@@ -5576,11 +5576,20 @@ watch(online, (isOnline) => {
   if (layer.detailTiles) reloadTiles(detailLayerId(layer), layer.detailTiles.tiles);
 });
 
+// which documents are on the map, whatever their array, their order or their lines
+const documentSet = (documents: C2cDocument[] | undefined) =>
+  [...new Set((documents ?? []).map((document) => featureKey('documents', document, 'point')))].sort().join('|');
+let shownDocuments = documentSet(props.documents);
+
 // deep 1: also when documents are added to or removed from the array, as Vue 2 array watchers did
 watch(
   () => props.documents,
   (documents) => {
     drawDocumentMarkers();
+    // the same documents again (the track of one added, the filters read from the URL once more): the view stays
+    const set = documentSet(documents);
+    const sameDocuments = set === shownDocuments;
+    shownDocuments = set;
     if (is3d.value) redraw3d();
     // the results of the search came after the map: it fits them, unless the user moved it meanwhile or changed the
     // search
@@ -5593,7 +5602,13 @@ watch(
       }
       // results that come while the user edits in 3D do not move the view
       if (!(is3d.value && editor)) fitMapToDocuments(true);
-    } else if (!filterDocumentsWithMap.value && props.showFilterControl && documents?.length && !editor) {
+    } else if (
+      !sameDocuments &&
+      !filterDocumentsWithMap.value &&
+      props.showFilterControl &&
+      documents?.length &&
+      !editor
+    ) {
       // the map does not filter the results: it encloses the new ones each time the search changes, in 2D and in 3D (the
       // fit differs, the trigger does). Hidden (the list of a phone), it has no size to fit: it fits when it is shown
       userMoved = false;

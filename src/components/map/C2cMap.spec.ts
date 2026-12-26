@@ -1974,6 +1974,20 @@ describe('C2cMap', () => {
       }
     });
 
+    it('keeps the view when the same documents come again, in another array', async () => {
+      const wait = () => new Promise((resolve) => setTimeout(resolve, 100));
+      const { wrapper, map } = await mountMap({ documents: [route], showFilterControl: true }, '/routes');
+      map.fire('movestart', { originalEvent: {} });
+      map.fire('moveend');
+      await flushPromises();
+      map.cameras.length = 0;
+      // the same one, with the line of its track besides (/metaskirando, on hover)
+      await wrapper.setProps({ documents: [route, { ...route }] });
+      await wait();
+      expect(map.cameras).toEqual([]);
+      wrapper.unmount();
+    });
+
     it('encloses the new results when the search changes, even if the user moved the map', async () => {
       const wait = () => new Promise((resolve) => setTimeout(resolve, 100));
       // the observer of the map is kept to report its size here: on a wide map, the moved map shows the card of the call
