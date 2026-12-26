@@ -162,7 +162,13 @@ const routes: RouteRecordRaw[] = [
     component: TrackersExchangeTokenView,
     meta: { requiresAuth: true },
   },
-  { path: '/yeti/:document_id(\\d+)?/:page?', name: 'yeti', component: YetiView },
+  {
+    path: '/yeti/:document_id(\\d+)?/:page?',
+    name: 'yeti',
+    component: YetiView,
+    // its open tab (YetiView): changing it keeps the page where it is
+    meta: { displayQueryKeys: ['tab', 'bulletin'] },
+  },
   { path: '/metaskirando', name: 'metaskirando', component: MetaskirandoView },
   // the danger and the snow of all the regions with an avalanche bulletin, in a table
   {

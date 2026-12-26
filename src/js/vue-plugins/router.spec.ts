@@ -102,6 +102,12 @@ describe('router scroll behavior', () => {
     expect(scrollBehavior(route('', { open: 'pyrenees' }), route(), null)).toEqual({ left: 0, top: 0 });
   });
 
+  it('stays where it is when the open tab of Yeti changes', () => {
+    const yeti = (query = {}) => route('', query, '/yeti');
+    expect(scrollBehavior(yeti({ tab: 'meteo' }), yeti(), null)).toBe(false);
+    expect(scrollBehavior(yeti({ bulletin: 'FR-03' }), yeti({ tab: 'risk' }), null)).toBe(false);
+  });
+
   it('scrolls to the top when other parameters change, as a new page of a list', () => {
     expect(scrollBehavior(route('', { offset: '30' }), route(), null)).toEqual({ left: 0, top: 0 });
     expect(scrollBehavior(route('', { offset: '30', layer: 'esri' }), route(), null)).toEqual({ left: 0, top: 0 });
