@@ -101,13 +101,30 @@
         <button v-if="failed" type="button" class="button is-small" @click="fetchBulletins">
           {{ $gettext('Retry') }}
         </button>
+
+        <section v-if="stationList && stationsShown" class="stations" data-test="stations">
+          <h3 class="title is-6 mb-2">{{ $gettext('Weather stations') }}</h3>
+          <p v-if="stationList.loading.value" role="status">
+            <fa-icon icon="spinner" spin /> {{ $gettext('Loading...') }}
+          </p>
+          <p v-else-if="stationList.failed.value" role="alert">
+            {{ $gettext('The weather stations are not available for now.') }}
+            <button type="button" class="button is-small ml-2" @click="stationList.load">
+              {{ $gettext('Retry') }}
+            </button>
+          </p>
+          <weather-station-table v-else-if="massifs.length" :massifs="massifs" />
+          <p v-else-if="stationList.stations.value" class="muted">
+            {{ $gettext('No weather station in this massif.') }}
+          </p>
+        </section>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef, watch, type PropType } from 'vue';
+import { computed, inject, onBeforeUnmount, onMounted, ref, shallowRef, watch, type PropType } from 'vue';
 
 import BulletinLink from './BulletinLink.vue';
 import RecentOutings from './RecentOutings.vue';
@@ -115,6 +132,9 @@ import StarButton from './StarButton.vue';
 import type { Group } from './conditions';
 import { range, shortDay, trendLabel } from './conditions-format';
 
+import WeatherStationTable from '@/components/weather-stations/WeatherStationTable.vue';
+import { massifsOf, regionHolds } from '@/components/weather-stations/station-table';
+import { weatherStationList } from '@/components/weather-stations/use-weather-stations';
 import BulletinDetail from '@/components/yeti/BulletinDetail.vue';
 import { problemLabel } from '@/components/yeti/avalanche-bulletin';
 import type { SelectedBulletin } from '@/components/yeti/yetix-types';
@@ -149,6 +169,28 @@ const row = computed(() => {
 const selected = computed<SelectedBulletin | null>(() =>
   row.value ? { regionId: row.value.id, name: row.value.name } : null
 );
+
+// --- the weather stations of the massif: the list of all of them, asked for when a row is first unfolded
+
+const stationList = inject(weatherStationList, undefined);
+onMounted(() => stationList?.load());
+
+// an API without the regions of the stations: nothing to show for a massif
+const stationsShown = computed(() => {
+  const stations = stationList?.stations.value;
+  return !stations?.length || stations.some((station) => station.region);
+});
+
+const massifs = computed(() => {
+  const id = row.value?.id;
+  const found = (stationList?.stations.value ?? []).filter((station) => id && regionHolds(id, station.region));
+  if (!found.length) return [];
+  // one table without heading: the stations of the micro-regions of the region together
+  return massifsOf(
+    found.map((station) => ({ ...station, region: id })),
+    { names: new Map(), countryName: (code) => code, otherName: (name) => name, starred: new Set() }
+  );
+});
 
 const meters = (value: number | null) => (value === null ? $gettext('Not provided') : `${value} m`);
 
@@ -259,6 +301,10 @@ dt {
 
 .side {
   display: block;
+}
+
+.stations {
+  margin-top: 1rem;
 }
 
 .muted {

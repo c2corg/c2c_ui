@@ -127,6 +127,10 @@ const SnowStationsView = translatedView(
   'portals/snow-stations/SnowStationsView',
   () => import('@/views/portals/snow-stations/SnowStationsView.vue')
 );
+const SnowStationsImagesView = translatedView(
+  'portals/snow-stations/SnowStationsImagesView',
+  () => import('@/views/portals/snow-stations/SnowStationsImagesView.vue')
+);
 const ConditionsView = translatedView(
   'portals/conditions/ConditionsView',
   () => import('@/views/portals/conditions/ConditionsView.vue')
@@ -172,11 +176,19 @@ const routes: RouteRecordRaw[] = [
     // its filters and sort (conditions-query.ts): a click on the header, which stays in view, does not scroll up
     meta: { displayQueryKeys: ['q', 'c', 'danger', 'snow', 'km', 'days', 'alt', 'sort', 'group'] },
   },
-  // the charts of the automatic snow stations of Météo-France (the Nivo page of metaskirando)
+  // the automatic snow and weather stations of the mountains (the Nivo page of metaskirando), in a table
   {
     path: '/snow-stations',
     name: 'snow-stations',
     component: SnowStationsView,
+    // its filters: the search does not scroll up
+    meta: { displayQueryKeys: ['q', 'c', 'mine'] },
+  },
+  // the former page: the charts of Météo-France as images
+  {
+    path: '/snow-stations-images',
+    name: 'snow-stations-images',
+    component: SnowStationsImagesView,
     // its open regions: opening one keeps the page where it is
     meta: { displayQueryKeys: ['open'] },
   },

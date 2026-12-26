@@ -1,366 +1,327 @@
 <template>
-  <div class="section">
+  <div class="section snow-stations">
     <html-header :title="$gettext('Automatic snow stations')" />
-    <h1 class="title is-1 has-text-centered" v-translate>Automatic snow stations</h1>
-    <p class="intro has-text-centered">
-      {{
-        // with the weather stations of the API, the page is not only about the charts of Météo-France
-        stations
-          ? $gettext('Snow depth, temperature and wind of the mountain weather stations over the last 7 days.')
-          : $gettext(
-              'Wind, temperature and snow depth over the last 7 days, measured by the automatic stations of Météo-France.'
-            )
-      }}
+    <div class="page-head">
+      <h1 class="title is-3" v-translate>Automatic snow stations</h1>
+      <router-link :to="{ name: 'snow-stations-images' }" class="button is-small images-link" data-test="images-link">
+        <fa-icon icon="image" />
+        <span class="ml-1">{{ $gettext('Météo-France charts') }}</span>
+      </router-link>
+    </div>
+    <p class="intro">
+      {{ $gettext('Snow depth, temperature and wind of the mountain weather stations over the last 7 days.') }}
     </p>
 
-    <!-- every weather station of the API, not only those with the charts below -->
-    <section v-if="stations" class="near-me">
-      <h2 class="title is-4">{{ $gettext('Weather stations near you') }}</h2>
-      <button type="button" class="button is-small near-me-button" :disabled="locating" @click="findNearby">
-        <fa-icon :icon="locating ? 'spinner' : 'location-crosshairs'" :spin="locating" />
-        <span>&nbsp;{{ $gettext('Near me') }}</span>
-      </button>
-      <p v-if="nearbyFailed" role="alert">{{ $gettext('The stations near you could not be loaded.') }}</p>
-      <p v-else-if="nearby && !nearby.length" role="status">{{ $gettext('No weather station found.') }}</p>
-      <ol v-else-if="nearby" class="nearby">
-        <li v-for="station of nearby" :key="station.id" class="box">
-          <h3>
-            <strong>{{ station.name }}</strong>
-          </h3>
-          <p class="is-size-7">{{ placeOf(station) }}</p>
-          <ul class="is-size-7">
-            <li v-for="value of valuesOf(station)" :key="value.label" :class="{ 'is-stale': value.stale }">
-              {{ value.label }}: <strong>{{ value.value }}</strong> (<time :datetime="value.time">{{
-                value.formattedTime
-              }}</time
-              >)
-              <span v-if="value.stale" class="tag">{{ $gettext('Old value') }}</span>
-            </li>
-          </ul>
-          <!-- each provider has its own credit; the report, once open, gives it -->
-          <p v-if="!openCharts.has(`near:${station.id}`)" class="is-size-7 nearby-credit">
-            {{ $gettext('Data: %{credit}', { credit: `${station.attribution} (${station.license})` }) }}
-          </p>
-          <button
-            type="button"
-            class="button is-small chart-toggle"
-            :aria-expanded="openCharts.has(`near:${station.id}`)"
-            @click="toggleChart(`near:${station.id}`)"
-          >
-            {{ openCharts.has(`near:${station.id}`) ? $gettext('Hide the chart') : $gettext('7-day chart') }}
-            <span class="is-sr-only">{{ station.name }}</span>
-          </button>
-          <weather-station-report
-            v-if="openCharts.has(`near:${station.id}`)"
-            :station-id="station.id"
-            :station="station"
-          />
-        </li>
-      </ol>
-    </section>
-    <p v-else-if="unavailable" class="has-text-centered has-text-grey is-size-7 unavailable" role="status">
+    <loading-animation v-if="loading" data-test="loading" />
+
+    <div v-else-if="failed" class="notification is-danger is-light" role="alert" data-test="error">
       {{ $gettext('The weather stations are not available for now.') }}
-    </p>
-
-    <div class="buttons is-centered">
-      <button type="button" class="button is-small" @click="toggleAll">
-        {{ allOpen ? $gettext('Collapse all') : $gettext('Expand all') }}
+      <button type="button" class="button is-small ml-2" data-test="retry" @click="load">
+        {{ $gettext('Retry') }}
       </button>
     </div>
-    <section v-for="region of snowStationRegions" :key="region" class="region">
-      <h2 class="title is-3">
-        <button
-          type="button"
-          class="region-toggle"
-          :aria-expanded="openRegions.has(region)"
-          :aria-controls="`snow-stations-${region}`"
-          @click="toggle(region)"
-        >
-          <fa-icon icon="angle-down" :rotation="openRegions.has(region) ? undefined : 270" fixed-width />
-          {{ regionLabels[region] }}
-          <span class="region-count has-text-grey">({{ stationsOf(region).length }})</span>
-        </button>
-      </h2>
-      <!-- rendered once open: the browser only requests the charts of the open regions -->
-      <div v-if="openRegions.has(region)" :id="`snow-stations-${region}`" class="stations">
-        <figure v-for="station of stationsOf(region)" :key="station.code" class="station">
-          <figcaption>
-            <strong>{{ station.massif }}</strong>, {{ station.name }}, {{ station.altitude }}&nbsp;m
-            <a :href="seasonChartUrl(station)" target="_blank" rel="noopener" class="season-link">{{
-              $gettext('season')
-            }}</a>
-          </figcaption>
-          <p v-if="failed.has(station.code)" class="has-text-grey is-italic" v-translate>Chart unavailable</p>
-          <a v-else :href="weekChartUrl(station)" target="_blank" rel="noopener">
-            <img
-              :src="weekChartUrl(station)"
-              :alt="`${station.massif}, ${station.name}`"
-              loading="lazy"
-              width="540"
-              height="600"
-              @error="failed.add(station.code)"
+
+    <p v-else-if="stations && !stations.length" class="notification is-info is-light" role="status" data-test="empty">
+      {{ $gettext('No weather station found.') }}
+    </p>
+
+    <template v-else-if="stations">
+      <p v-if="namesFailed" class="notification is-warning is-light" role="alert" data-test="no-names">
+        {{ $gettext('The names of the regions could not be loaded') }}
+        <button type="button" class="button is-small ml-2" @click="loadNames">{{ $gettext('Retry') }}</button>
+      </p>
+
+      <!-- read out when the filters change what is shown -->
+      <p class="is-sr-only" aria-live="polite">{{ count }}</p>
+
+      <weather-station-table :massifs="massifs" headings :starred="starred" :distances="distances" @star="toggleStar">
+        <template #filters>
+          <form class="filters" role="search" @submit.prevent>
+            <input
+              class="input is-small search"
+              type="search"
+              data-test="text-filter"
+              :placeholder="$gettext('Station or massif')"
+              :aria-label="$gettext('Station or massif')"
+              :value="text"
+              @input="setQuery({ q: ($event.target as HTMLInputElement).value })"
             />
-          </a>
-          <!-- our chart, asked for when opened: not dozens of series at once -->
-          <template v-if="weatherStationOf(station)">
+            <span v-if="countries.length > 1" class="select is-small">
+              <select
+                data-test="country"
+                :aria-label="$gettext('Country')"
+                :value="country"
+                @change="setQuery({ c: ($event.target as HTMLSelectElement).value })"
+              >
+                <option value="">{{ $gettext('All countries') }}</option>
+                <option v-for="item of countries" :key="item.code" :value="item.code">{{ item.name }}</option>
+              </select>
+            </span>
+            <button
+              v-if="located"
+              type="button"
+              class="button is-small is-rounded"
+              :class="{ 'is-primary': mine }"
+              :aria-pressed="mine"
+              data-test="mine"
+              @click="setQuery({ mine: mine ? '' : '1' })"
+            >
+              <fa-icon icon="star" />
+              <span class="ml-1">{{ $gettext('My massifs') }}</span>
+            </button>
             <button
               type="button"
-              class="button is-small chart-toggle"
-              :aria-expanded="openCharts.has(station.code)"
-              @click="toggleChart(station.code)"
+              class="button is-small is-rounded"
+              :class="{ 'is-primary': near, 'is-loading': locating }"
+              :aria-pressed="near"
+              data-test="near"
+              @click="toggleNear"
             >
-              {{ openCharts.has(station.code) ? $gettext('Hide the chart') : $gettext('Interactive chart') }}
-              <span class="is-sr-only">{{ station.name }}</span>
+              <fa-icon icon="location-crosshairs" />
+              <span class="ml-1">{{ $gettext('Near me') }}</span>
             </button>
-            <weather-station-report
-              v-if="openCharts.has(station.code)"
-              :station-id="weatherStationOf(station)!.id"
-              :station="weatherStationOf(station)"
-              without-gif
-            />
-          </template>
-        </figure>
+            <span class="count">{{ count }}</span>
+          </form>
+          <p v-if="near" class="note">
+            {{ $gettext('The nearest stations. Your position stays in your browser.') }}
+          </p>
+          <p v-if="positionError" class="note has-text-danger" role="alert">{{ positionError }}</p>
+        </template>
+      </weather-station-table>
+
+      <div v-if="!shown.length" class="no-row" role="status" data-test="no-match">
+        <p v-if="mine && !starred.size">
+          {{ $gettext('Star a massif, here or on the conditions page, to find it with this filter.') }}
+        </p>
+        <p v-else>{{ $gettext('No station matches these filters') }}</p>
+        <button type="button" class="button is-small" data-test="clear-filters" @click="clearFilters">
+          {{ $gettext('Clear the filters') }}
+        </button>
       </div>
-    </section>
-    <p class="source has-text-centered is-size-7">
-      {{ stations ? $gettext('Source of the images:') : $gettext('Source:', 'data') }}
-      <a href="https://meteofrance.com/meteo-montagne" target="_blank" rel="noopener">Météo-France</a>
-    </p>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, reactive, ref, shallowRef } from 'vue';
+import { computed, onMounted, ref, shallowRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
-import {
-  seasonChartUrl,
-  snowStationRegions,
-  snowStations,
-  weatherStationId,
-  weekChartUrl,
-  type SnowStation,
-  type SnowStationRegion,
-} from './snow-stations';
-
-import WeatherStationReport from '@/components/weather-stations/WeatherStationReport.vue';
-import {
-  formatNumber,
-  formatSnowDepth,
-  formatTemperature,
-  formatTime,
-  isStale,
-} from '@/components/weather-stations/weather-stations';
-import c2c from '@/js/apis/c2c';
-import type { WeatherStation } from '@/js/apis/c2c/schemas';
+import WeatherStationTable from '@/components/weather-stations/WeatherStationTable.vue';
+import { massifsOf } from '@/components/weather-stations/station-table';
+import { useWeatherStations } from '@/components/weather-stations/use-weather-stations';
+import avalancheBulletins from '@/js/apis/avalanche-bulletin-service';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { getPosition } from '@/js/geolocation';
-import { notify } from '@/js/toast';
+import { haversine, normalize, type Position } from '@/views/portals/conditions/conditions';
+import { countryName } from '@/views/portals/conditions/conditions-format';
+import { readStars, writeStars } from '@/views/portals/conditions/conditions-storage';
 
-const NEARBY = 10;
+// how many stations "near me" shows
+const NEAREST = 20;
 
-const { $gettext, $language } = useGlobalProperties();
+const { $gettext, $ngettext, $language } = useGlobalProperties();
 const route = useRoute();
 const router = useRouter();
 
-// the open regions are those of the query (?open=pyrenees,corsica), read at each change of the URL: a link, back and
-// forward open the same ones
-const openRegions = computed(() => {
-  const open = typeof route.query.open === 'string' ? route.query.open.split(',') : [];
-  return new Set(snowStationRegions.filter((region) => open.includes(region)));
-});
-const failed = reactive(new Set<string>());
+const { stations, failed, loading, load } = useWeatherStations();
 
-const allOpen = computed(() => openRegions.value.size === snowStationRegions.length);
+// --- the names of the massifs
 
-const stationsOf = (region: SnowStationRegion) => snowStations.filter((station) => station.region === region);
+const names = shallowRef<ReadonlyMap<string, string>>(new Map());
+const namesLoading = ref(false);
+const namesFailed = ref(false);
 
-// the names of the regions in French, as the names of the massifs and the stations
-const regionLabels: Record<SnowStationRegion, string> = {
-  'northern-alps': 'Alpes du Nord',
-  'southern-alps': 'Alpes du Sud',
-  pyrenees: 'Pyrénées',
-  'massif-central': 'Massif central',
-  'jura-vosges': 'Jura et Vosges',
-  corsica: 'Corse',
-};
-
-const setOpen = (regions: SnowStationRegion[]) => {
-  const open = snowStationRegions.filter((region) => regions.includes(region)).join(',');
-  void router.replace({ query: { ...route.query, open: open || undefined } });
-};
-
-const toggle = (region: SnowStationRegion) => {
-  const open = [...openRegions.value];
-  setOpen(openRegions.value.has(region) ? open.filter((other) => other !== region) : [...open, region]);
-};
-
-const toggleAll = () => setOpen(allOpen.value ? [] : snowStationRegions);
-
-// --- the weather stations of the API: the page keeps its images alone when they cannot be read ---
-
-// by id
-const stations = shallowRef<Map<string, WeatherStation> | null>(null);
-const unavailable = ref(false);
-const request = new AbortController();
-onBeforeUnmount(() => request.abort());
-
-c2c.getWeatherStations({}, request.signal).then(
-  ({ data }) => {
-    // no station at all while the API harvests none yet; or an answer that is not the one of the API (a page in the place
-    // of the route)
-    if (!Array.isArray(data.features) || !data.features.length) unavailable.value = true;
-    else stations.value = new Map(data.features.map(({ properties }) => [properties.id, properties]));
-  },
-  () => (unavailable.value = !request.signal.aborted)
-);
-
-const weatherStationOf = (station: SnowStation) => stations.value?.get(weatherStationId(station) ?? '');
-
-const openCharts = reactive(new Set<string>());
-const toggleChart = (key: string) => {
-  if (!openCharts.delete(key)) openCharts.add(key);
-};
-
-const locating = ref(false);
-const nearby = shallowRef<WeatherStation[] | null>(null);
-const nearbyFailed = ref(false);
-
-async function findNearby() {
-  locating.value = true;
-  nearbyFailed.value = false;
+let namesRequest = 0;
+async function loadNames() {
+  const request = ++namesRequest;
+  namesLoading.value = true;
+  namesFailed.value = false;
   try {
-    const position = await getPosition($gettext).catch((error: Error) => {
-      notify(error.message, 'is-warning');
-      return null;
-    });
-    if (!position) return;
-    // 3 decimals, about 100 m: enough to sort stations, and no more of the position than needed
-    const near = `${position.longitude.toFixed(3)},${position.latitude.toFixed(3)}`;
-    const { data } = await new Promise<{ data: { features: { properties: WeatherStation }[] } }>((resolve, reject) =>
-      c2c.getWeatherStations({ near, limit: NEARBY }, request.signal).then(resolve, reject)
-    );
-    nearby.value = data.features.map(({ properties }) => properties);
+    const regions = await avalancheBulletins.getRegions($language.current);
+    if (request !== namesRequest) return;
+    names.value = new Map(regions.map((region) => [region.id, region.name]));
   } catch {
-    nearby.value = null;
-    nearbyFailed.value = true;
+    if (request === namesRequest) namesFailed.value = true;
+  }
+  if (request === namesRequest) namesLoading.value = false;
+}
+watch(() => $language.current, loadNames);
+
+onMounted(() => {
+  load();
+  loadNames();
+});
+
+// --- the filters, in the URL but the position
+
+const param = (name: string) => (typeof route.query[name] === 'string' ? (route.query[name] as string) : '');
+const text = computed(() => param('q'));
+const country = computed(() => param('c'));
+const mine = computed(() => param('mine') === '1');
+
+function setQuery(patch: Record<string, string>) {
+  const query = { ...route.query, ...patch };
+  for (const [key, value] of Object.entries(patch)) if (!value) delete query[key];
+  void router.replace({ query });
+}
+
+const starred = shallowRef<ReadonlySet<string>>(new Set(readStars()));
+
+function toggleStar(id: string) {
+  const next = new Set(starred.value);
+  if (!next.delete(id)) next.add(id);
+  starred.value = next;
+  writeStars([...next]);
+}
+
+// --- near me: the distances are computed here, the position is not sent
+
+const position = shallowRef<Position | null>(null);
+const near = ref(false);
+const locating = ref(false);
+const positionError = ref('');
+
+async function toggleNear() {
+  positionError.value = '';
+  if (near.value) {
+    near.value = false;
+    return;
+  }
+  locating.value = true;
+  try {
+    const { longitude, latitude } = await getPosition($gettext);
+    position.value = [longitude, latitude];
+    near.value = true;
+  } catch (error) {
+    positionError.value = (error as Error).message;
   } finally {
     locating.value = false;
   }
 }
 
-const placeOf = ({ elevation, distance }: WeatherStation) =>
-  [
-    typeof elevation === 'number' ? `${elevation}\u00a0m` : null,
-    typeof distance === 'number'
-      ? $gettext('%{distance} km away', {
-          distance: formatNumber(distance / 1000, $language.current, distance < 10000 ? 1 : 0),
-        })
-      : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+function clearFilters() {
+  near.value = false;
+  setQuery({ q: '', c: '', mine: '' });
+}
 
-// the latest snow depth and temperature, each with its own time
-const valuesOf = ({ provider, latest = {} }: WeatherStation) =>
-  [
-    { key: 'snow_depth', label: $gettext('Snow depth'), format: formatSnowDepth },
-    { key: 'temperature', label: $gettext('Temperature'), format: formatTemperature },
-  ].flatMap(({ key, label, format }) => {
-    const reading = latest[key];
-    if (!reading) return [];
-    return [
-      {
-        label,
-        value: format(reading.value, $language.current),
-        time: reading.time,
-        formattedTime: formatTime(reading.time, $language.current),
-        stale: isStale(reading.time, provider),
-      },
-    ];
+// --- what is shown
+
+// an API without the regions gives no station one
+const located = computed(() => !!stations.value?.some((station) => station.region));
+const nameOfCountry = (code: string) => countryName(code, $language.current);
+
+const countries = computed(() =>
+  [...new Set((stations.value ?? []).map((station) => station.country ?? ''))]
+    .filter(Boolean)
+    .map((code) => ({ code, name: nameOfCountry(code) }))
+    .sort((a, b) => a.name.localeCompare(b.name))
+);
+
+const filtered = computed(() => {
+  const search = normalize(text.value.trim());
+  return (stations.value ?? []).filter((station) => {
+    if (country.value && station.country !== country.value) return false;
+    // no massif without the regions: the filter is not offered
+    if (mine.value && located.value && !starred.value.has(station.region ?? '')) return false;
+    if (!search) return true;
+    const massif = station.region ? names.value.get(station.region) : undefined;
+    return normalize(`${station.name} ${massif ?? ''}`).includes(search);
   });
+});
+
+const distances = computed(() => {
+  if (!near.value || !position.value) return undefined;
+  const from = position.value;
+  return new Map(filtered.value.map((station) => [station.id, haversine(from, [station.lon, station.lat]) * 1000]));
+});
+
+const shown = computed(() => {
+  const found = distances.value;
+  if (!found) return filtered.value;
+  return [...filtered.value].sort((a, b) => found.get(a.id)! - found.get(b.id)!).slice(0, NEAREST);
+});
+
+const massifs = computed(() =>
+  massifsOf(
+    shown.value,
+    {
+      names: names.value,
+      countryName: nameOfCountry,
+      otherName: (name) => $gettext('Other (%{country})', { country: name }),
+      starred: starred.value,
+    },
+    { keepOrder: near.value, located: located.value }
+  )
+);
+
+const count = computed(() => $ngettext('%{n} station', '%{n} stations', shown.value.length));
 </script>
 
 <style scoped>
-.intro {
-  margin-bottom: 1rem;
-}
+@import '@/assets/css/media.css';
 
-.region {
-  margin-bottom: 1rem;
-}
-
-.region-toggle {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
-.region-count {
-  font-size: 1rem;
-  font-weight: normal;
-}
-
-.stations {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 1rem;
-}
-
-.station img {
-  display: block;
+.snow-stations {
   width: 100%;
-  height: auto;
+  max-width: 68rem;
+  margin: 0 auto;
 }
 
-.season-link {
-  margin-left: 0.5rem;
-  font-size: 0.875rem;
-}
-
-.source {
-  margin-top: 2rem;
-}
-
-.near-me {
-  margin-bottom: 1.5rem;
-  text-align: center;
+.page-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.5rem;
 
   .title {
-    margin-bottom: 0.75rem;
-  }
-}
-
-.nearby {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
-  align-items: start;
-  gap: 1rem;
-  margin-top: 1rem;
-  text-align: left;
-
-  > li {
+    min-width: 0;
     margin: 0;
   }
 
-  .is-stale {
-    color: var(--app-text-muted);
-  }
-
-  .is-stale strong {
-    color: inherit;
-    font-weight: normal;
+  .images-link {
+    flex: none;
   }
 }
 
-.unavailable {
-  margin-bottom: 1rem;
+.intro {
+  margin-bottom: 0.5rem;
 }
 
-.chart-toggle {
-  margin: 0.5rem 0;
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.5rem;
+  font-weight: normal;
+}
+
+.search {
+  flex: 1 1 10rem;
+  max-width: 18rem;
+}
+
+.count {
+  margin-left: auto;
+  color: var(--app-text-muted);
+  font-size: var(--c2c-size-7);
+}
+
+.note {
+  margin-top: 0.25rem;
+  color: var(--app-text-muted);
+  font-size: var(--c2c-size-7);
+  font-weight: normal;
+}
+
+.no-row {
+  padding: 1rem;
+  text-align: center;
+}
+
+@media screen and (--c2c-mobile) {
+  .section.snow-stations {
+    padding-left: 0.5rem !important;
+    padding-right: 0.5rem !important;
+  }
 }
 </style>
