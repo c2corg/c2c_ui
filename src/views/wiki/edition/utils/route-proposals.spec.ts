@@ -2,7 +2,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { effectScope, nextTick, ref } from 'vue';
 
-import { DEBOUNCE, MORE, PAGE, encodeTrack, isInBbox, normalize, useRouteProposals } from './route-proposals';
+import {
+  DEBOUNCE,
+  MORE,
+  PAGE,
+  encodeTrack,
+  isInBbox,
+  normalize,
+  trackHeights,
+  useRouteProposals,
+} from './route-proposals';
 
 import { decodePolyline } from '@/js/geo/polyline';
 import { fromLonLat } from '@/js/geo/projection';
@@ -78,6 +87,29 @@ describe('encodeTrack', () => {
   });
 });
 
+describe('trackHeights', () => {
+  const geomDetail = (type: string, coordinates: unknown) => JSON.stringify({ type, coordinates });
+  const line = (heights: number[]) => heights.map((z, i) => [700000 + i * 100, 5700000, z]);
+
+  it('gives the highest point and the climb of a track', () => {
+    expect(trackHeights(geomDetail('LineString', line([1000, 1500.4, 1200, 1400])))).toEqual({
+      elevation_max: 1500,
+      height_diff_up: 700,
+    });
+  });
+
+  it('adds the climbs of the days, not the gap between them', () => {
+    const days = [line([1000, 1500]), line([1900, 2000])];
+    expect(trackHeights(geomDetail('MultiLineString', days))).toEqual({ elevation_max: 2000, height_diff_up: 600 });
+  });
+
+  it('gives nothing without elevations', () => {
+    expect(trackHeights(TRACK)).toEqual({});
+    // what a GPS writes for none
+    expect(trackHeights(geomDetail('LineString', line([0, 0])))).toEqual({});
+  });
+});
+
 describe('normalize', () => {
   it('ignores case and accents', () => {
     expect(normalize(' Écrins ')).toBe('ecrins');
@@ -148,6 +180,24 @@ describe('useRouteProposals', () => {
     expect(api.suggestRoutes).toHaveBeenCalledWith(encodeTrack(TRACK), { limit: 100 });
     // the suggestion order, not the titles
     expect(ids(p.routes.value)).toEqual([3, 1]);
+  });
+
+  it('sends the heights of the track with it', async () => {
+    const p = proposals();
+    const track = JSON.stringify({
+      type: 'LineString',
+      coordinates: [
+        [700000, 5700000, 1000],
+        [700000, 5705000, 2500],
+      ],
+    });
+    p.suggest(track);
+    await wait();
+    expect(api.suggestRoutes).toHaveBeenCalledWith(encodeTrack(track), {
+      elevation_max: 2500,
+      height_diff_up: 1500,
+      limit: 100,
+    });
   });
 
   it('filters the suggestions on the name and the activities without a request', async () => {

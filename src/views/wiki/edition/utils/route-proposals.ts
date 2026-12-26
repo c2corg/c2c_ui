@@ -15,6 +15,8 @@ import { lineCoordinates } from '@/js/geo/geometry';
 import { encodePolyline } from '@/js/geo/polyline';
 import { toLonLat } from '@/js/geo/projection';
 import { simplify } from '@/js/geo/simplify';
+import { elevationOf } from '@/js/geo/track-statistics';
+import { trackFigures } from '@/js/outing-fill';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
 // the wait before a request, in ms
@@ -53,6 +55,28 @@ export function encodeTrack(geomDetail: string | null | undefined): string | nul
     line = simplify(points, tolerance);
   }
   return encodePolyline(line.map(toLonLat));
+}
+
+// the highest point and the elevation gain of a track, in metres: the polyline has no elevation, and the API ranks first
+// the routes with the same ones. None without elevations
+export function trackHeights(geomDetail: string): { elevation_max?: number; height_diff_up?: number } {
+  let highest: number | null = null;
+  for (const line of lineCoordinates(JSON.parse(geomDetail))) {
+    for (const coord of line) {
+      const elevation = elevationOf(coord);
+      if (elevation !== null && (highest === null || elevation > highest)) {
+        highest = elevation;
+      }
+    }
+  }
+  if (highest === null) {
+    return {};
+  }
+  const { height_diff_up } = trackFigures(geomDetail);
+  return {
+    elevation_max: Math.round(highest),
+    ...(height_diff_up !== undefined && { height_diff_up: Number(height_diff_up) }),
+  };
 }
 
 // lower case, without accents: "Écrins" matches "ecrins"
@@ -113,7 +137,7 @@ export function useRouteProposals({ associated, activities, title }: Options) {
     if (track) {
       try {
         // the activities are filtered here: changing them needs no request
-        found = (await c2c.suggestRoutes(track, { limit: SUGGESTIONS })).data.documents;
+        found = (await c2c.suggestRoutes(track, { ...trackHeights(geomDetail!), limit: SUGGESTIONS })).data.documents;
       } catch {
         // no suggestions (an API without them, the network): the search gives the routes, as without a track
       }
