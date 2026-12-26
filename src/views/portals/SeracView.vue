@@ -4,8 +4,19 @@
 
     <header class="box serac-header">
       <div class="serac-header-text">
-        <h1 class="title is-2"><icon-xreport /> <span v-translate>SERAC</span></h1>
-        <p class="subtitle is-4" v-translate>Let's make our feedbacks valuable</p>
+        <div class="serac-title">
+          <div>
+            <h1 class="title is-2"><icon-xreport /> <span v-translate>SERAC</span></h1>
+            <p class="subtitle is-4" v-translate>Let's make our feedbacks valuable</p>
+          </div>
+          <a class="serac-logo" href="https://www.petzl.com/fondation/fondation-petzl?language=fr">
+            <picture>
+              <source srcset="@/assets/img/yeti/logo-fondation-petzl.webp" type="image/webp" />
+              <source srcset="@/assets/img/yeti/logo-fondation-petzl.avif" type="image/avif" />
+              <img src="@/assets/img/yeti/logo-fondation-petzl.jpg" alt="Fondation Petzl" width="90" height="73" />
+            </picture>
+          </a>
+        </div>
         <p v-translate>
           SERAC is a worldwide incidents and accidents database aiming at increasing safety in rock climbing and
           mountain sports.
@@ -114,22 +125,6 @@
         </div>
       </div>
     </div>
-
-    <p class="serac-logo has-text-centered">
-      <a href="https://www.petzl.com/fondation/fondation-petzl?language=fr">
-        <picture>
-          <source srcset="@/assets/img/yeti/logo-fondation-petzl.webp" type="image/webp" />
-          <source srcset="@/assets/img/yeti/logo-fondation-petzl.avif" type="image/avif" />
-          <img
-            src="@/assets/img/yeti/logo-fondation-petzl.jpg"
-            alt="Fondation Petzl"
-            width="90"
-            height="73"
-            loading="lazy"
-          />
-        </picture>
-      </a>
-    </p>
   </div>
 </template>
 
@@ -295,9 +290,21 @@ const analyses = computed(() =>
   }
 }
 
+.serac-title {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+
+  .subtitle {
+    margin-bottom: 0;
+  }
+}
+
 /* the logo is a black picture on white: its background disappears once multiplied, or inverted then screened on the dark
-   page (as in YetiView) */
+   box (as in YetiView) */
 .serac-logo {
+  flex-shrink: 0;
   mix-blend-mode: multiply;
 }
 
