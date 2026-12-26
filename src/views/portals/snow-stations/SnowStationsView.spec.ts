@@ -51,7 +51,8 @@ const answer = (features: unknown[] = STATIONS) =>
       () => Promise.resolve(httpResponse({ data: { type: 'FeatureCollection', features } })) as never
     );
 
-async function mountView(url = '/snow-stations') {
+// every massif open, where a test is not about that
+async function mountView(url = '/snow-stations?open=all') {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -73,6 +74,8 @@ async function mountView(url = '/snow-stations') {
       directives: { translate: {} },
       stubs: { FaIcon: true, HtmlHeader: true, LoadingAnimation: true, WeatherStationReport: true },
     },
+    // for the selection of a text, which needs the page in the document
+    attachTo: document.body,
   });
   await flushPromises();
   return { wrapper, router };
@@ -121,6 +124,95 @@ describe('SnowStationsView', () => {
     expect(wrapper.findComponent(WeatherStationReport).exists()).toBe(false);
   });
 
+  it('opens a row whatever is selected elsewhere, not the one whose text is selected', async () => {
+    answer();
+    const { wrapper } = await mountView();
+    const row = wrapper.find('[data-station="meteofrance:TOUR"]');
+    const selection = window.getSelection()!;
+
+    selection.selectAllChildren(wrapper.find('.intro').element);
+    await row.find('.st-change').trigger('click');
+    expect(wrapper.findComponent(WeatherStationReport).exists()).toBe(true);
+
+    selection.selectAllChildren(row.find('.st-change').element);
+    await row.find('.st-change').trigger('click');
+    expect(wrapper.findComponent(WeatherStationReport).exists()).toBe(true);
+    // the button, also reached with the keyboard, always answers
+    await row.find('button').trigger('click');
+    expect(wrapper.findComponent(WeatherStationReport).exists()).toBe(false);
+    selection.removeAllRanges();
+  });
+
+  it('shows the massifs closed but the starred ones, and keeps those opened in the URL', async () => {
+    getPreferences('Conditions').set('stars', ['FR-03']);
+    answer();
+    const { wrapper, router } = await mountView('/snow-stations');
+    const heading = (name: string) => wrapper.findAll('.st-massif-toggle').find((button) => button.text() === name)!;
+    expect(rows(wrapper)).toEqual(['TOUR']);
+    expect(heading('Chartreuse').attributes('aria-expanded')).toBe('false');
+
+    await heading('Chartreuse').trigger('click');
+    await flushPromises();
+    expect(router.currentRoute.value.query.open).toBe('FR-03,FR-07');
+    expect(rows(wrapper)).toEqual(['TOUR', 'PORTE']);
+
+    await wrapper.find('[data-test="expand-all"]').trigger('click');
+    await flushPromises();
+    expect(rows(wrapper)).toHaveLength(3);
+    expect(wrapper.find('[data-test="expand-all"]').text()).toBe('Collapse all');
+    await wrapper.find('[data-test="expand-all"]').trigger('click');
+    await flushPromises();
+    expect(router.currentRoute.value.query.open).toBe('none');
+    expect(rows(wrapper)).toEqual([]);
+
+    // the star is not the heading
+    await wrapper.find('.st-massif .star-button').trigger('click');
+    await flushPromises();
+    expect(router.currentRoute.value.query.open).toBe('none');
+  });
+
+  it('opens what a search, the starred massifs or near me find', async () => {
+    getPreferences('Conditions').set('stars', ['FR-07']);
+    vi.mocked(getPosition).mockResolvedValue({ longitude: 5.7, latitude: 45.2 } as GeolocationCoordinates);
+    answer();
+    const { wrapper, router } = await mountView('/snow-stations?open=none');
+    await wrapper.find('[data-test="text-filter"]').setValue('tour');
+    await flushPromises();
+    expect(router.currentRoute.value.query).toEqual({ q: 'tour' });
+    expect(rows(wrapper)).toEqual(['TOUR']);
+
+    await wrapper.find('[data-test="text-filter"]').setValue('');
+    await flushPromises();
+    await wrapper.find('[data-test="near"]').trigger('click');
+    await flushPromises();
+    expect(rows(wrapper)).toHaveLength(3);
+
+    expect(rows((await mountView('/snow-stations?mine=1')).wrapper)).toEqual(['PORTE']);
+  });
+
+  it('keeps loading until the names of the massifs, which order them, are there', async () => {
+    let name!: (regions: ReturnType<typeof region>[]) => void;
+    vi.mocked(avalancheBulletins.getRegions).mockReturnValue(new Promise((resolve) => (name = resolve)));
+    answer();
+    const { wrapper } = await mountView();
+    expect(wrapper.find('.st-massif').exists()).toBe(false);
+    name([region('FR-03', 'Mont-Blanc'), region('FR-07', 'Chartreuse')]);
+    await flushPromises();
+    expect(massifs(wrapper)).toEqual(['Chartreuse', 'Mont-Blanc', 'Other (France)']);
+  });
+
+  it('goes back to the top of the table when a filter changes further down', async () => {
+    answer();
+    const { wrapper } = await mountView();
+    const scroll = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
+    vi.spyOn(wrapper.find('.station-table-wrap').element, 'getBoundingClientRect').mockReturnValue({
+      top: -900,
+    } as DOMRect);
+    await wrapper.find('[data-test="text-filter"]').setValue('tour');
+    await flushPromises();
+    expect(scroll).toHaveBeenCalledWith({ top: -900, behavior: 'instant' });
+  });
+
   it('filters by station or massif name, kept in the URL', async () => {
     answer();
     const { wrapper, router } = await mountView();
@@ -133,7 +225,7 @@ describe('SnowStationsView', () => {
     await flushPromises();
     await wrapper.find('[data-test="clear-filters"]').trigger('click');
     await flushPromises();
-    expect(rows(wrapper)).toHaveLength(3);
+    expect(massifs(wrapper)).toHaveLength(3);
   });
 
   it('keeps the massifs starred, shared with the conditions', async () => {

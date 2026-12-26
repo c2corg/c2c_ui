@@ -12,7 +12,8 @@
       {{ $gettext('Snow depth, temperature and wind of the mountain weather stations over the last 7 days.') }}
     </p>
 
-    <loading-animation v-if="loading" data-test="loading" />
+    <!-- with the names of the massifs, which the list is ordered by -->
+    <loading-animation v-if="loading || (stations?.length && !namesSettled)" data-test="loading" />
 
     <div v-else-if="failed" class="notification is-danger is-light" role="alert" data-test="error">
       {{ $gettext('The weather stations are not available for now.') }}
@@ -34,7 +35,16 @@
       <!-- read out when the filters change what is shown -->
       <p class="is-sr-only" aria-live="polite">{{ count }}</p>
 
-      <weather-station-table :massifs="massifs" headings :starred="starred" :distances="distances" @star="toggleStar">
+      <weather-station-table
+        ref="table"
+        :massifs="massifs"
+        headings
+        :starred="starred"
+        :distances="distances"
+        :open-massifs="openMassifs"
+        @star="toggleStar"
+        @toggle-massif="toggleMassif"
+      >
         <template #filters>
           <form class="filters" role="search" @submit.prevent>
             <input
@@ -81,6 +91,15 @@
               <span class="ml-1">{{ $gettext('Near me') }}</span>
             </button>
             <span class="count">{{ count }}</span>
+            <button
+              v-if="massifs.length"
+              type="button"
+              class="button is-small expand-all"
+              data-test="expand-all"
+              @click="setQuery({ open: allOpen ? 'none' : 'all' })"
+            >
+              {{ allOpen ? $gettext('Collapse all') : $gettext('Expand all') }}
+            </button>
           </form>
           <p v-if="near" class="note">
             {{ $gettext('The nearest stations. Your position stays in your browser.') }}
@@ -103,7 +122,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, shallowRef, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import WeatherStationTable from '@/components/weather-stations/WeatherStationTable.vue';
@@ -128,13 +147,13 @@ const { stations, failed, loading, load } = useWeatherStations();
 // --- the names of the massifs
 
 const names = shallowRef<ReadonlyMap<string, string>>(new Map());
-const namesLoading = ref(false);
+// loaded or failed once: not again for another language, which would take the table away
+const namesSettled = ref(false);
 const namesFailed = ref(false);
 
 let namesRequest = 0;
 async function loadNames() {
   const request = ++namesRequest;
-  namesLoading.value = true;
   namesFailed.value = false;
   try {
     const regions = await avalancheBulletins.getRegions($language.current);
@@ -143,7 +162,7 @@ async function loadNames() {
   } catch {
     if (request === namesRequest) namesFailed.value = true;
   }
-  if (request === namesRequest) namesLoading.value = false;
+  if (request === namesRequest) namesSettled.value = true;
 }
 watch(() => $language.current, loadNames);
 
@@ -160,6 +179,8 @@ const country = computed(() => param('c'));
 const mine = computed(() => param('mine') === '1');
 
 function setQuery(patch: Record<string, string>) {
+  // another search shows the massifs it matches, whatever was open before
+  if ('q' in patch || 'mine' in patch) patch = { open: '', ...patch };
   const query = { ...route.query, ...patch };
   for (const [key, value] of Object.entries(patch)) if (!value) delete query[key];
   void router.replace({ query });
@@ -185,6 +206,7 @@ async function toggleNear() {
   positionError.value = '';
   if (near.value) {
     near.value = false;
+    setQuery({ open: '' });
     return;
   }
   locating.value = true;
@@ -192,6 +214,7 @@ async function toggleNear() {
     const { longitude, latitude } = await getPosition($gettext);
     position.value = [longitude, latitude];
     near.value = true;
+    setQuery({ open: '' });
   } catch (error) {
     positionError.value = (error as Error).message;
   } finally {
@@ -252,6 +275,41 @@ const massifs = computed(() =>
     },
     { keepOrder: near.value, located: located.value }
   )
+);
+
+// --- the open massifs, in the URL (?open=all, none, or their keys): without it, those searched for, else the starred
+
+const openMassifs = computed<ReadonlySet<string>>(() => {
+  const open = param('open');
+  const keys = massifs.value.map((massif) => massif.key);
+  if (open === 'all') return new Set(keys);
+  if (open) return new Set(open.split(','));
+  if (text.value.trim() || mine.value || near.value) return new Set(keys);
+  return new Set(keys.filter((key) => starred.value.has(key)));
+});
+
+const allOpen = computed(() => massifs.value.every((massif) => openMassifs.value.has(massif.key)));
+
+function toggleMassif(key: string) {
+  const next = new Set(openMassifs.value);
+  if (!next.delete(key)) next.add(key);
+  setQuery({ open: [...next].join(',') || 'none' });
+}
+
+// a filter changed from further down the page: back to the top of the table, else the reader is left at its end
+const table = useTemplateRef('table');
+watch(
+  () => [text.value, country.value, mine.value, near.value],
+  async () => {
+    await nextTick();
+    const element = table.value?.$el as HTMLElement | undefined;
+    const header = element?.querySelector('thead');
+    if (!element || !header) return;
+    // where the header of the table sticks
+    const stuck = parseFloat(getComputedStyle(header).top) || 0;
+    const { top } = element.getBoundingClientRect();
+    if (top < stuck) window.scrollBy({ top: top - stuck, behavior: 'instant' });
+  }
 );
 
 const count = computed(() => $ngettext('%{n} station', '%{n} stations', shown.value.length));
