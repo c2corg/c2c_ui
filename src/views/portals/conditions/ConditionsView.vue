@@ -88,7 +88,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import ConditionsControls from './ConditionsControls.vue';
@@ -111,6 +111,7 @@ import { isAltitude, queryFromState, sortedBy, stateFromQuery, type ViewState } 
 import { readAltitude, readStars, writeAltitude, writeStars } from './conditions-storage';
 import { useConditionsData } from './use-conditions-data';
 
+import { useWeatherStations, weatherStationList } from '@/components/weather-stations/use-weather-stations';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { getPosition } from '@/js/geolocation';
 import { uppercaseFirstLetter } from '@/js/vue-plugins/filters';
@@ -123,6 +124,8 @@ const router = useRouter();
 const title = computed(() => uppercaseFirstLetter($gettext('conditions')));
 
 const { latest, regions, snow, loading, failed, load, refresh } = useConditionsData(() => $language.current);
+// the weather stations of the unfolded massifs, asked for once
+provide(weatherStationList, useWeatherStations());
 
 // what was not loaded besides the danger
 const missing = computed(() => {

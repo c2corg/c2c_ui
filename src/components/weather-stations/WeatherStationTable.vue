@@ -1,0 +1,625 @@
+<template>
+  <!-- the weather stations in one table: their latest values, and under a row once clicked, all the station says. On the
+       page of the snow stations (massif by massif, its filters in the header) and in a massif of the conditions -->
+  <div class="station-table-wrap" :class="{ 'is-sticky': $slots.filters, 'has-headings': headings }">
+    <table class="station-table">
+      <caption class="is-sr-only">
+        {{
+          $gettext('Weather stations')
+        }}
+      </caption>
+      <!-- the widths of the columns: the first row, the filters, spans them all -->
+      <colgroup>
+        <col />
+        <col class="st-col-value" span="3" />
+        <col class="st-col-wind" />
+      </colgroup>
+      <thead>
+        <tr v-if="$slots.filters" class="st-filters">
+          <th colspan="5"><slot name="filters" /></th>
+        </tr>
+        <tr class="st-columns">
+          <th scope="col" class="st-name">{{ $gettext('Station', 'weather station') }}</th>
+          <th scope="col" class="st-value">{{ $gettext('Snow depth') }}</th>
+          <th scope="col" class="st-value">{{ $gettext('Snow change, 7 days') }}</th>
+          <th scope="col" class="st-value">{{ $gettext('Temperature') }}</th>
+          <th scope="col" class="st-wind">{{ $gettext('Wind') }}</th>
+        </tr>
+      </thead>
+      <tbody
+        v-for="massif of massifs"
+        :key="massif.key"
+        :data-massif="massif.key"
+        :class="{ 'is-closed': !isShown(massif) }"
+      >
+        <tr v-if="headings" class="st-massif" @click="onHeading($event, massif.key)">
+          <th scope="colgroup" colspan="5">
+            <div class="st-massif-line">
+              <star-button
+                v-if="massif.regionId"
+                :starred="!!starred?.has(massif.regionId)"
+                :name="massif.name"
+                @click="emit('star', massif.regionId)"
+              />
+              <h2 class="st-massif-name">
+                <!-- its click is the one of the heading -->
+                <button type="button" class="st-massif-toggle" :aria-expanded="isShown(massif)">
+                  <fa-icon :icon="isShown(massif) ? 'chevron-down' : 'chevron-right'" fixed-width />
+                  <span>{{ massif.name }}</span>
+                </button>
+              </h2>
+              <abbr v-if="massif.country" class="st-country" :title="massif.countryName">{{ massif.country }}</abbr>
+              <span class="st-count">{{ $ngettext('%{n} station', '%{n} stations', massif.stations.length) }}</span>
+            </div>
+          </th>
+        </tr>
+        <template v-for="row of isShown(massif) ? rowsOf(massif) : []" :key="row.station.id">
+          <tr
+            class="st-row"
+            :class="{ 'is-open': open.has(row.station.id) }"
+            :data-station="row.station.id"
+            @click="toggle($event, row.station.id)"
+          >
+            <th scope="row" class="st-name">
+              <!-- its click is the one of the row -->
+              <button
+                type="button"
+                class="st-toggle"
+                :aria-expanded="open.has(row.station.id)"
+                :aria-controls="open.has(row.station.id) ? panelId(row.station.id) : undefined"
+              >
+                <fa-icon :icon="open.has(row.station.id) ? 'chevron-down' : 'chevron-right'" fixed-width />
+                <span class="st-station-name">{{ row.station.name }}</span>
+              </button>
+              <span v-if="row.place" class="st-place">{{ row.place }}</span>
+            </th>
+            <td
+              v-for="cell of row.cells"
+              :key="cell.key"
+              :class="[cell.key === 'wind' ? 'st-wind' : 'st-value', `st-${cell.key}`, { 'is-stale': cell.stale }]"
+              :data-label="cell.label"
+            >
+              <template v-if="cell.value">
+                <span class="st-figure">{{ cell.value }}</span>
+                <span v-if="cell.note" class="st-note">{{ cell.note }}</span>
+                <span v-if="cell.stale" class="st-note st-old" :title="$gettext('Old value')">
+                  <fa-icon :icon="['far', 'clock']" /> {{ cell.date }}
+                  <span class="is-sr-only">{{ $gettext('Old value') }}</span>
+                </span>
+              </template>
+              <missing-value v-else />
+            </td>
+          </tr>
+          <tr v-if="open.has(row.station.id)" :id="panelId(row.station.id)" class="st-report">
+            <td colspan="5">
+              <div class="st-panel">
+                <weather-station-report :station-id="row.station.id" :station="row.station" />
+              </div>
+            </td>
+          </tr>
+        </template>
+      </tbody>
+    </table>
+    <p v-if="credit" class="st-credit">{{ $gettext('Data: %{credit}', { credit }) }}</p>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, reactive, useId } from 'vue';
+
+import WeatherStationReport from './WeatherStationReport.vue';
+import type { ListedStation, Massif } from './station-table';
+import {
+  compassLabels,
+  formatNumber,
+  formatShortDay,
+  formatSnowChange,
+  formatSnowDepth,
+  formatTemperature,
+  formatWindSpeed,
+  isStale,
+  windFrom,
+} from './weather-stations';
+
+import { useGlobalProperties } from '@/js/composables/global-properties';
+import MissingValue from '@/views/portals/conditions/MissingValue.vue';
+import StarButton from '@/views/portals/conditions/StarButton.vue';
+
+const props = withDefaults(
+  defineProps<{
+    massifs: Massif[];
+    /** A heading for each massif, with its star */
+    headings?: boolean;
+    starred?: ReadonlySet<string>;
+    /** Metres from the user, by station id */
+    distances?: ReadonlyMap<string, number>;
+    /** With headings, the keys of the massifs whose stations are shown */
+    openMassifs?: ReadonlySet<string>;
+  }>(),
+  { headings: false, starred: undefined, distances: undefined, openMassifs: undefined }
+);
+
+const emit = defineEmits<{ star: [regionId: string]; 'toggle-massif': [key: string] }>();
+
+const { $gettext, $ngettext, $language } = useGlobalProperties();
+
+const open = reactive(new Set<string>());
+const toggle = (event: MouseEvent, id: string) => {
+  // selecting a text of the row is not a click on it; its button always opens
+  const selection = window.getSelection();
+  const selected =
+    !!selection && !selection.isCollapsed && selection.getRangeAt(0).intersectsNode(event.currentTarget as Node);
+  if (selected && !(event.target as Element).closest('button')) return;
+  if (!open.delete(id)) open.add(id);
+};
+
+const isShown = (massif: Massif) => !props.headings || !!props.openMassifs?.has(massif.key);
+const onHeading = (event: MouseEvent, key: string) => {
+  if (!(event.target as Element).closest('.star-button')) emit('toggle-massif', key);
+};
+const prefix = useId();
+const panelId = (id: string) => `${prefix}-${id}`;
+
+const placeOf = ({ id, elevation }: ListedStation) => {
+  const distance = props.distances?.get(id);
+  return [
+    typeof elevation === 'number' ? `${elevation}\u00a0m` : null,
+    typeof distance === 'number'
+      ? $gettext('%{distance} km away', {
+          distance: formatNumber(distance / 1000, $language.current, distance < 10000 ? 1 : 0),
+        })
+      : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+};
+
+type Cell = { key: string; label: string; value?: string; note?: string; stale?: boolean; date?: string };
+
+// the latest values, each with its own time
+function cellsOf(station: ListedStation): Cell[] {
+  const language = $language.current;
+  const latest = station.latest ?? {};
+  const cell = (key: string, label: string, time: string | undefined, value: string, note?: string): Cell => {
+    if (time === undefined) return { key, label };
+    const stale = isStale(time, station.provider);
+    return { key, label, value, note, stale, date: stale ? formatShortDay(time, language) : undefined };
+  };
+
+  const { snow_depth: depth, temperature, wind_speed: speed, wind_gust: gust, wind_direction: direction } = latest;
+  const change = station.snow_depth_change_7d;
+
+  // the mean wind, else the gust alone
+  const wind = speed ?? gust;
+  let windText = '';
+  if (speed) {
+    const from = windFrom(speed.value, direction?.time === speed.time ? direction.value : null);
+    windText = formatWindSpeed(speed.value, language);
+    if (from !== null) windText += ` ${compassLabels($gettext)[from]}`;
+  }
+  const gustText = gust ? $gettext('gusts %{speed}', { speed: formatWindSpeed(gust.value, language) }) : '';
+
+  return [
+    cell('snow', $gettext('Snow depth'), depth?.time, depth ? formatSnowDepth(depth.value, language) : ''),
+    cell(
+      'change',
+      $gettext('Snow change, 7 days'),
+      typeof change === 'number' ? depth?.time : undefined,
+      typeof change === 'number' ? formatSnowChange(change, language) : ''
+    ),
+    cell(
+      'temperature',
+      $gettext('Temperature'),
+      temperature?.time,
+      temperature ? formatTemperature(temperature.value, language) : ''
+    ),
+    cell('wind', $gettext('Wind'), wind?.time, speed ? windText : gustText, speed && gust ? gustText : undefined),
+  ];
+}
+
+const rowsOf = (massif: Massif) =>
+  massif.stations.map((station) => ({ station, place: placeOf(station), cells: cellsOf(station) }));
+
+// each provider has its own credit
+const credit = computed(() =>
+  [
+    ...new Set(
+      props.massifs.flatMap((massif) => massif.stations.map((station) => `${station.attribution} (${station.license})`))
+    ),
+  ]
+    .sort()
+    .join(', ')
+);
+</script>
+
+<style scoped>
+.station-table-wrap {
+  container: station-table / inline-size;
+}
+
+/*
+ * By default the narrow layout (a phone, a column, and iOS 15 without container queries): each station takes two lines,
+ * its name, then its values with their labels. The table proper is in the container query at the end.
+ * The selectors are doubled where a table around this one (the conditions) styles its cells.
+ */
+.station-table.station-table,
+.station-table thead,
+.station-table tbody {
+  display: block;
+}
+
+.station-table.station-table {
+  width: 100%;
+  margin: 0;
+  overflow: visible;
+  color: var(--c2c-text);
+  font-weight: normal;
+  line-height: 1.35;
+}
+
+.station-table tr {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.45fr);
+}
+
+.station-table th,
+.station-table td {
+  padding: 0.2rem 0.35rem;
+  border: 0;
+  color: var(--c2c-text);
+  font-weight: normal;
+  text-align: left;
+  vertical-align: top;
+}
+
+.station-table th.st-name,
+.station-table .st-filters th,
+.station-table .st-massif th,
+.station-table .st-report > td {
+  grid-column: 1 / -1;
+}
+
+/* the header of the page stays in view while the table scrolls with it */
+.is-sticky .station-table thead {
+  position: sticky;
+  top: var(--c2c-header-height);
+  z-index: 3;
+  /* that of the page, which the header covers */
+  background: var(--c2c-body-background-color);
+}
+
+.station-table thead {
+  border-bottom: 2px solid var(--c2c-secondary);
+}
+
+.station-table .st-filters th {
+  padding: 0.5rem 0 0.25rem;
+}
+
+/* still read by screen readers, the values have their own labels */
+.station-table .st-columns {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* a block for each massif, under the one header */
+.station-table.station-table tbody {
+  overflow: hidden;
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+  background: var(--app-surface);
+}
+
+/* the gap between the blocks, smaller between closed ones */
+.has-headings .station-table.station-table tbody {
+  margin-top: 0.9rem;
+}
+
+.has-headings .station-table.station-table tbody.is-closed {
+  margin-top: 0.5rem;
+}
+
+.station-table .st-massif {
+  cursor: pointer;
+}
+
+.station-table .st-massif th {
+  padding: 0.5rem 0.5rem 0.4rem;
+  background-color: var(--app-surface);
+  background-image: linear-gradient(var(--app-hover), var(--app-hover));
+}
+
+.station-table tbody:not(.is-closed) .st-massif th {
+  border-bottom: 1px solid var(--app-border);
+}
+
+.st-massif-line {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.st-massif-name {
+  min-width: 0;
+  color: var(--c2c-text);
+  font-size: var(--c2c-size-5);
+  font-weight: bold;
+  overflow-wrap: anywhere;
+}
+
+.st-country {
+  color: var(--app-text-muted);
+  font-size: var(--c2c-size-7);
+  text-decoration: none;
+}
+
+.st-count {
+  margin-left: auto;
+  color: var(--app-text-muted);
+  font-size: var(--c2c-size-7);
+  white-space: nowrap;
+}
+
+.st-row {
+  cursor: pointer;
+}
+
+.station-table .st-row > * {
+  border-top: 1px solid var(--app-border);
+}
+
+.station-table .st-massif + .st-row > *,
+.station-table tbody > .st-row:first-child > * {
+  border-top: 0;
+}
+
+.station-table tbody > .st-row:hover > *,
+.station-table tbody > .st-row.is-open > * {
+  background-image: linear-gradient(var(--app-hover), var(--app-hover));
+}
+
+.station-table .st-row th.st-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 0.5rem;
+  padding-top: 0.45rem;
+}
+
+.st-toggle,
+.st-massif-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.15rem;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: bold;
+  text-align: left;
+  cursor: pointer;
+
+  svg {
+    flex: none;
+    height: 1em;
+    margin-top: 0.18em;
+    color: var(--app-text-muted);
+  }
+
+  span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.st-place {
+  display: block;
+  color: var(--app-text-muted);
+  font-size: var(--c2c-size-7);
+}
+
+.st-figure,
+.st-note {
+  display: block;
+  font-variant-numeric: tabular-nums;
+}
+
+.st-snow .st-figure {
+  font-weight: bold;
+}
+
+.st-note {
+  color: var(--app-text-muted);
+  font-size: var(--c2c-size-7);
+}
+
+.station-table td.is-stale,
+.is-stale .st-figure {
+  color: var(--app-text-muted);
+  font-weight: normal;
+}
+
+.station-table .st-row > td {
+  padding-bottom: 0.45rem;
+  border-top: 0;
+
+  &::before {
+    display: block;
+    color: var(--app-text-muted);
+    font-size: 0.7rem;
+    line-height: 1.2;
+    content: attr(data-label);
+  }
+}
+
+/* an empty alternative, the column headers being read already; Safari 17.4, Firefox 128 */
+@supports (content: 'x' / 'y') {
+  .station-table .st-row > td::before {
+    content: attr(data-label) / '';
+  }
+}
+
+.station-table .st-report > td {
+  padding: 0.5rem;
+  border-top: 1px solid var(--app-border);
+}
+
+.st-panel {
+  contain: inline-size;
+  max-width: 48rem;
+}
+
+.st-credit {
+  margin-top: 0.75rem;
+  color: var(--app-text-muted);
+  font-size: var(--c2c-size-7);
+}
+
+/* where there is room: a table with its columns */
+@container station-table (min-width: 34rem) {
+  .station-table.station-table {
+    display: table;
+    border-collapse: separate;
+    border-spacing: 0;
+    table-layout: fixed;
+  }
+
+  .station-table thead {
+    display: table-header-group;
+    border-bottom: 0;
+  }
+
+  .station-table.station-table tbody {
+    display: table-row-group;
+    overflow: visible;
+    margin: 0;
+    border: 0;
+    background: none;
+  }
+
+  .station-table tr {
+    display: table-row;
+  }
+
+  .station-table th,
+  .station-table td {
+    padding: 0.4rem 0.5rem;
+    text-align: right;
+  }
+
+  .station-table th.st-name,
+  .station-table .st-massif th,
+  .station-table .st-report > td {
+    text-align: left;
+  }
+
+  .station-table .st-filters th {
+    padding: 0.5rem 0 0.25rem;
+    text-align: left;
+  }
+
+  .station-table .st-columns {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+
+  .station-table .st-columns th {
+    border-bottom: 2px solid var(--c2c-secondary);
+    font-size: var(--c2c-size-7);
+    font-weight: bold;
+    vertical-align: bottom;
+  }
+
+  .st-col-value {
+    width: 7rem;
+  }
+
+  .st-col-wind {
+    width: 9.5rem;
+  }
+
+  .station-table .st-row th.st-name {
+    display: table-cell;
+    padding-top: 0.4rem;
+  }
+
+  .st-place {
+    padding-left: 1.4em;
+  }
+
+  .station-table .st-row > td {
+    padding-bottom: 0.4rem;
+    border-top: 1px solid var(--app-border);
+
+    &::before {
+      display: none;
+    }
+  }
+
+  .station-table .st-massif + .st-row > td {
+    border-top: 0;
+  }
+
+  .station-table .st-report > td {
+    padding: 0.5rem 0.75rem 1rem;
+  }
+
+  /* the block of a massif: its borders are on the cells, rounded at the corners */
+  .station-table tbody > tr > * {
+    background-color: var(--app-surface);
+    background-clip: padding-box;
+  }
+
+  .station-table tbody > tr > :first-child {
+    border-left: 1px solid var(--app-border);
+  }
+
+  .station-table tbody > tr > :last-child {
+    border-right: 1px solid var(--app-border);
+  }
+
+  .station-table tbody > tr:last-child > * {
+    border-bottom: 1px solid var(--app-border);
+  }
+
+  .station-table tbody > tr:first-child > * {
+    border-top: 1px solid var(--app-border);
+  }
+
+  .station-table tbody > tr:first-child > :first-child {
+    border-top-left-radius: 8px;
+  }
+
+  .station-table tbody > tr:first-child > :last-child {
+    border-top-right-radius: 8px;
+  }
+
+  .station-table tbody > tr:last-child > :first-child {
+    border-bottom-left-radius: 8px;
+  }
+
+  .station-table tbody > tr:last-child > :last-child {
+    border-bottom-right-radius: 8px;
+  }
+
+  /* the gap between the blocks */
+  .has-headings .station-table tbody::before {
+    display: table-row;
+    height: 0.9rem;
+    content: '';
+  }
+
+  .has-headings .station-table tbody.is-closed::before {
+    height: 0.5rem;
+  }
+}
+</style>
