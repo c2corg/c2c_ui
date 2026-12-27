@@ -176,7 +176,11 @@
         </div>
       </form-section>
 
-      <access-reminder v-if="access.shown.value" :linked="access.linked.value.length" @show="showAccessPanel" />
+      <access-reminder
+        v-if="access.shown.value"
+        :linked="access.linked.value.length"
+        @show="showAccessPanel(general)"
+      />
     </template>
   </edition-container>
 </template>
@@ -185,7 +189,7 @@
 import { computed, useTemplateRef, watch } from 'vue';
 import { useRoute } from 'vue-router';
 
-import AccessPanel, { ACCESS_PANEL_ID } from './utils/AccessPanel.vue';
+import AccessPanel, { showAccessPanel } from './utils/AccessPanel.vue';
 import AccessReminder from './utils/AccessReminder.vue';
 import AssociationsInputRow from './utils/AssociationsInputRow.vue';
 import EditionContainer from './utils/EditionContainer.vue';
@@ -207,13 +211,6 @@ const { fields, saving, mode, document, save } = useDocumentEdition({ afterLoad,
 // where the route starts: the accesses to link, when it has none
 const access = useAccessSuggestions(document);
 const general = useTemplateRef<InstanceType<typeof FormSection>>('general');
-
-function showAccessPanel() {
-  general.value?.expand();
-  const panel = window.document.getElementById(ACCESS_PANEL_ID);
-  panel?.scrollIntoView({ block: 'start' });
-  panel?.focus({ preventScroll: true });
-}
 
 const map = useTemplateRef<InstanceType<typeof MapInputRow>>('map');
 

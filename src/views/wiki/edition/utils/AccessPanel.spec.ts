@@ -176,6 +176,47 @@ describe('the accesses suggested in the route form', () => {
     }
   );
 
+  const place = (waypoint_type: string, extra: Partial<C2cDocument> = {}) =>
+    open({ type: 'w', waypoint_type, main_waypoint_id: undefined, activities: undefined, ...extra } as C2cDocument, []);
+
+  it.each([
+    ['hut', 'Where do people leave from to reach this hut?'],
+    ['climbing_outdoor', 'Where do people leave from to reach this climbing site?'],
+  ])('suggests the nearest accesses of a %s, from its place only', async (waypoint_type, question) => {
+    answer([suggested(101)]);
+    const { wrapper, document } = await place(waypoint_type);
+    expect(lastRequest()).toEqual({ position: START, waypoints: [] });
+    expect(wrapper.find('.question').text()).toContain(question);
+
+    await wrapper.find('.link').trigger('click');
+    expect(document.value!.associations!.waypoints!.map((w) => w.document_id)).toEqual([101]);
+    await wrapper.find('.unlink').trigger('click');
+    expect(document.value!.associations!.waypoints).toEqual([]);
+  });
+
+  it('suggests the accesses of a waterfall with an ice climbing route', async () => {
+    answer([suggested(101)]);
+    const all_routes = { total: 1, documents: [{ document_id: 9, activities: ['ice_climbing'] }] } as never;
+    const { wrapper } = await place('waterfall', { associations: { waypoints: [], all_routes } });
+    expect(wrapper.find('.access-panel').exists()).toBe(true);
+  });
+
+  it.each([
+    ['a summit', 'summit', {}],
+    ['an indoor climbing site', 'climbing_indoor', {}],
+    ['a waterfall without ice climbing', 'waterfall', {}],
+    ['a sector', 'climbing_outdoor', { associations: { waypoints: [waypoint(8, 'climbing_outdoor')] } }],
+    [
+      'a hut whose access is its child',
+      'hut',
+      { associations: { waypoints: [], waypoint_children: [waypoint(8, 'access')] } },
+    ],
+  ] as [string, string, Partial<C2cDocument>][])('shows nothing for %s', async (_, waypoint_type, extra) => {
+    const { wrapper } = await place(waypoint_type, extra);
+    expect(wrapper.find('.access-panel').exists()).toBe(false);
+    expect(api.getAccessSuggestions).not.toHaveBeenCalled();
+  });
+
   it('waits for a new route to be on the map, then follows its start after a pause', async () => {
     vi.useFakeTimers();
     answer([suggested(101)]);

@@ -1,15 +1,15 @@
 <template>
-  <section :id="ACCESS_PANEL_ID" class="access-panel" :aria-label="question" tabindex="-1">
+  <section :id="ACCESS_PANEL_ID" class="access-panel" :aria-label="texts.question" tabindex="-1">
     <div class="question" role="status">
       <template v-if="linked.length">
         <p class="has-text-weight-semibold">
           <fa-icon icon="check" class="has-text-success mr-1" />
           <span>{{ $ngettext('Access added', 'Accesses added', linked.length) }}</span>
         </p>
-        <p>{{ $gettext('It is saved with the route. A traverse? Add the access at the other end too.') }}</p>
+        <p>{{ texts.added }}</p>
       </template>
       <template v-else>
-        <p class="has-text-weight-semibold">{{ question }}</p>
+        <p class="has-text-weight-semibold">{{ texts.question }}</p>
         <p>
           {{ hint }}
           <translated-parts
@@ -153,14 +153,29 @@
 
 <script lang="ts">
 export const ACCESS_PANEL_ID = 'access-panel';
+
+/** Shows the panel, its section of the form open */
+export function showAccessPanel(section: { expand(): void } | null) {
+  section?.expand();
+  const panel = document.getElementById(ACCESS_PANEL_ID);
+  panel?.scrollIntoView({ block: 'start' });
+  panel?.focus({ preventScroll: true });
+}
 </script>
 
 <script setup lang="ts">
-// Where the route starts: the accesses to link, in the form of a route without any (access-suggestions.ts)
+// Where people start from: the accesses to link, in the form of a route, a hut or a climbing site without any
+// (access-suggestions.ts)
 import { computed, ref, useTemplateRef, watch } from 'vue';
 
 import { LazyMapView } from '@/components/map/lazy-map-view';
-import { type Access, type AccessSuggestions, describeAccess } from '@/js/composables/access-suggestions';
+import {
+  type Access,
+  type AccessSuggestions,
+  describeAccess,
+  type Reached,
+  reachedKind,
+} from '@/js/composables/access-suggestions';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { nextUid } from '@/js/uid';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
@@ -176,19 +191,37 @@ const status = computed(() => props.access.status.value);
 const linked = computed(() => props.access.linked.value);
 const suggestions = computed(() => props.access.suggestions.value);
 
-const question = computed(() => $gettext('Where does this route start?'));
+const TEXTS: Record<Reached, () => { question: string; hint: string; added: string; unplaced: string }> = {
+  route: () => ({
+    question: $gettext('Where does this route start?'),
+    hint: $gettext('Link the place where it starts: the route then shows how to get there, and its public transport.'),
+    added: $gettext('It is saved with the route. A traverse? Add the access at the other end too.'),
+    unplaced: $gettext('Place the route on the map: the nearest accesses are listed here.'),
+  }),
+  hut: () => ({
+    question: $gettext('Where do people leave from to reach this hut?'),
+    hint: $gettext('Link the car park, the village or the stop where the walk starts.'),
+    added: $gettext('It is saved with the hut. Several usual starts? Add them too.'),
+    unplaced: $gettext('Place the hut on the map: the nearest accesses are listed here.'),
+  }),
+  climbing_site: () => ({
+    question: $gettext('Where do people leave from to reach this climbing site?'),
+    hint: $gettext('Link the car park, the village or the stop where the walk starts.'),
+    added: $gettext('It is saved with the climbing site. Several usual starts? Add them too.'),
+    unplaced: $gettext('Place the climbing site on the map: the nearest accesses are listed here.'),
+  }),
+};
+const texts = computed(() => TEXTS[reachedKind(props.document) ?? 'route']());
 const hint = computed(() => {
   switch (status.value) {
     case 'unplaced':
-      return $gettext('Place the route on the map: the nearest accesses are listed here.');
+      return texts.value.unplaced;
     case 'loading':
       return $gettext('Looking for the nearest accesses…');
     case 'error':
       return $gettext('The suggestions are unavailable for now.');
     default:
-      return suggestions.value.length
-        ? $gettext('Link the place where it starts: the route then shows how to get there, and its public transport.')
-        : $gettext('No access within 20 km.');
+      return suggestions.value.length ? texts.value.hint : $gettext('No access within 20 km.');
   }
 });
 
@@ -226,9 +259,11 @@ function onPicked(waypoint: C2cDocument | null) {
 const mapShown = ref(!useAppSettingsStore().isMobileShell);
 const map = useTemplateRef<{ fitMapToDocuments(force?: boolean): unknown }>('map');
 const mapDocuments = computed(() => {
-  const { document_id, type, locales, activities, geometry } = props.document;
+  const { document_id, type, waypoint_type, locales, activities, geometry } = props.document;
   return [
-    ...(geometry?.geom || geometry?.geom_detail ? [{ document_id, type, locales, activities, geometry }] : []),
+    ...(geometry?.geom || geometry?.geom_detail
+      ? [{ document_id, type, waypoint_type, locales, activities, geometry }]
+      : []),
     // numbered as in the list
     ...rows.value.flatMap((access, i) =>
       access.geometry
