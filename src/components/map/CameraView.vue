@@ -589,8 +589,16 @@ function orient(read: Quaternion) {
 
 function followCompass(read: number) {
   compassRead = read;
-  // the first one at once, the next ones at each frame (see settle)
-  compassTurn ??= read;
+  if (compassTurn === null) {
+    // the first one at once, the next ones at each frame (see settle)
+    compassTurn = read;
+    // lined up by hand before it: the view stays there, what the hand lined up counted from the compass from now on
+    if (held) {
+      const wasKept = kept?.turn === handTurn;
+      handTurn -= read;
+      if (wasKept) keepTurn();
+    }
+  }
   scheduleDraw();
 }
 
@@ -598,13 +606,17 @@ function followCompass(read: number) {
 // device was at the start (without it). The relative one is followed, the other one tells it the north
 let absoluteSeen = false;
 let relativeSeen = false;
+// the last absolute reading, until the next relative one: the relative one before it may be a little older
+let absoluteRead: Quaternion | null = null;
 // (from its first complete reading: one without its angles, absolute orientation unknown, leaves the relative one)
 function onAbsolute(event: Event) {
   const read = readingOf(event as OrientationEvent);
   if (!read) return;
   absoluteSeen = true;
-  if (relativeSeen) followCompass(northOffset(rotationRead!, read));
-  else orient(read);
+  if (relativeSeen) {
+    absoluteRead = read;
+    followCompass(northOffset(rotationRead!, read));
+  } else orient(read);
 }
 // Safari (its compass beside), Firefox (absolute itself), else relative
 function onOrientation(event: Event) {
@@ -620,11 +632,13 @@ function onOrientation(event: Event) {
   } else {
     // the first one after absolute ones: from there on instead of them, the view where it was
     if (!relativeSeen && rotation) {
-      followCompass(northOffset(read, rotation));
+      compassTurn = compassRead = northOffset(read, rotation);
       rotation = null;
     }
     relativeSeen = true;
     orient(read);
+    if (absoluteRead) followCompass(northOffset(read, absoluteRead));
+    absoluteRead = null;
   }
 }
 
@@ -1758,7 +1772,8 @@ function onPointerMove(event: PointerEvent) {
     // against the tilt limit: nothing lined up
     if (handTurn !== turn || handTilt !== tilt) {
       aligned = true;
-      held = true;
+      // (nothing to line up before the first orientation)
+      held ||= rotation !== null;
       adjusted.value = true;
     }
     aligning.value = true;

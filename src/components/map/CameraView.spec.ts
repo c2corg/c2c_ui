@@ -900,6 +900,40 @@ describe('CameraView', () => {
       wrapper.unmount();
     });
 
+    it('even its first reading, come after the drag: counted in what the hand lined up', async () => {
+      const { wrapper, heading, drag } = await open();
+      send('deviceorientation', 170, { absolute: false });
+      drag();
+      const view = heading();
+      const { handTurn } = lined(wrapper);
+      send('deviceorientationabsolute', 105, { absolute: true });
+      expect(heading()).toBeCloseTo(view, 1);
+      // from the relative 170° to the 105° of the compass
+      expect(((lined(wrapper).handTurn - handTurn) * 180) / Math.PI).toBeCloseTo(65, 1);
+      expect(lined(wrapper).kept).toMatchObject({ turn: lined(wrapper).handTurn });
+      wrapper.unmount();
+    });
+
+    it('but follows it when nothing was there yet to line up', async () => {
+      const { wrapper, heading, drag } = await open();
+      drag();
+      android(100, 5);
+      const before = heading();
+      android(100, 8);
+      expect(heading()).toBeCloseTo(before + 3, 1);
+      wrapper.unmount();
+    });
+
+    it('compares the absolute reading with the relative one that follows it too', async () => {
+      const { wrapper, heading } = await open();
+      android(100, 0);
+      // the end of a turn of 10°: the absolute reading first, then the relative one, then nothing more
+      send('deviceorientationabsolute', 110, { absolute: true });
+      send('deviceorientation', 180, { absolute: false });
+      expect(heading()).toBeCloseTo(110, 1);
+      wrapper.unmount();
+    });
+
     it('still turns with a device that only has the absolute orientation', async () => {
       const { wrapper, heading, drag } = await open();
       send('deviceorientation', 100, { absolute: true });
