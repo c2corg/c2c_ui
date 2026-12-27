@@ -16,7 +16,8 @@
 
       <textual-array :array="document.slackline_types" i18n i18n-context="slackline_types" />
 
-      <marker-quality :quality="document.quality" />
+      <!-- not given with an access just linked from its suggestions (AccessPanel.vue) -->
+      <marker-quality v-if="document.quality" :quality="document.quality" />
     </card-row>
   </card-container>
 </template>

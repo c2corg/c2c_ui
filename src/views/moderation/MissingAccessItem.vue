@@ -251,7 +251,8 @@ import ActivitiesIcons from '@/components/generics/Activities.vue';
 import { LazyMapView } from '@/components/map/lazy-map-view';
 import type { ApiData } from '@/js/apis/BaseApi';
 import c2c from '@/js/apis/c2c';
-import type { DocumentWithoutAccess, SuggestedAccess } from '@/js/apis/c2c/schemas';
+import type { DocumentWithoutAccess } from '@/js/apis/c2c/schemas';
+import { type Access, describeAccess } from '@/js/composables/access-suggestions';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import constants from '@/js/constants';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
@@ -273,9 +274,6 @@ const uses = computed(() => {
     ? $ngettext('%{n} outing', '%{n} outings', n)
     : $ngettext('%{n} route', '%{n} routes', n);
 });
-
-// an access found by its name: no distance
-type Access = Omit<SuggestedAccess, 'geometry'> & { geometry: { geom: string } | null };
 
 // the accesses near the tracks of its outings, those of its waypoints and the nearest ones, the others of the API when
 // asked
@@ -307,20 +305,7 @@ const linked = reactive(new Set<number>());
 const linkedByOthers = reactive(new Set<number>());
 const isLinked = (access: Access) => linked.has(access.document_id);
 
-/** Its elevation, distance and public transport */
-function describe(access: Access) {
-  const details: string[] = [];
-  if (access.elevation !== null) {
-    details.push(`${access.elevation} m`);
-  }
-  if (access.distance_km !== null) {
-    details.push($gettext('%{km} km', { km: Math.round(access.distance_km * 10) / 10 }));
-  }
-  if (access.public_transportation_rating) {
-    details.push($gettext(access.public_transportation_rating, 'public_transportation_ratings'));
-  }
-  return details.join(' · ');
-}
+const describe = (access: Access) => describeAccess(access, $gettext);
 
 // the access being saved, or the dismissal: one change at a time
 const busy = ref<number | 'dismissal' | null>(null);

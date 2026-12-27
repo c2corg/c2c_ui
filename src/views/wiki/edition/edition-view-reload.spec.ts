@@ -18,7 +18,10 @@ vi.mock('./utils/document-edition', async (importOriginal) => {
   return { ...(await importOriginal<object>()), useDocumentEdition: fakeEdition.use };
 });
 vi.mock('vue-router', () => ({ useRoute: () => ({ query: {} }) }));
-vi.mock('@/js/apis/c2c', () => ({ default: { route: { getAll: api.getAll } } }));
+vi.mock('@/js/apis/c2c', () => ({
+  // the suggestions of AccessPanel.vue: never answered
+  default: { route: { getAll: api.getAll }, getAccessSuggestions: () => new Promise(() => undefined) },
+}));
 
 let errors: unknown[];
 // async nextTick callbacks reject instead of reporting to the error handler

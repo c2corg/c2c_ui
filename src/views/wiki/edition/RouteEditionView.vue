@@ -28,6 +28,7 @@
         <map-input-row :document="document" geom-detail-editable ref="map" />
 
         <associations-input-row :document="document" :field="fields.waypoints" />
+        <access-panel v-if="access.shown.value" :access="access" :document="document" />
         <associations-input-row :document="document" :field="fields.routes" />
         <associations-input-row :document="document" :field="fields.articles" />
         <associations-input-row :document="document" :field="fields.books" />
@@ -173,6 +174,8 @@
           <quality-field class="is-4" :document="document" />
         </div>
       </form-section>
+
+      <access-reminder v-if="access.shown.value" :linked="access.linked.value.length" />
     </template>
   </edition-container>
 </template>
@@ -181,6 +184,8 @@
 import { computed, useTemplateRef, watch } from 'vue';
 import { useRoute } from 'vue-router';
 
+import AccessPanel from './utils/AccessPanel.vue';
+import AccessReminder from './utils/AccessReminder.vue';
 import AssociationsInputRow from './utils/AssociationsInputRow.vue';
 import EditionContainer from './utils/EditionContainer.vue';
 import FormField from './utils/FormField.vue';
@@ -189,6 +194,7 @@ import MapInputRow from './utils/MapInputRow.vue';
 import QualityField from './utils/QualityField.vue';
 import { useDocumentEdition, useFitMapOnFirstGeometry } from './utils/document-edition';
 
+import { useAccessSuggestions } from '@/js/composables/access-suggestions';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import type Field from '@/js/constants/Field';
 
@@ -196,6 +202,9 @@ const { $gettext } = useGlobalProperties();
 const route = useRoute();
 
 const { fields, saving, mode, document, save } = useDocumentEdition({ afterLoad, beforeSave, afterSave });
+
+// where the route starts: the accesses to link, when it has none
+const access = useAccessSuggestions(document);
 
 const map = useTemplateRef<InstanceType<typeof MapInputRow>>('map');
 
@@ -228,6 +237,9 @@ function afterSave() {
   }
 }
 
+// the access taken as main waypoint for want of another one
+let mainByDefault: number | null = null;
+
 function onWaypointsAssociation() {
   // the document is null while another one loads (e.g. from add to edit, or another lang), or has no associations
   if (!document.value?.associations?.waypoints) {
@@ -242,9 +254,18 @@ function onWaypointsAssociation() {
     doc.main_waypoint_id = null;
   }
 
+  if (mode.value !== 'add') {
+    return;
+  }
+  // an access taken as main for want of another waypoint gives way to the first one that comes
+  const place = waypoints.find((wp) => wp.waypoint_type !== 'access');
+  if (place && mainByDefault !== null && doc.main_waypoint_id === mainByDefault) {
+    doc.main_waypoint_id = null;
+  }
   // on creation mode, if main waypoint is null, and some waypoints are associated, take the first
-  if (mode.value === 'add' && doc.main_waypoint_id === null && waypoints.length !== 0) {
-    doc.main_waypoint_id = waypoints[0].document_id;
+  if (doc.main_waypoint_id === null && waypoints.length !== 0) {
+    doc.main_waypoint_id = (place ?? waypoints[0]).document_id;
+    mainByDefault = place ? null : waypoints[0].document_id!;
   }
 }
 

@@ -6,6 +6,7 @@ import ForumService from './ForumService';
 import ModeratorService from './ModeratorService';
 import UserProfileService from './UserProfileService';
 import {
+  accessSuggestions,
   densityHeatmap,
   densityTracks,
   documentChanges,
@@ -22,6 +23,14 @@ import {
 } from './schemas';
 import { type SessionRefusal, sentWithFormerToken, sessionRefusal } from './session-refusal';
 import type { Params } from './types';
+
+export type AccessSuggestionsRequest = {
+  // longitude, latitude
+  position: [number, number] | null;
+  waypoints: number[];
+  // undefined for a route being created
+  route?: number;
+};
 
 /** What the editor sends to find the names to link in the language it edits (see matchLinkSuggestions) */
 export type LinkSuggestionsMatchRequest = {
@@ -239,6 +248,20 @@ export class CamptocampApi extends BaseApi {
   // the links to add in a text being edited (docs/link-suggestions.md of v6_api, step 3): nothing is stored
   matchLinkSuggestions(body: LinkSuggestionsMatchRequest) {
     return this.postValidated('/documents/link-suggestions/match', linkSuggestionsMatched, body);
+  }
+
+  // the accesses a document being edited may start from, saved or not: from its position (the start of its track) and its
+  // linked waypoints, one of them at least, and from the tracks of the outings of a saved route
+  getAccessSuggestions(params: AccessSuggestionsRequest) {
+    const { position, waypoints, route } = params;
+    return this.getValidated('/documents/access-suggestions', accessSuggestions, {
+      params: {
+        lon: position?.[0],
+        lat: position?.[1],
+        waypoints: waypoints.length ? waypoints.join(',') : undefined,
+        route,
+      },
+    });
   }
 
   cooker(data: object) {
