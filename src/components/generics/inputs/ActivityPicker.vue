@@ -144,6 +144,8 @@ function place() {
 // a scroll of the user folds the panel, not a shaky finger. The wheel and the finger, not the scroll event: the
 // results that reload under the panel scroll by themselves
 const SCROLL_TOLERANCE = 40;
+// a wheel counts in pixels, in lines or in pages: about the pixels of each
+const LINE_HEIGHT = 16;
 let wheeled = 0;
 let touchStart: number | null = null;
 
@@ -157,7 +159,9 @@ function onClickOutside(event: Event) {
 
 function onWheel(event: Event) {
   if (isOutside(event.target)) {
-    wheeled += Math.abs((event as WheelEvent).deltaY);
+    const { deltaY, deltaMode } = event as WheelEvent;
+    const unit = [1, LINE_HEIGHT, window.innerHeight][deltaMode];
+    wheeled += Math.abs(deltaY) * unit;
     if (wheeled > SCROLL_TOLERANCE) {
       close();
     }

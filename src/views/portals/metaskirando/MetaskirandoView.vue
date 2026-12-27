@@ -450,7 +450,10 @@ async function defaultAreasOfLink() {
   return defaults.ids.length ? defaults : null;
 }
 
-function syncFromRoute(defaults: Awaited<ReturnType<typeof loadDefaultAreas>> | null = null) {
+function syncFromRoute(
+  defaults: Awaited<ReturnType<typeof loadDefaultAreas>> | null = null,
+  chosen: string[] | null = null
+) {
   // before the defaults are written in the query: they keep the display mode of the link
   readDisplayMode();
   store.fromRouteQuery(route.query);
@@ -462,7 +465,12 @@ function syncFromRoute(defaults: Awaited<ReturnType<typeof loadDefaultAreas>> | 
   if (store.filters.bbox) {
     initialExtent.value = store.filters.bbox;
   }
-  clearTimeout(activitiesTimer);
+  // chosen while the page was starting, and not searched yet: it stands over the link
+  if (chosen) {
+    store.filters = { ...store.filters, activities: chosen };
+    writeQuery();
+  }
+  dropPendingActivities();
   activities.value = [...store.filters.activities];
   loadAreas();
   return reload();
@@ -470,7 +478,7 @@ function syncFromRoute(defaults: Awaited<ReturnType<typeof loadDefaultAreas>> | 
 
 // a filter changed: the query follows (a list can be shared), and the outings load again
 function onFilter() {
-  clearTimeout(activitiesTimer);
+  dropPendingActivities();
   pageEpoch++;
   store.filters = {
     areas: areas.value.map((area) => area.document_id!),
@@ -488,8 +496,13 @@ function onFilter() {
 let activitiesTimer: ReturnType<typeof setTimeout> | undefined;
 function onActivities() {
   pageEpoch++;
-  clearTimeout(activitiesTimer);
+  dropPendingActivities();
   activitiesTimer = setTimeout(onFilter, 300);
+}
+
+function dropPendingActivities() {
+  clearTimeout(activitiesTimer);
+  activitiesTimer = undefined;
 }
 
 // the back button, or a link: only when the query is not the one of the filters
@@ -517,12 +530,12 @@ onMounted(async () => {
     return;
   }
   // the visitor changed the page meanwhile: the query holds that change, so the defaults do not apply over it
-  return syncFromRoute(epoch === pageEpoch ? defaults : null);
+  return syncFromRoute(epoch === pageEpoch ? defaults : null, activitiesTimer ? [...activities.value] : null);
 });
 
 onBeforeUnmount(() => {
   mounted = false;
-  clearTimeout(activitiesTimer);
+  dropPendingActivities();
   store.leave();
   pageEpoch++;
 });

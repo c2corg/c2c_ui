@@ -228,6 +228,23 @@ describe('MetaskirandoView', () => {
     expect(getAll.mock.calls[0][0]).toMatchObject({ act: ['skitouring', 'hiking'] });
   });
 
+  it('keeps an activity chosen while the default areas are still loading', async () => {
+    user.isLogged = true;
+    let answerPreferences: (value: unknown) => void = () => {};
+    getPreferences.mockReturnValueOnce(new Promise((resolve) => (answerPreferences = resolve)));
+    const wrapper = mountView();
+    await flushPromises();
+
+    wrapper.findComponent({ name: 'ActivityPicker' }).vm.$emit('update:modelValue', ['hiking']);
+    answerPreferences({ data: { areas: [], activities: [] } });
+    await afterDelay();
+
+    expect(usePartnerOutingsStore().filters.activities).toEqual(['hiking']);
+    expect(replace).toHaveBeenLastCalledWith({ query: { act: 'hiking' } });
+    expect(getAll.mock.calls.at(-1)![0]).toMatchObject({ act: ['hiking'] });
+    user.isLogged = false;
+  });
+
   it('puts the selected areas in the query as ids', async () => {
     const wrapper = mountView();
     await flushPromises();

@@ -88,4 +88,35 @@ describe('ActivityPicker', () => {
     await wrapper.vm.$nextTick();
     expect(panel().exists()).toBe(false);
   });
+
+  it('counts a wheel that scrolls by lines in pixels', async () => {
+    wrapper = mountPicker();
+    await trigger().trigger('click');
+    const lines = { deltaY: 3, deltaMode: WheelEvent.DOM_DELTA_LINE, bubbles: true };
+    document.body.dispatchEvent(new WheelEvent('wheel', lines));
+    await wrapper.vm.$nextTick();
+    expect(panel().exists()).toBe(false);
+  });
+
+  it('folds on a finger that scrolls outside of it, not on a shaky one', async () => {
+    wrapper = mountPicker();
+    await trigger().trigger('click');
+    const finger = async (type: string, clientY: number) => {
+      const event = Object.assign(new Event(type, { bubbles: true }), { touches: [{ clientY }] });
+      document.body.dispatchEvent(event);
+      await wrapper.vm.$nextTick();
+    };
+    await finger('touchstart', 300);
+    await finger('touchmove', 270);
+    expect(panel().exists()).toBe(true);
+    await finger('touchmove', 250);
+    expect(panel().exists()).toBe(false);
+  });
+
+  it('folds when the focus leaves it', async () => {
+    wrapper = mountPicker();
+    await trigger().trigger('click');
+    await item('hiking').trigger('focusout', { relatedTarget: document.body });
+    expect(panel().exists()).toBe(false);
+  });
 });
