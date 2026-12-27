@@ -82,6 +82,14 @@ function toggleExpandedState() {
   expanded_.value = !expanded_.value;
 }
 
+// for a link to what it contains
+function expand() {
+  if (!expanded_.value) {
+    toggleExpandedState();
+  }
+}
+defineExpose({ expand });
+
 function onKeyup(event: KeyboardEvent) {
   if (event.altKey && event.shiftKey) {
     if ((event.key === 'ArrowUp' && expanded_.value) || (event.key === 'ArrowDown' && !expanded_.value)) {

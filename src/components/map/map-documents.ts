@@ -19,6 +19,8 @@ export type FeatureProperties = {
   image_url?: string;
   name?: string;
   isWalking?: boolean;
+  // a waypoint numbered as in the list next to the map, instead of its icon
+  number?: number;
 };
 
 const customIconSvg = (prefix: string, iconName: string) => iconSvg({ prefix, iconName });
@@ -248,12 +250,21 @@ export function waypointCategoryLook(document: C2cDocument): { color: string; sv
   return { color: look.color, ...(look.icon ? { svgSrc: iconSvg(look.icon) } : {}) };
 }
 
+// the number of a marker, drawn as its icon
+const NUMBER_COLOR = '#337ab7';
+const numberSvg = (number: number) =>
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><text fill="currentColor" x="8" y="13.5" ' +
+  `text-anchor="middle" font-family="sans-serif" font-size="16" font-weight="700">${number}</text></svg>`;
+
 /**
- * The icon of a document marker and the colour of its disc: a waypoint in the colour of its category (with the icon of
- * what a place to sleep offers), unless monochrome; the other documents in the colour of getDocumentIcon. The 2D
- * markers (pointStyle) and the 3D ones (map-3d-markers.ts).
+ * The icon of a document marker and the colour of its disc: its number when it has one; a waypoint in the colour of its
+ * category (with the icon of what a place to sleep offers), unless monochrome; the other documents in the colour of
+ * getDocumentIcon. The 2D markers (pointStyle) and the 3D ones (map-3d-markers.ts).
  */
 export function markerLook(document: C2cDocument, monochrome: boolean): { svgSrc: string; color: string } | null {
+  if (document.properties?.number) {
+    return { svgSrc: numberSvg(document.properties.number), color: NUMBER_COLOR };
+  }
   const icon = getDocumentIcon(document);
   if (!icon || monochrome || document.type !== 'w') return icon;
   const look = waypointCategoryLook(document);

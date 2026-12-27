@@ -786,6 +786,9 @@ export const missingAccessesPage = z.object({
   documents: z.array(documentWithoutAccess),
 });
 
+// GET /documents/access-suggestions: the accesses suggested for a document being edited (signed-in users)
+export const accessSuggestions = z.object({ accesses: z.array(suggestedAccess) });
+
 // GET /images/orphans: the images linked to no document, the last created first (moderators)
 export const ORPHAN_IMAGE_TYPES = ['collaborative', 'personal', 'copyright'] as const;
 
