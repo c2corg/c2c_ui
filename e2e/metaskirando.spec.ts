@@ -86,7 +86,8 @@ test('the activity filter keeps the outings of the activity', async ({ page }) =
   const rows = page.locator('.partner-outing-row');
   await expect(rows).toHaveCount(all.items.length);
 
-  await page.locator('.filters .input-item').and(page.locator('[title*="aquette" i], [title*="snowshoe" i]')).click();
+  await page.locator('[data-test=picker-trigger]').click();
+  await page.locator('.picker-panel [data-activity="snowshoeing"]').click();
 
   await expect(page).toHaveURL(/[?&]act=snowshoeing\b/);
   await expect(rows).toHaveCount(snowshoeing.length);

@@ -13,7 +13,7 @@
             </h1>
             <p class="subtitle is-6">{{ $gettext('Outings from other sites') }}</p>
           </div>
-          <input-activity v-model="activities" @update:model-value="onFilter" />
+          <activity-picker v-model="activities" @update:model-value="onActivities" />
         </div>
         <span class="is-flex header-right">
           <display-mode-switch
@@ -239,6 +239,7 @@ import {
 import { outingConditions } from './outing-conditions';
 import { markersOf } from './partner-outings-map';
 
+import ActivityPicker from '@/components/generics/inputs/ActivityPicker.vue';
 import { MAP_URL_KEYS, VIEW_URL_KEY } from '@/components/map/map-url-keys';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
@@ -449,7 +450,10 @@ async function defaultAreasOfLink() {
   return defaults.ids.length ? defaults : null;
 }
 
-function syncFromRoute(defaults: Awaited<ReturnType<typeof loadDefaultAreas>> | null = null) {
+function syncFromRoute(
+  defaults: Awaited<ReturnType<typeof loadDefaultAreas>> | null = null,
+  chosen: string[] | null = null
+) {
   // before the defaults are written in the query: they keep the display mode of the link
   readDisplayMode();
   store.fromRouteQuery(route.query);
@@ -461,6 +465,12 @@ function syncFromRoute(defaults: Awaited<ReturnType<typeof loadDefaultAreas>> | 
   if (store.filters.bbox) {
     initialExtent.value = store.filters.bbox;
   }
+  // chosen while the page was starting, and not searched yet: it stands over the link
+  if (chosen) {
+    store.filters = { ...store.filters, activities: chosen };
+    writeQuery();
+  }
+  dropPendingActivities();
   activities.value = [...store.filters.activities];
   loadAreas();
   return reload();
@@ -468,6 +478,7 @@ function syncFromRoute(defaults: Awaited<ReturnType<typeof loadDefaultAreas>> | 
 
 // a filter changed: the query follows (a list can be shared), and the outings load again
 function onFilter() {
+  dropPendingActivities();
   pageEpoch++;
   store.filters = {
     areas: areas.value.map((area) => area.document_id!),
@@ -479,6 +490,19 @@ function onFilter() {
   };
   writeQuery();
   return reload();
+}
+
+// several activities are often chosen in a row: one request for them
+let activitiesTimer: ReturnType<typeof setTimeout> | undefined;
+function onActivities() {
+  pageEpoch++;
+  dropPendingActivities();
+  activitiesTimer = setTimeout(onFilter, 300);
+}
+
+function dropPendingActivities() {
+  clearTimeout(activitiesTimer);
+  activitiesTimer = undefined;
 }
 
 // the back button, or a link: only when the query is not the one of the filters
@@ -506,11 +530,12 @@ onMounted(async () => {
     return;
   }
   // the visitor changed the page meanwhile: the query holds that change, so the defaults do not apply over it
-  return syncFromRoute(epoch === pageEpoch ? defaults : null);
+  return syncFromRoute(epoch === pageEpoch ? defaults : null, activitiesTimer ? [...activities.value] : null);
 });
 
 onBeforeUnmount(() => {
   mounted = false;
+  dropPendingActivities();
   store.leave();
   pageEpoch++;
 });
@@ -526,7 +551,7 @@ onBeforeUnmount(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: var(--c2c-size-6);
+  margin-bottom: 0.5rem;
 }
 
 .header-section .title {
@@ -556,8 +581,12 @@ onBeforeUnmount(() => {
   margin-left: 0.75rem;
 }
 
+/* the lines of the filters, evenly spaced */
 .filters {
-  margin-bottom: var(--c2c-size-6);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
 }
 
 .more-weeks {
@@ -573,7 +602,6 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 1rem;
-  margin-top: var(--c2c-size-7);
 }
 
 .area-label {
@@ -589,8 +617,7 @@ onBeforeUnmount(() => {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 1rem;
-  margin-top: var(--c2c-size-7);
+  gap: 0.5rem 1rem;
 }
 
 .text-filter {
@@ -602,7 +629,6 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
-  margin-top: var(--c2c-size-7);
 }
 
 .source-chip {
@@ -620,6 +646,11 @@ onBeforeUnmount(() => {
   margin-top: var(--c2c-size-6);
   margin-bottom: var(--c2c-size-7);
   border-bottom: solid var(--c2c-color-base-c2c) 2px;
+}
+
+/* the first day right under the filters */
+[data-test='day']:first-of-type .outing-date-header {
+  margin-top: 0;
 }
 
 .empty {
@@ -643,25 +674,13 @@ onBeforeUnmount(() => {
 }
 
 @media screen and (--c2c-mobile) {
-  /* the toggle of the map on the line of the title, the activities across the whole width under them */
-  .header-section {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    row-gap: 0.5rem;
-  }
-
+  /* the activities on the line of the title, the subtitle under it */
   .title-row {
-    display: contents;
+    column-gap: 0.75rem;
   }
 
-  .title-row > :not(.title-with-subtitle) {
-    grid-column: 1 / -1;
-    grid-row: 2;
-  }
-
-  .header-right {
-    grid-column: 2;
-    grid-row: 1;
+  .title-with-subtitle {
+    flex-direction: column;
   }
 }
 
