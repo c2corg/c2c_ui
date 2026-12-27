@@ -58,12 +58,12 @@
         }}
       </button>
     </div>
-    <div v-if="!hideButtons" class="has-text-centered add-section">
+    <div v-if="!hideButtons" class="add-section">
       <router-link :to="{ name: 'routes', query: query }" class="button is-primary" v-if="source.length">
         <span v-translate>Filter results</span>&nbsp;<span class="badge">{{ totalRoutes }}</span>
       </router-link>
       <add-link document-type="route" :query="query" class="button is-primary" />
-      <print-button v-if="source.length" document-type="route" :query="query" class="print-link" />
+      <print-button v-if="source.length" document-type="route" :query="query" />
     </div>
   </div>
 </template>
@@ -173,16 +173,12 @@ h3 {
   margin-bottom: 0.5rem !important;
 }
 
-.button {
-  vertical-align: bottom;
-  margin-left: 1rem;
-}
-
-.print-link {
-  margin-left: 1rem;
-}
-
 .add-section {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem 1rem;
   margin-top: 1.5rem;
 }
 
@@ -200,6 +196,10 @@ h3 {
 .other-sites-title {
   font-size: 0.875rem;
   margin-bottom: 0.25rem;
+}
+
+.other-sites .button {
+  margin-top: 0.5rem;
 }
 
 .badge {
