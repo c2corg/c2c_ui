@@ -160,10 +160,10 @@ watch(
   cursor: pointer;
   border: 1.5px solid transparent;
   border-radius: 8px;
-  background-color: var(--overlay-chip-background, rgba(255, 255, 255, 0.1));
+  background-color: var(--overlay-chip-background);
 
   &:hover {
-    background-color: var(--overlay-chip-background-hover, rgba(255, 255, 255, 0.2));
+    background-color: var(--overlay-chip-background-hover);
   }
 
   &:focus-visible {
@@ -173,7 +173,7 @@ watch(
 
   &.selected {
     border-color: var(--overlay-chip-selected-color);
-    background-color: var(--overlay-chip-background-selected, rgba(255, 255, 255, 0.22));
+    background-color: var(--overlay-chip-background-selected);
   }
 
   /* the check badge of a layer on show */
