@@ -4,8 +4,9 @@
 #   gh-pages.sh deploy <folder> <site dir> <message>  deploys the build in <site dir> to <folder>
 #   gh-pages.sh remove <folder> <message>             removes <folder>
 #   gh-pages.sh comment <folder> <sha>                comments the preview URL on pull request $PR
+#   gh-pages.sh pending <folder> <sha> <run url>     comments the link to approve the deploy on pull request $PR
 #   gh-pages.sh sweep                                 removes the folders of no open pull request, but master
-# For a pull request, deploy and comment read $PR, $REPO and $GH_TOKEN (gh); sweep reads $REPO and $GH_TOKEN.
+# For a pull request, deploy, comment and pending read $PR, $REPO and $GH_TOKEN (gh); sweep reads $REPO and $GH_TOKEN.
 set -euo pipefail
 
 pr_state() {
@@ -44,6 +45,21 @@ publish() { # $1: folder, $2: commit message, $3: the build to deploy, none to r
   return 1
 }
 
+# A single comment per pull request, found by its marker and updated by later runs
+marker='<!-- gh-pages-preview -->'
+upsert_comment() { # $1: the text below the marker
+  [ "$(pr_state)" = OPEN ] || return 0
+  local body="$marker
+$1" id
+  id=$(gh api --paginate "repos/$REPO/issues/$PR/comments" \
+    --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id" | head -n 1)
+  if [ -n "$id" ]; then
+    gh api --method PATCH "repos/$REPO/issues/comments/$id" -f body="$body" > /dev/null
+  else
+    gh api --method POST "repos/$REPO/issues/$PR/comments" -f body="$body" > /dev/null
+  fi
+}
+
 git config user.email "action@github.com"
 git config user.name "GitHub Action"
 
@@ -78,21 +94,15 @@ deploy)
 remove) publish "$2" "$3" ;;
 sweep) sweep ;;
 comment)
-  # A single comment per pull request, found by its marker and updated on later deploys
-  [ "$(pr_state)" = OPEN ] || exit 0
-  marker='<!-- gh-pages-preview -->'
-  body="$marker
-:rocket: Preview deployed: https://c2corg.github.io/c2c_ui/$2/ (commit $3, may take a minute to be served)"
-  id=$(gh api --paginate "repos/$REPO/issues/$PR/comments" \
-    --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id" | head -n 1)
-  if [ -n "$id" ]; then
-    gh api --method PATCH "repos/$REPO/issues/comments/$id" -f body="$body" > /dev/null
-  else
-    gh api --method POST "repos/$REPO/issues/$PR/comments" -f body="$body" > /dev/null
-  fi
+  upsert_comment ":rocket: Preview deployed: https://c2corg.github.io/c2c_ui/$2/ (commit $3, may take a minute to be served)"
+  ;;
+pending)
+  upsert_comment ":hourglass: Preview of commit $3 awaits a maintainer: [review the deployment]($4).
+
+Once approved: https://c2corg.github.io/c2c_ui/$2/"
   ;;
 *)
-  echo "Usage: $0 deploy|remove|comment|sweep ..." >&2
+  echo "Usage: $0 deploy|remove|comment|pending|sweep ..." >&2
   exit 1
   ;;
 esac

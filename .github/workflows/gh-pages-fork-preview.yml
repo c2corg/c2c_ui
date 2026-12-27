@@ -1,4 +1,8 @@
 name: GitHub Pages preview of fork pull requests
+# the runs are listed with the pull request's title and branch: by default they all look the same
+run-name: >-
+  Fork preview: ${{ github.event.workflow_run.display_title }}
+  (${{ github.event.workflow_run.head_repository.owner.login }}:${{ github.event.workflow_run.head_branch }})
 
 # A pull request from a fork gets a read-only token: ci.yml builds its preview but can't publish it. This workflow
 # starts when ci.yml completes and publishes that build to c2corg.github.io/c2c_ui/pr-<number>/. It always runs the
@@ -26,7 +30,8 @@ jobs:
     permissions:
       # read: to list the artifacts of the ci.yml run
       actions: read
-      pull-requests: read
+      # write: to comment the approval link on the pull request
+      pull-requests: write
     outputs:
       number: ${{ steps.pr.outputs.number }}
     steps:
@@ -50,6 +55,22 @@ jobs:
           OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
           BRANCH: ${{ github.event.workflow_run.head_branch }}
           SHA: ${{ github.event.workflow_run.head_sha }}
+      - name: Checkout the scripts
+        if: steps.pr.outputs.number
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts
+      - name: Comment the approval link on the pull request
+        if: steps.pr.outputs.number
+        # best effort: a failure here must not stop the deploy
+        continue-on-error: true
+        run: .github/scripts/gh-pages.sh pending "pr-$PR" "$SHA" "$RUN_URL"
+        env:
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ steps.pr.outputs.number }}
+          REPO: ${{ github.repository }}
 
   deploy:
     needs: find-pull-request
