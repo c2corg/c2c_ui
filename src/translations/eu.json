@@ -81,10 +81,6 @@
       "%{n} metro",
       "%{n} metro"
     ],
-    "%{n} month": [
-      "%{n} hilabete",
-      "%{n} hilabete"
-    ],
     "%{n} not saved": [
       "%{n} gorde gabe",
       "%{n} gorde gabe"
@@ -340,6 +336,7 @@
     "Logout": "Deskonektatu",
     "Looking for the names to link…": "Estekatzeko izenak bilatzen…",
     "Make profile page public": "Profilaren orria publikoa egin",
+    "Map": "Mapa",
     "May have been saved": "Agian gorde da",
     "Merge %{n} copy into #%{id}": [
       "Bateratu %{n} kopia #%{id} irudian",
@@ -575,6 +572,7 @@
     "Written by %{user}": "Egilea: %{user}",
     "Written by %{user}, %{date}": "Egilea: %{user}, %{date}",
     "Wrong document": "Dokumentu okerra",
+    "Your password has been changed, please sign in.": "Zure pasahitza aldatu da, konektatu mesedez.",
     "Zoom in": {
       "Map controls": "Handiagotu"
     },

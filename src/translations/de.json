@@ -121,9 +121,9 @@
       "%{n} Meter",
       "%{n} Meter"
     ],
-    "%{n} month": [
-      "%{n} Monat",
-      "%{n} Monate"
+    "%{n} more access": [
+      "%{n} weiterer Zugangspunkt",
+      "%{n} weitere Zugangspunkte"
     ],
     "%{n} more…": "%{n} mehr...",
     "%{n} not saved": [
@@ -169,6 +169,10 @@
     "%{n} regulated": [
       "%{n} rechtsverbindlich",
       "%{n} rechtsverbindlich"
+    ],
+    "%{n} route": [
+      "%{n} Route",
+      "%{n} Routen"
     ],
     "%{n} route added to your outing": [
       "%{n} Route zu Ihrem Tourenbericht hinzugefügt",
@@ -319,6 +323,8 @@
     "Above the point": "Über dem Punkt",
     "Above you": "Über Ihnen",
     "Access by public transport": "Zugang mit öffentlichen Verkehrsmitteln",
+    "Access description": "Beschreibung des Zugangs",
+    "Access of %{waypoint}": "Zugangspunkt von %{waypoint}",
     "Access on foot is limited here: check where and when you can go.": "Der Zugang zu Fuß ist hier eingeschränkt: Informieren Sie sich, wo und wann Sie gehen dürfen.",
     "Access points": "Zugangspunkte",
     "Accessible by public transport": "Mit öffentlichen Verkehrsmitteln erreichbar",
@@ -343,6 +349,7 @@
     },
     "Actions": "Aktionen",
     "Activities": "Aktivitäten",
+    "Activity": "Aktivität",
     "Activity feed": "Aktivitäts-Feed",
     "Activity trackers": "Aktivitätentracker",
     "Add": "Hinzufügen",
@@ -381,6 +388,7 @@
     "All the links of the site are followed, even those not checked or redirected to another site, but the dead, failing, for sale, changed ones, and those said not the right page any more or taken over.": "Alle Links der Website werden verfolgt, auch nicht überprüfte oder zu einer anderen Website weitergeleitete, außer ausgefallenen, fehlgeschlagenen, zum Verkauf stehenden, geänderten sowie den als nicht mehr richtige Seite oder als übernommen markierten.",
     "Allow all": "Alles akzeptieren",
     "Already in a link": "Bereits in einem Link",
+    "Already linked": "Bereits verlinkt",
     "Also mentioned %{n} more time: link it there instead": [
       "Noch %{n} weiteres Mal erwähnt: stattdessen dort verlinken",
       "Noch %{n} weitere Male erwähnt: stattdessen eine davon verlinken"
@@ -390,6 +398,7 @@
     "Altitude": "Höhe",
     "Altitude is mandatory when danger high and low are different. Please set altitude as specified on avalanche bulletin for the specific area.": "Die Höheneinstellung ist erforderlich, wenn die Gefahr hoch und niedrig unterschiedlich ist. Bitte stellen Sie die Höhe so ein, wie im Lawinenbulletin für das jeweilige Gebiet angegeben.",
     "Amounts accumulated over 24 hours": "Über 24 Stunden kumulierte Mengen",
+    "An access may need to be created": "Möglicherweise muss ein Zugangspunkt erstellt werden",
     "An account is removed (anonymized, merged into another account of the user, or deleted with its contributions if it is spam) once a moderator of the topoguide and a moderator of the forum have validated the request: two different persons, other than its author. It is processed one hour after the last validation for a spammer, one day for the others, and not before its date.": "Ein Benutzerkonto wird entfernt (anonymisiert, mit einem anderen Benutzerkonto derselben Person zusammengeführt oder bei Spam einschließlich aller zugehörigen Beiträge gelöscht), sobald ein Moderator des Tourenportals und ein Forumsmoderator den Antrag bestätigt haben. Dabei muss es sich um zwei verschiedene Personen handeln, die nicht die antragstellende Person sein dürfen. Bei einem Spammer wird der Antrag eine Stunde nach der letzten Bestätigung bearbeitet, bei allen anderen Fällen einen Tag danach, jedoch nicht vor dem angegebenen Datum.",
     "An error occurred, connection status could not be retrieved. Please refresh the page.": "Ein Fehler ist aufgetreten: der Verbindungsstatus konnte nicht geladen werden. Bitte die Seite aktualisieren.",
     "An error occurred, could not retrieve activities": "Ein Fehler ist aufgetreten: Die Aktivitäten konnten nicht geladen werden",
@@ -410,6 +419,7 @@
     "Android: in Chrome, tap the ⋮ menu, then Install app (or Add to Home screen).": "Android: Tippen Sie in Chrome auf das Menü ⋮ und anschließend auf „App installieren“ (oder „Zum Startbildschirm hinzufügen“).",
     "Anonymity and confidentiality": "Anonymität und Vertraulichkeit",
     "Anonymization": "Anonymisierung",
+    "Another access": "Ein anderer Zugangspunkt",
     "Another document": "Ein anderes Dokument",
     "Another mention": "Eine andere Erwähnung",
     "Any": "Beliebig",
@@ -426,6 +436,7 @@
     "Are you sure you want to delete this locale?": "Sind Sie sicher, dass Sie diese Sprachversion löschen wollen?",
     "Are you sure you want to merge?": "Sind Sie sicher, dass Sie zusammenführen wollen?",
     "Are you sure you want to revert to this version of the document?": "Sind Sie sicher, dass Sie zu dieser Version des Dokuments zurückkehren wollen?",
+    "Area": "Gebiet",
     "Area not covered": "Nicht abgedeckter Bereich",
     "Area too large": "Bereich zu groß",
     "Area too large (current zoom: %{zoom}, needed: %{minimum})": "Bereich zu groß (aktueller Zoom: %{zoom}, erforderlich: %{minimum})",
@@ -585,6 +596,7 @@
     "Click to select the point, drag to move it": "Klicken, um den Punkt auszuwählen, ziehen, um ihn zu verschieben",
     "Climb rate": "Aufstiegsrate",
     "Climbing is limited here: some routes close while birds nest.": "Klettern ist hier eingeschränkt: Einige Routen sind während der Brutzeit der Vögel gesperrt.",
+    "Climbing sites": "Klettergebiete",
     "Close": {
       "$$noContext": "Schließen",
       "Map controls": "Schließen"
@@ -673,6 +685,7 @@
     "Create an account": "Ein Benutzerkonto anlegen",
     "Create an account to find your favourites on all your devices.": "Erstellen Sie ein Benutzerkonto, damit Sie Ihre Favoriten auf all Ihren Geräten finden können.",
     "Create an outing with this track": "Einen Tourenbericht mit diesem Track erstellen",
+    "Create the access": "Zugangspunkt erstellen",
     "Create the first version in the following lang": "Erste Version in der folgenden Sprache erstellen",
     "Created on": "Erstellt am",
     "Creation?": "Erstellung?",
@@ -1044,6 +1057,7 @@
     "How « %{name} » is suggested": "Wie „%{name}“ vorgeschlagen wird",
     "Hugged a tree": "Einen Baum umarmt",
     "Hunting reserve or research area": "Jagd- oder Forschungsgebiet",
+    "Huts": "Hütten",
     "I choose to cancel the outing": "Ich verzichte auf die Tour",
     "I contribute": "Ich mache mit",
     "I have read and agree to the %{terms}.": "Ich habe die %{terms} gelesen und akzeptiere sie.",
@@ -1106,7 +1120,6 @@
     "In the texts: a new version of each document": "In den Texten: eine neue Version jedes Dokuments",
     "Incidents and accidents": "Unfallberichte",
     "Include image section": "Zugehörige Bilder einschließen",
-    "Include partner outings": "Partner-Touren einbeziehen",
     "Include summary": "Zusammenfassung einschließen",
     "Incomplete": "Unvollständig",
     "Incomplete certificate": "Unvollständiges Zertifikat",
@@ -1176,6 +1189,7 @@
     "Last route of the outing": "Letzte Route des Tourenberichts",
     "Last updated {time}": "Zuletzt aktualisiert {time}",
     "Last user of the outing": "Letzter Benutzer des Tourenberichts",
+    "Latest reports": "Neueste Berichte",
     "Latitude": "Breitengrad",
     "Latitude: a number from -90 to 90": "Breite: eine Zahl von -90 bis 90",
     "Launch YETI": "YETI starten",
@@ -1220,6 +1234,7 @@
     "Link the route": "Die Route verknüpfen",
     "Link to": "Verlinken mit",
     "Link written.": "Link geschrieben.",
+    "Linked": "Verlinkt",
     "Linked again:": "Erneut verlinkt:",
     "Linked by contributors": "Von Mitwirkenden verlinkt",
     "Linked documents": "Verknüpfte Dokumente",
@@ -1282,6 +1297,7 @@
     "Make profile page public": "Profil öffentlich verfügbar machen",
     "Make sure your starting point is close enough to a train station": "Vergewissern Sie sich, dass Ihr Startpunkt nah genug an einem Bahnhof liegt",
     "Malformed address": "Ungültige Adresse",
+    "Map": "Karte",
     "Map filter off": "Kartenfilter aus",
     "Map filter on": "Kartenfilter ein",
     "Map of routes accessible by bike-train": "Karte der mit Fahrrad und Zug erreichbaren Routen",
@@ -1320,6 +1336,7 @@
     "Minutes: a whole number from 0 to 59": "Minuten: eine ganze Zahl von 0 bis 59",
     "Misc data about the waypoint": "Weitere Daten zum Wegpunkt",
     "Miscs": "Sonstiges",
+    "Missing accesses": "Fehlende Zugangspunkte",
     "Missing altitude": "Fehlende Höhe",
     "Missing captcha": {
       "API message": "Captcha fehlt"
@@ -1402,10 +1419,10 @@
     "Next": "Weiter",
     "Next day": "Nächster Tag",
     "Next page": "Nächste Seite",
-    "Nivose beacon": "Nivose-Beacon",
-    "Nivose beacons": "Nivose-Beacons",
+    "No access needed": "Kein Zugangspunkt nötig",
     "No access on foot: the area is left to wildlife.": "Kein Zugang zu Fuß: Das Gebiet bleibt den Wildtieren überlassen.",
     "No access points available": "Keine Zugangspunkte verfügbar",
+    "No access within 20 km.": "Kein Zugangspunkt im Umkreis von 20 km.",
     "No account yet?": "Noch kein Konto?",
     "No activity found": "Keine Aktivität gefunden",
     "No activity retrieved yet. Have you connected your trackers?": "Noch keine Aktivitäten abgerufen. Haben Sie Ihre Tracker verbunden?",
@@ -1476,6 +1493,7 @@
     "No sun": "Keine Sonne",
     "No title": "Ohne Titel",
     "No topo saved offline": "Kein Topo offline gespeichert",
+    "No track of the outings starts or ends within 1 km of an access. See where they start:": "Kein Track der Touren beginnt oder endet im Umkreis von 1 km um einen Zugangspunkt. Sehen Sie nach, wo sie beginnen:",
     "No usable archive": "Kein brauchbares Archiv",
     "No user with this email": {
       "API message": "Kein Konto mit dieser E-Mail-Adresse"
@@ -1511,6 +1529,7 @@
     "Note that the topoguide username will be the one mentioned in the attribution of the content you contributed to.": "Beachten Sie, dass Ihr Benutzername im Tourenportal in der Namensnennung der Inhalte erscheint, zu denen Sie beigetragen haben.",
     "Note which route this outing is: you will link it later from My drafts.": "Notieren Sie, zu welcher Route diese Tour gehört. Sie können sie später unter Meine Entwürfe damit verknüpfen.",
     "Nothing else: they hide nothing elsewhere on the site.": "Sonst nichts: sie blenden anderswo auf der Website nichts aus.",
+    "Nothing with these filters.": "Nichts mit diesen Filtern.",
     "Number of documents": "Anzahl von Dokumenten",
     "Numbers": "Daten",
     "Off-piste snow depth": "Schneehöhe abseits der Pisten",
@@ -1730,6 +1749,7 @@
     "Read the route description again. Twice.": "Lesen Sie die Routenbeschreibung noch einmal. Zweimal.",
     "Reading the terrain around you": "Gelände um Sie herum wird gelesen",
     "Ready to publish": "Kann veröffentlicht werden",
+    "Reason": "Grund",
     "Reason of the request": "Grund für die Anfrage",
     "Recent changes": "Letzte Veränderungen",
     "Recent first": "Neueste zuerst",
@@ -1877,6 +1897,7 @@
     "Search a document": "Ein Dokument suchen",
     "Search a document to associate...": "Suchen Sie ein Dokument zum Verknüpfen...",
     "Search a waypoint or a route": "Einen Wegpunkt oder eine Route suchen",
+    "Search for an access": "Zugangspunkt suchen",
     "Search in my favourites": "In meinen Favoriten suchen",
     "Search near me": "In meiner Nähe suchen",
     "Searching…": "Suche…",
@@ -2130,6 +2151,7 @@
       "Die Entscheidungen der letzten %{n} Tage."
     ],
     "The deleted documents could not be loaded.": "Die gelöschten Dokumente konnten nicht geladen werden.",
+    "The description could not be loaded.": "Die Beschreibung konnte nicht geladen werden.",
     "The destination can be a mountain range or a maximum travel time from your starting point.": "Als Zielort können Sie eine Bergkette oder die maximale Reisezeit von Ihrem Startpunkt angeben.",
     "The details could not be loaded.": "Die Details konnten nicht geladen werden.",
     "The distance needs your position: it is not applied without it.": "Für die Entfernung wird Ihre Position benötigt: Ohne sie wird dieser Filter nicht angewendet.",
@@ -2180,6 +2202,7 @@
     "The links to YouTube, Vimeo and Dailymotion, whatever their status, the videos their site says removed or not playable on other sites first. These sites show a page even for a removed video: the video checker asks them about each video.": "Die Links zu YouTube, Vimeo und Dailymotion, unabhängig von ihrem Status, zuerst die Videos, die laut ihrer Website entfernt oder auf anderen Websites nicht abspielbar sind. Diese Websites zeigen auch für ein entferntes Video eine Seite an: Die Videoprüfung fragt sie zu jedem Video ab.",
     "The links to other sites in the texts of the collaborative documents, as the link checker of the site found them, by site. A dead or parked domain, a page that changed completely, or sent to the home page: to correct or remove in the texts. A link still fine can be said genuine, a whole site trusted.": "Die Links zu anderen Websites in den Texten der kollaborativen Dokumente, wie sie vom Link-Checker der Website ermittelt wurden, nach Website gruppiert. Eine nicht mehr aktive oder geparkte Domain, eine Seite, deren Inhalt sich vollständig geändert hat, oder eine Weiterleitung auf die Startseite: Diese Links müssen in den Texten korrigiert oder entfernt werden. Ein weiterhin funktionierender Link kann als „echt“ gekennzeichnet werden, eine ganze Website als „vertrauenswürdig“.",
     "The links waiting for a decision, and the reviewed ones still to act on: not followed (dead, failing, for sale, changed, not the right page any more), or redirected to a new address to use.": "Die Links, die auf eine Entscheidung warten, und die geprüften, die noch zu bearbeiten sind: nicht verfolgt (tot, fehlerhaft, zum Verkauf, geändert, nicht mehr die richtige Seite), oder auf eine neue zu verwendende Adresse umgeleitet.",
+    "The list could not be loaded.": "Die Liste konnte nicht geladen werden.",
     "The list is loaded again once the changes being saved are answered.": "Die Liste wird neu geladen, sobald die laufenden Änderungen gespeichert sind.",
     "The lists": "Die Listen",
     "The locale was written again since its deletion": {
@@ -2217,6 +2240,8 @@
     "The request goes back in progress, until a moderator of this side validates it again.": "Der Antrag wird wieder auf „In Bearbeitung“ gesetzt, bis ein Moderator dieses Bereichs ihn erneut bestätigt.",
     "The results displayed take into account your departure date and time.": "Die angezeigten Ergebnisse berücksichtigen Ihr Abfahrtsdatum und Ihre Abfahrtszeit.",
     "The reviews": "Die Überprüfungen",
+    "The routes of a climbing site are not listed: link the access to the site. A route with the access of its hut is: it may not start there.": "Die Routen eines Klettergebiets werden nicht aufgeführt: Verlinken Sie den Zugangspunkt mit dem Gebiet. Eine Route, deren Hütte einen Zugangspunkt hat, wird aufgeführt: Sie beginnt nicht unbedingt dort.",
+    "The routes, huts and climbing sites with no access linked, the most used first. Link one of the suggested accesses, search for another one, or tell that none is needed.": "Die Routen, Hütten und Klettergebiete ohne verlinkten Zugangspunkt, die meistgenutzten zuerst. Verlinken Sie einen der vorgeschlagenen Zugangspunkte, suchen Sie einen anderen oder geben Sie an, dass keiner nötig ist.",
     "The server took too long to answer: the address may have been replaced all the same. The list is loaded again: if the link is still listed, it was not replaced, or only in some documents.": "Der Server hat zu lange gebraucht, um zu antworten: Die Adresse wurde möglicherweise trotzdem ersetzt. Die Liste wird erneut geladen: Wenn der Link weiterhin aufgeführt ist, wurde er nicht ersetzt oder nur in einigen Dokumenten.",
     "The site answers too slowly: try later.": "Die Webseite antwortet zu langsam: Versuchen Sie es späeter erneut.",
     "The site does not answer: try later.": "Die Website antwortet nicht: Versuchen Sie es später erneut.",
@@ -2261,6 +2286,10 @@
     "The title of the document": "Der Titel des Dokuments",
     "The title of the page changed completely since the link was first checked, or looks like spam. Not followed. To open: still the right page, or not.": "Der Titel der Seite hat sich seit der ersten Überprüfung des Links vollständig geändert oder sieht nach Spam aus. Nicht verfolgt. Zu öffnen: weiterhin die richtige Seite oder nicht.",
     "The topoguide at hand: search, map, filters.": "Das Tourenportal griffbereit: Suche, Karte, Filter.",
+    "The track of %{n} outing starts or ends nearby": [
+      "Der Track von %{n} Tour beginnt oder endet in der Nähe",
+      "Die Tracks von %{n} Touren beginnen oder enden in der Nähe"
+    ],
     "The tracks kept in this browser could not be read": "Die in diesem Browser gespeicherten Tracks konnten nicht gelesen werden",
     "The useful content is there (text, topo, images, PDF)": "Der nützliche Inhalt ist vorhanden (Text, Topo, Bilder, PDF)",
     "The user asks for the anonymization of the account": "Der Benutzer bittet um die Anonymisierung des Kontos",
@@ -2279,6 +2308,7 @@
     "There are sensitive areas around this place. Please refer to the map.": "In der Umgebung dieses Ortes gibt es empfindliche Naturgebiete. Bitte sehen Sie sich die Karte an.",
     "There are sensitive areas on this outing. Please refer to the map.": "Auf dieser Tour gibt es empfindliche Naturgebiete. Bitte sehen Sie sich die Karte an.",
     "There are sensitive areas on this route. Please refer to the map.": "Auf oder in der Nähe dieser Route gibt es empfindliche Naturgebiete. Bitte sehen Sie sich die Karte an, um sie zu lokalisieren. Sie können auf die Gebiete klicken, um detaillierte Informationen über die zu ergreifenden Maßnahmen zu erhalten.",
+    "There is no access description.": "Es gibt keine Beschreibung des Zugangs.",
     "These LV95 coordinates are outside Switzerland and Liechtenstein": "Diese LV95-Koordinaten liegen außerhalb der Schweiz und Liechtensteins",
     "These are positive experiences that reveal usefull risk-management skills.": "Dies sind positive Erfahrungen, die nützliche Risikomanagementfähigkeiten aufzeigen.",
     "These cookies are used to provide you with personalized advertising based on your browsing on the site. They track your activities on the site in order to display relevant ads tailored to your interests. By disabling these cookies, you will continue to see ads, but they will no longer be tailored to your preferences.": "Diese Cookies werden verwendet, um personalisierte Werbung auf der Seite zeigen zu können, die den besuchten Bereichen und Unterseiten entsprechen. Sie ermöglichen es, mehr über Ihre Interessen zu erfahren und die Inhalte, Angebote und Werbeanzeigen zu personalisieren. Sollten Sie diese Cookies ablehnen, so werden weiterhin Werbungen angezeigt, aber diese werden Ihren Präferenzen nicht mehr angepasst.",
@@ -2355,6 +2385,7 @@
     ],
     "This route crosses a sensitive area:": "Diese Route durchquert ein empfindliches Naturgebiet:",
     "This route guide has an estimated theoretical duration of %{duration}.": "Diese Routenführung hat eine geschätzte theoretische Dauer von %{duration}.",
+    "This route has no description.": "Diese Route hat keine Beschreibung.",
     "This route is partially accessible by public transport.": "Diese Route ist nur teilweise mit öffentlichen Verkehrsmitteln erreichbar.",
     "This search has expired, please search again.": "Diese Suche ist abgelaufen, bitte suchen Sie erneut.",
     "This site cannot be checked automatically: it refuses the link checker.": "Diese Webseite kann nicht automatisch überprüft werden: sie blockiert den Link Checker",
@@ -2377,6 +2408,7 @@
       "Dieser Wegpunkt liegt in %{n} empfindlichen Naturgebieten"
     ],
     "This waypoint is in a sensitive area:": "Dieser Wegpunkt liegt in einem empfindlichen Naturgebiet:",
+    "This waypoint is not an access.": "Dieser Wegpunkt ist kein Zugangspunkt.",
     "This waypoint is partially accessible by public transport.": "Dieser Wegpunkt ist nur teilweise mit öffentlichen Verkehrsmitteln erreichbar.",
     "Time": "Zeit",
     "Title at the first check:": "Titel bei der ersten Prüfung:",
@@ -2399,6 +2431,7 @@
     "To edit by hand, in:": "Von Hand zu bearbeiten, in:",
     "To go further": "Weiterführend",
     "To handle": "Zu bearbeiten",
+    "To process": "Zu bearbeiten",
     "To report a problem: Me → Report a bug, the email leaves with the useful information.": "Um ein Problem zu melden: Ich → Fehler melden. Die E-Mail enthält die erforderlichen Informationen.",
     "To review": "Zu prüfen",
     "To write instead:": "Stattdessen zu schreiben:",
@@ -2551,11 +2584,13 @@
     "What do the statuses and the reviews mean?": "Was bedeuten die Status und die Überprüfungen?",
     "What is your starting point?": "Was ist Ihr Ausgangspunkt?",
     "What the app gives you": "Was die App bietet",
+    "What the reports teach us": "Was uns die Berichte lehren",
     "What they are used for": "Wofür sie dienen",
     "When the user asked for it": "Wann der Benutzer es beantragt hat",
     "Which activities would you like to do?": "Welche Aktivitäten möchten Sie ausüben?",
     "Why did you choose this outing? When did you decide to engage. What influenced your decision (holiday time, long journey, hotel/hut bookings, time spent already in preparation, limited possibilities, etc.)?": "Erklären Sie bitte, warum Sie gerade diese Tour ausgewählt haben und wie wichtig das Erreichen des Zieles für Sie war. Berücksichtigen Sie dabei den Einfluss der verschiedenen Optionen vorher (Urlaubstage, lange Anreise, Unterkunftsbuchungen...), der bisher dazu nötigen Bemühungen, der Seltenheit der Gelegenheit usw.",
     "Why install it?": "Warum installieren?",
+    "Why? (optional) By boat, by lift…": "Warum? (optional) Mit dem Boot, mit der Seilbahn …",
     "Wide and constant": "Breit und konstant",
     "Wildlife and plants observed nearby (iNaturalist)": "In der Nähe beobachtete Tiere und Pflanzen (iNaturalist)",
     "Wildlife is protected or studied here: stay on the paths and keep dogs on a lead.": "Wildtiere werden hier geschützt oder erforscht: Bleiben Sie auf den Wegen und führen Sie Hunde an der Leine.",
@@ -2612,6 +2647,7 @@
     "Your activity tracker could not be reached: you can still upload a GPS file.": "Ihr Aktivitätstracker konnte nicht erreicht werden: Sie können trotzdem eine GPS-Datei hochladen.",
     "Your forum username will be displayed on the forum, and can be changed freely anytime in your settings. It has more restrictions, mainly no accent and no space.": "Ihr Forumsname wird im Forumsbereich der Website verwendet. Er kann jederzeit in den Einstellungen frei geändert werden. Es gibt mehr Einschränkungen bei den Zeichen, hauptsächlich keine Akzente und keine Leerzeichen.",
     "Your outings written without a network, published when you choose.": "Ihre ohne Netzwerkverbindung erstellten Tourenberichte, veröffentlicht, wann Sie möchten.",
+    "Your password has been changed, please sign in.": "Ihr Passwort wurde geändert. Bitte melden Sie sich an.",
     "Your password must contain:": "Ihr Passwort muss enthalten:",
     "Your preferences could not be loaded.": "Ihre Einstellungen konnten nicht geladen werden.",
     "Your search includes too many routes.": "Ihre Suche enthält zu viele Routen.",
