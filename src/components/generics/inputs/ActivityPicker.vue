@@ -256,10 +256,11 @@ onBeforeUnmount(() => listen(false));
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
-  min-height: 2.75rem;
-  padding: 0.25rem 0.75rem 0.25rem 0.25rem;
+  /* a page with smaller controls sets the --picker-* variables on the component */
+  min-height: var(--picker-height, 2.75rem);
+  padding: var(--picker-padding, 0.25rem) 0.75rem var(--picker-padding, 0.25rem) 0.25rem;
   border: 1px solid var(--app-border);
-  border-radius: 999px;
+  border-radius: var(--picker-radius, 999px);
   background: var(--app-surface);
 
   &:hover {
@@ -296,6 +297,13 @@ onBeforeUnmount(() => listen(false));
   }
 }
 
+/* the discs of the closed button */
+.picker-trigger .disc {
+  width: var(--picker-disc, 2.25rem);
+  height: var(--picker-disc, 2.25rem);
+  font-size: var(--picker-disc, 2.25rem);
+}
+
 .stack {
   display: flex;
   /* the z-index of the discs stays in the stack */
@@ -309,7 +317,7 @@ onBeforeUnmount(() => listen(false));
   }
 
   .disc + .disc {
-    margin-left: -0.875rem;
+    margin-left: calc(-1 * var(--picker-overlap, 0.875rem));
   }
 }
 

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, type Component } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 
+import ActivityQueryItem from './ActivityQueryItem.vue';
 import AssociationQueryItem from './AssociationQueryItem.vue';
 import QueryItem from './QueryItem.vue';
 import QueryItems from './QueryItems.vue';
@@ -70,15 +71,16 @@ describe('QueryItems', () => {
 
     it('opens the filters of a category, counts those in use and resets them only', async () => {
       const { wrapper, router } = await mountPhone('/outings?act=skitouring&qa=great&trat=1.1,3.3&offset=30');
-      expect(button(wrapper, 'General').text()).toBe('General 2');
+      // the activity has its own button on the line of the filters, not in General
+      expect(button(wrapper, 'General').text()).toBe('General 1');
 
       await button(wrapper, 'General').trigger('click');
-      expect(wrapper.findAll('.is-filtering')).toHaveLength(2);
+      expect(wrapper.findAll('.is-filtering')).toHaveLength(1);
       expect(button(wrapper, 'Show results').text()).toBe('Show results (312)');
 
       await button(wrapper, 'Reset').trigger('click');
       await flushPromises();
-      expect(router.currentRoute.value.query).toEqual({ trat: '1.1,3.3' });
+      expect(router.currentRoute.value.query).toEqual({ act: 'skitouring', trat: '1.1,3.3' });
 
       await button(wrapper, 'Show results').trigger('click');
       expect(wrapper.findAllComponents(QueryItem)).toHaveLength(0);
@@ -88,7 +90,7 @@ describe('QueryItems', () => {
       await button(wrapper, 'ratings').trigger('click');
       await button(wrapper, 'Reset').trigger('click');
       await flushPromises();
-      expect(router.currentRoute.value.query).toEqual({});
+      expect(router.currentRoute.value.query).toEqual({ act: 'skitouring' });
     });
 
     it('lets choose an activity where the ratings depend on it', async () => {
@@ -98,6 +100,19 @@ describe('QueryItems', () => {
       expect(wrapper.text()).toContain('Select an activity to see its filters');
       expect(wrapper.findAllComponents(QueryItem).map((item) => item.props('field').name)).toEqual(['activities']);
     });
+  });
+
+  it('has the activities on the line of the filters, not in one of their menus', async () => {
+    // the menus, with their content
+    const menu = defineComponent(
+      (_, { slots }) =>
+        () =>
+          h('div', slots.default?.())
+    );
+    const { wrapper } = await mountItems('/outings', { DropdownButton: menu });
+    expect(wrapper.findComponent(ActivityQueryItem).props('field').name).toBe('activities');
+    const names = wrapper.findAllComponents(QueryItem).map((item) => item.props('field').name);
+    expect(names).not.toContain('activities');
   });
 
   it('loads the documents of the association filters once for all the lists', async () => {
