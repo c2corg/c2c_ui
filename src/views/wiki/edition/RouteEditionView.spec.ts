@@ -61,6 +61,22 @@ describe('RouteEditionView', () => {
     expect(document().main_waypoint_id).toBe(5);
   });
 
+  it('keeps an access chosen again as main, after another one', async () => {
+    const access = (document_id: number) => ({ document_id, waypoint_type: 'access' as const });
+    const { document } = await openRoute({ main_waypoint_id: null, associations: { waypoints: [] } });
+    const waypoints = document().associations!.waypoints!;
+
+    waypoints.push(access(5), access(6));
+    await nextTick();
+    for (const id of [6, 5]) {
+      document().main_waypoint_id = id;
+      await nextTick();
+    }
+    waypoints.push({ document_id: 7, waypoint_type: 'summit' });
+    await nextTick();
+    expect(document().main_waypoint_id).toBe(5);
+  });
+
   it.each([null, 'single', 'bloc'])('opens and saves a route without free rating (climbing type %s)', async (type) => {
     const { hooks, document } = await openRoute({ climbing_outdoor_type: type });
 

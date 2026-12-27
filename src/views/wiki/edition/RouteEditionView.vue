@@ -3,6 +3,7 @@
     <!-- shown once loaded, as the container is -->
     <template v-if="document">
       <form-section
+        ref="general"
         :title="$gettext('General information')"
         :sub-title="
           $gettext(
@@ -175,7 +176,7 @@
         </div>
       </form-section>
 
-      <access-reminder v-if="access.shown.value" :linked="access.linked.value.length" />
+      <access-reminder v-if="access.shown.value" :linked="access.linked.value.length" @show="showAccessPanel" />
     </template>
   </edition-container>
 </template>
@@ -184,7 +185,7 @@
 import { computed, useTemplateRef, watch } from 'vue';
 import { useRoute } from 'vue-router';
 
-import AccessPanel from './utils/AccessPanel.vue';
+import AccessPanel, { ACCESS_PANEL_ID } from './utils/AccessPanel.vue';
 import AccessReminder from './utils/AccessReminder.vue';
 import AssociationsInputRow from './utils/AssociationsInputRow.vue';
 import EditionContainer from './utils/EditionContainer.vue';
@@ -205,6 +206,14 @@ const { fields, saving, mode, document, save } = useDocumentEdition({ afterLoad,
 
 // where the route starts: the accesses to link, when it has none
 const access = useAccessSuggestions(document);
+const general = useTemplateRef<InstanceType<typeof FormSection>>('general');
+
+function showAccessPanel() {
+  general.value?.expand();
+  const panel = window.document.getElementById(ACCESS_PANEL_ID);
+  panel?.scrollIntoView({ block: 'start' });
+  panel?.focus({ preventScroll: true });
+}
 
 const map = useTemplateRef<InstanceType<typeof MapInputRow>>('map');
 
@@ -292,6 +301,15 @@ function handleRockFreeRating(climbingType: string | undefined) {
   };
 }
 
+// another one chosen: from then on, the main waypoint is the user's choice, even the same access chosen again
+watch(
+  () => document.value?.main_waypoint_id,
+  (id) => {
+    if (id !== mainByDefault) {
+      mainByDefault = null;
+    }
+  }
+);
 // deep 1: also when a waypoint is added to the array, as Vue 2 array watchers did
 watch(() => document.value?.associations?.waypoints, onWaypointsAssociation, { deep: 1 });
 watch(() => document.value?.climbing_outdoor_type as string | undefined, handleRockFreeRating, { immediate: true });

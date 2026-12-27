@@ -252,7 +252,6 @@ watch(
 .access-panel {
   /* the gap between the cards above, whose columns end with a margin of -0.75rem */
   margin-block: 1.5rem;
-  overflow: clip;
   border: 1px solid var(--app-border);
   border-radius: var(--c2c-radius);
   background: var(--app-surface);
@@ -262,6 +261,8 @@ watch(
 }
 
 .question {
+  /* the panel does not clip it: the results of the search go over its edge */
+  border-radius: var(--c2c-radius) var(--c2c-radius) 0 0;
   padding: 0.75rem 1rem;
   background: var(--app-accent-background);
 }

@@ -12,7 +12,7 @@
     </template>
     <template v-else>
       {{ $gettext('No access linked yet.') }}
-      <a :href="`#${ACCESS_PANEL_ID}`" @click.prevent="showPanel">{{ $gettext('See the suggestions') }}</a>
+      <a :href="`#${ACCESS_PANEL_ID}`" @click.prevent="$emit('show')">{{ $gettext('See the suggestions') }}</a>
       <span class="ml-1 muted">{{ $gettext('You can save without it.') }}</span>
     </template>
   </p>
@@ -23,12 +23,7 @@
 import { ACCESS_PANEL_ID } from './AccessPanel.vue';
 
 defineProps<{ linked: number }>();
-
-function showPanel() {
-  const panel = document.getElementById(ACCESS_PANEL_ID);
-  panel?.scrollIntoView({ block: 'start' });
-  panel?.focus({ preventScroll: true });
-}
+defineEmits<{ show: [] }>();
 </script>
 
 <style scoped>
