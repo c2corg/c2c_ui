@@ -6294,6 +6294,13 @@ defineExpose({
   /* n tiles of 78px, n - 1 gaps of 8px, 2 paddings of 10px, and 17px for the scrollbar (the widest of the desktops) */
   --layer-panel-width: calc(var(--layer-columns) * 86px - 8px + 20px + 17px);
   --layer-panel-background: rgb(0, 59, 136, 0.8);
+  /* the fills of the chips (OverlayChip) and of the tiles (CampTopoTile, HiddenLayersTile): white veils on the blue of
+     the panel, the same on both themes; the embedded panel sets its own */
+  --overlay-chip-background: rgba(255, 255, 255, 0.1);
+  --overlay-chip-background-hover: rgba(255, 255, 255, 0.2);
+  --overlay-chip-background-selected: rgba(255, 255, 255, 0.22);
+  --layer-tile-background: rgba(255, 255, 255, 0.18);
+  --layer-tile-background-hover: rgba(255, 255, 255, 0.3);
 
   position: absolute;
   z-index: 5;
@@ -6398,6 +6405,8 @@ defineExpose({
   --overlay-chip-background: var(--c2c-hover-background);
   --overlay-chip-background-hover: var(--c2c-grey-lighter);
   --overlay-chip-background-selected: var(--c2c-primary-light);
+  --layer-tile-background: var(--c2c-hover-background);
+  --layer-tile-background-hover: var(--c2c-grey-lighter);
 
   position: static;
   max-height: none;

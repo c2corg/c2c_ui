@@ -102,7 +102,7 @@ const titles = computed<Record<CampTopoMode, string>>(() => ({
   width: 164px;
   height: 78px;
   border-radius: 5px;
-  background-color: var(--overlay-chip-background, rgba(255, 255, 255, 0.18));
+  background-color: var(--layer-tile-background);
 
   :deep(.layer-button-border) {
     display: none;
