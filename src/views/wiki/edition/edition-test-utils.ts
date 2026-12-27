@@ -23,7 +23,13 @@ export const fakeEdition: { use: (hooks?: EditionHooks) => Edition; next?: (hook
 };
 
 // Vue reports errors thrown in watchers and in nextTick callbacks to this handler instead of throwing them
-export function mountEdition(view: Component, documentType: string, errors: unknown[] = []) {
+// `stubs`: components of the view to replace, besides those of all the views
+export function mountEdition(
+  view: Component,
+  documentType: string,
+  errors: unknown[] = [],
+  stubs: Record<string, Component> = {}
+) {
   const promise = ref<{ data?: C2cDocument | null }>({});
   const document = computed(() => promise.value.data ?? undefined);
   const fields = ref({ ...constants.objectDefinitions[documentType].fields });
@@ -78,7 +84,7 @@ export function mountEdition(view: Component, documentType: string, errors: unkn
 
   const wrapper = shallowMount(view, {
     global: {
-      stubs: { MapInputRow, EditionContainer, FormField, RouterLink: RouterLinkStub, TranslatedParts },
+      stubs: { MapInputRow, EditionContainer, FormField, RouterLink: RouterLinkStub, TranslatedParts, ...stubs },
       renderStubDefaultSlot: true,
       directives: { translate: {} },
       config: {

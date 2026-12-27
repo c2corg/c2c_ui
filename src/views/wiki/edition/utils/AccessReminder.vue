@@ -19,7 +19,7 @@
 </template>
 
 <script setup lang="ts">
-// Above the Save button of a route without access: a reminder, never a condition to save
+// Above the Save button of a route, a hut or a climbing site without access: a reminder, never a condition to save
 import { ACCESS_PANEL_ID } from './AccessPanel.vue';
 
 defineProps<{ linked: number }>();

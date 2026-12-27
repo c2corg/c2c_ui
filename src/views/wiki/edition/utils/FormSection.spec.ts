@@ -68,6 +68,23 @@ describe('FormSection', () => {
     expect(displayedOnMount).toBe(true);
   });
 
+  it('opens once mounted when asked before', () => {
+    // mounted before the section it is in
+    const Asking = {
+      mounted(this: { $parent: { expand(): void } }) {
+        this.$parent.expand();
+      },
+      render: () => h('div'),
+    };
+
+    const wrapper = mount(
+      { template: `<form-section title="Associations"><asking /></form-section>`, components: { FormSection, Asking } },
+      { global: { mocks: { $gettext: (s: string) => s } }, attachTo: document.body }
+    );
+
+    expect(wrapper.find('.section-content').classes()).not.toContain('section-content-hidden');
+  });
+
   it('is visible while one of its fields is', async () => {
     const wrapper = mountSection([
       { id: 1, visible: false },

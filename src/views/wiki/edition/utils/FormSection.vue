@@ -82,9 +82,12 @@ function toggleExpandedState() {
   expanded_.value = !expanded_.value;
 }
 
-// for a link to what it contains
+// for a link to what it contains. Asked before the section is mounted, it opens once it is
+let expandOnceMounted = false;
 function expand() {
-  if (!expanded_.value) {
+  if (!isMounted.value) {
+    expandOnceMounted = true;
+  } else if (!expanded_.value) {
     toggleExpandedState();
   }
 }
@@ -106,8 +109,8 @@ onMounted(() => {
 
   window.addEventListener('keyup', onKeyup);
 
-  if (props.expandedOnLoad) {
-    toggleExpandedState();
+  if (props.expandedOnLoad || expandOnceMounted) {
+    expand();
   }
 });
 

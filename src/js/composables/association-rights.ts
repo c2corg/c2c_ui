@@ -14,6 +14,10 @@ type Document = {
 
 type User = { readonly isModerator: boolean; id: number | null };
 
+const REACHED_FROM_AN_ACCESS = ['hut', 'climbing_outdoor', 'climbing_indoor', 'waterfall'];
+const isAccessOf = (access: Document, place: Document) =>
+  access.waypoint_type === 'access' && REACHED_FROM_AN_ACCESS.includes(place.waypoint_type ?? '');
+
 export function canAdd(parent: Document, child: Document, user: User, forbiddenChildren?: Document[] | null): boolean {
   // technical limitation : for waypoint/waypoint associations, link can't be both ways
   if (forbiddenChildren?.some((forbidden) => forbidden.document_id === child.document_id)) {
@@ -39,9 +43,9 @@ export function canAdd(parent: Document, child: Document, user: User, forbiddenC
    * rules for standard users. Do not forget that if he can open this page, he can edit parent
    */
 
-  // only moderator can add waypoint/waypoint association
+  // only moderator can add waypoint/waypoint association, but the access of a hut or of a climbing site
   if (parent.type === 'w' && child.type === 'w') {
-    return false;
+    return isAccessOf(parent, child) || isAccessOf(child, parent);
   }
 
   if (child.type === 'a' && child.article_type === 'personal') {

@@ -19,6 +19,14 @@ describe('association rights', () => {
     const waypoint = { type: 'w', document_id: 10 };
     expect(canAdd(waypoint, { type: 'w', document_id: 20 }, user)).toBe(false);
     expect(canAdd(waypoint, { type: 'w', document_id: 20 }, moderator)).toBe(true);
+    // but the access of a hut or of a climbing site, whichever is the parent
+    const access = { type: 'w', document_id: 21, waypoint_type: 'access' };
+    for (const waypoint_type of ['hut', 'climbing_outdoor']) {
+      expect(canAdd({ ...waypoint, waypoint_type }, access, user)).toBe(true);
+      expect(canAdd(access, { ...waypoint, waypoint_type }, user)).toBe(true);
+    }
+    expect(canAdd({ ...waypoint, waypoint_type: 'summit' }, access, user)).toBe(false);
+    expect(canAdd(access, { ...access, document_id: 22 }, user)).toBe(false);
     expect(canAdd(waypoint, { type: 'a', document_id: 30, article_type: 'personal' }, user)).toBe(false);
     expect(canAdd(waypoint, { type: 'x', document_id: 40 }, user)).toBe(false);
   });

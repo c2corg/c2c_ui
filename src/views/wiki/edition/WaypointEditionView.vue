@@ -156,20 +156,31 @@
       </form-section>
 
       <form-section
+        ref="associations"
         :title="$gettext('associations')"
         :sub-title="$gettext('You may add associated waypoints, books and articles')"
+        :expanded-on-load="access.shown.value"
       >
         <associations-input-row :document="document" :field="fields.articles" />
         <associations-input-row :document="document" :field="fields.waypoints" />
+        <access-panel v-if="access.shown.value" :access="access" :document="document" />
         <associations-input-row :document="document" :field="fields.books" />
       </form-section>
+
+      <access-reminder
+        v-if="access.shown.value"
+        :linked="access.linked.value.length"
+        @show="showAccessPanel(associations)"
+      />
     </template>
   </edition-container>
 </template>
 
 <script setup lang="ts">
-import { computed, useTemplateRef } from 'vue';
+import { computed, useTemplateRef, watch } from 'vue';
 
+import AccessPanel, { showAccessPanel } from './utils/AccessPanel.vue';
+import AccessReminder from './utils/AccessReminder.vue';
 import AssociationsInputRow from './utils/AssociationsInputRow.vue';
 import EditionContainer from './utils/EditionContainer.vue';
 import FormField from './utils/FormField.vue';
@@ -178,11 +189,18 @@ import MapInputRow from './utils/MapInputRow.vue';
 import QualityField from './utils/QualityField.vue';
 import { useDocumentEdition, useFitMapOnFirstGeometry } from './utils/document-edition';
 
+import { useAccessSuggestions } from '@/js/composables/access-suggestions';
 import { useWaypointLabels } from '@/js/composables/waypoint-labels';
 
 const { fields, saving, mode, document, save } = useDocumentEdition();
 const { accessTitle, accessPeriodTitle, descriptionPlaceholder, accessPlaceholder, accessPeriodPlaceholder } =
   useWaypointLabels(() => document.value as { waypoint_type?: string } | undefined);
+
+// where people leave from to reach a hut or a climbing site: the accesses to link, when it has none
+const access = useAccessSuggestions(document);
+const associations = useTemplateRef<InstanceType<typeof FormSection>>('associations');
+// a new waypoint: once its type is chosen. The panel rendered first: the section opens to its height
+watch(access.shown, (shown) => shown && associations.value?.expand(), { flush: 'post' });
 
 const capacityContext = computed(() =>
   document.value && document.value.waypoint_type === 'bivouac' ? document.value.waypoint_type : null

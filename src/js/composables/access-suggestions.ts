@@ -52,9 +52,49 @@ export function describeAccess(access: Access, $gettext: Gettext): string {
   return details.join(' · ');
 }
 
-// the rules of the API (v6_api views/missing_access.py): the slacklines have no access most often, and the routes of a
-// climbing site are reached through it (a waterfall is one for the ice climbing only)
+const CLIMBING_SITES = ['climbing_outdoor', 'climbing_indoor', 'waterfall'];
+
+/** What is reached from the accesses: a route, a hut or a climbing site; null for the others */
+export type Reached = 'route' | 'hut' | 'climbing_site';
+export function reachedKind(document: C2cDocument): Reached | null {
+  if (document.type === 'r') {
+    return 'route';
+  }
+  if (document.waypoint_type === 'hut') {
+    return 'hut';
+  }
+  // the indoor ones have an address
+  return ['climbing_outdoor', 'waterfall'].includes(document.waypoint_type ?? '') ? 'climbing_site' : null;
+}
+
+// the rules of the API (v6_api views/missing_access.py)
 function needsAccess(document: C2cDocument) {
+  switch (reachedKind(document)) {
+    case 'route':
+      return routeNeedsAccess(document);
+    case 'hut':
+      return true;
+    case 'climbing_site':
+      return siteNeedsAccess(document);
+    default:
+      return false;
+  }
+}
+
+// a sector is reached through its site; a waterfall is a climbing site for the ice climbing only
+function siteNeedsAccess({ waypoint_type, associations }: C2cDocument) {
+  if (associations?.waypoints?.some((parent) => CLIMBING_SITES.includes(parent.waypoint_type ?? ''))) {
+    return false;
+  }
+  return (
+    waypoint_type !== 'waterfall' ||
+    !!associations?.all_routes?.documents.some((route) => route.activities?.includes('ice_climbing'))
+  );
+}
+
+// the slacklines have no access most often, and the routes of a climbing site are reached through it (a waterfall is one
+// for the ice climbing only)
+function routeNeedsAccess(document: C2cDocument) {
   const activities = (document.activities ?? []) as string[];
   if (activities.length === 1 && activities[0] === 'slacklining') {
     return false;
@@ -89,6 +129,11 @@ export function useAccessSuggestions(document: Ref<C2cDocument | undefined>): Ac
   const { $documentUtils, $language } = useGlobalProperties();
 
   const waypoints = computed(() => document.value?.associations?.waypoints ?? []);
+  // the access of a waypoint can be its parent or its child
+  const neighbours = computed(() => [
+    ...waypoints.value,
+    ...((document.value?.type === 'w' && document.value.associations?.waypoint_children) || []),
+  ]);
 
   const toAccess = (waypoint: C2cDocument): Access => ({
     document_id: waypoint.document_id!,
@@ -99,7 +144,7 @@ export function useAccessSuggestions(document: Ref<C2cDocument | undefined>): Ac
     distance_km: null,
     access_of: null,
   });
-  const linked = computed(() => waypoints.value.filter(isAccess).map(toAccess));
+  const linked = computed(() => neighbours.value.filter(isAccess).map(toAccess));
 
   // once without access, the panel stays with the accesses linked since, to undo them or to add the other end
   const wasMissing = ref(false);
@@ -123,6 +168,9 @@ export function useAccessSuggestions(document: Ref<C2cDocument | undefined>): Ac
       return null;
     }
     const position = positionOf(document.value!);
+    if (document.value!.type !== 'r') {
+      return position && { position, waypoints: [] };
+    }
     const ids = waypoints.value.filter((w) => !isAccess(w)).map((w) => w.document_id!);
     if (!position && !ids.length) {
       return null;
@@ -205,7 +253,14 @@ export function useAccessSuggestions(document: Ref<C2cDocument | undefined>): Ac
     linked,
     link: (access) =>
       $documentUtils.addAssociation(document.value!, 'type' in access ? access : toWaypoint(access as Access)),
-    unlink: (access) => $documentUtils.removeAssociation(document.value!, toWaypoint(access)),
+    unlink: (access) => {
+      const associations = document.value!.associations!;
+      for (const list of ['waypoints', 'waypoint_children'] as const) {
+        if (associations[list]) {
+          associations[list] = associations[list].filter((w) => w.document_id !== access.document_id);
+        }
+      }
+    },
     retry: load,
   };
 }
