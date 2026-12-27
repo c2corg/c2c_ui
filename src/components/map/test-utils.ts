@@ -76,7 +76,13 @@ export const mountMap = async (props: Record<string, unknown> = {}, component: C
       },
       // the options of the overlays are real checkboxes (globally registered in the app)
       components: { InputCheckbox },
-      stubs: { FaIcon: true, InputSlider: true },
+      stubs: {
+        FaIcon: true,
+        InputSlider: true,
+        // the tiles without the arrows of the row (LayerRow.spec.ts): its observer would take the place of that of the
+        // map in the specs which fake ResizeObserver
+        LayerRow: { template: '<div class="layer-group layer-group--row"><slot /></div>' },
+      },
       directives: { translate: {} },
     },
   });

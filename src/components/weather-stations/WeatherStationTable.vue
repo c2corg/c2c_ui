@@ -322,13 +322,16 @@ const credits = computed(() => {
   background: var(--app-surface);
 }
 
-/* the gap between the blocks, smaller between closed ones */
+/*
+ * The gap between the blocks, smaller between closed ones. It depends on the block above only: opening a massif does
+ * not move its own heading under the pointer
+ */
 .has-headings .station-table.station-table tbody {
-  margin-top: 0.9rem;
+  margin-top: 0.5rem;
 }
 
-.has-headings .station-table.station-table tbody.is-closed {
-  margin-top: 0.5rem;
+.has-headings .station-table.station-table tbody:not(.is-closed) + tbody {
+  margin-top: 0.9rem;
 }
 
 .station-table .st-massif {
@@ -623,12 +626,12 @@ const credits = computed(() => {
   /* the gap between the blocks */
   .has-headings .station-table tbody::before {
     display: table-row;
-    height: 0.9rem;
+    height: 0.5rem;
     content: '';
   }
 
-  .has-headings .station-table tbody.is-closed::before {
-    height: 0.5rem;
+  .has-headings .station-table tbody:not(.is-closed) + tbody::before {
+    height: 0.9rem;
   }
 }
 </style>
