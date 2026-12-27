@@ -200,6 +200,19 @@ export function compassOffset(rotation: Quaternion, heading: number): number {
   return Math.atan2(Math.sin(offset), Math.cos(offset));
 }
 
+/**
+ * The turn to the right (radians) that brings `relative`, the orientation from an unknown start (gyroscope, gravity),
+ * on `absolute`, that of the same moment towards the north (the compass too): their turn about the vertical, however
+ * the device is held
+ */
+export function northOffset(relative: Quaternion, absolute: Quaternion): number {
+  // the w and the z of absolute × the inverse of relative
+  const [rw, rx, ry, rz] = relative;
+  const [aw, ax, ay, az] = absolute;
+  const angle = -2 * Math.atan2(az * rw - aw * rz - ax * ry + ay * rx, aw * rw + ax * rx + ay * ry + az * rz);
+  return Math.atan2(Math.sin(angle), Math.cos(angle));
+}
+
 /** `next` angle (radians) drawn `amount` of the way from `previous`, the short way round */
 export function smoothAngle(previous: number | null, next: number, amount: number): number {
   if (previous === null) return next;

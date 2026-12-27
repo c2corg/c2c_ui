@@ -831,6 +831,120 @@ describe('CameraView', () => {
     wrapper.unmount();
   });
 
+  describe('once lined up by hand, no longer follows the compass', () => {
+    type Sensed = { currentView: () => { forward: number[] }; settle: () => boolean };
+    const open = async () => {
+      vi.stubGlobal('DeviceOrientationEvent', class {});
+      vi.stubGlobal('requestAnimationFrame', () => 1);
+      const wrapper = mountView();
+      await flushPromises();
+      const vm = wrapper.vm as unknown as Sensed;
+      return {
+        wrapper,
+        // the azimuth of the camera (degrees), once the frames came to the last readings
+        heading: () => {
+          for (let i = 0; i < 1000 && vm.settle(); i++);
+          const { forward } = vm.currentView();
+          return ((Math.atan2(forward[0]!, forward[1]!) * 180) / Math.PI + 360) % 360;
+        },
+        drag: () => {
+          const pointer = pointerOn(wrapper);
+          pointer('pointerdown', 1, 200, 400);
+          pointer('pointermove', 1, 230, 400);
+          pointer('pointerup', 1, 230, 400);
+        },
+      };
+    };
+    const send = (type: string, azimuth: number, more: object) =>
+      window.dispatchEvent(
+        Object.assign(new Event(type), { alpha: (360 - azimuth) % 360, beta: 90, gamma: 0, ...more })
+      );
+    // the camera towards `azimuth` as the compass tells it, and `from` the unknown start of the relative orientation
+    const android = (azimuth: number, error: number, from = 70) => {
+      send('deviceorientation', (azimuth + from) % 360, { absolute: false });
+      send('deviceorientationabsolute', azimuth + error, { absolute: true });
+    };
+    const ios = (azimuth: number, error: number) =>
+      send('deviceorientation', (azimuth + 70) % 360, { webkitCompassHeading: azimuth + error });
+
+    it.each([
+      ['Android', android],
+      ['iOS', ios],
+    ])('%s', async (_, sense) => {
+      const { wrapper, heading, drag } = await open();
+      sense(100, 5);
+      expect(heading()).toBeCloseTo(105, 1);
+      // not lined up yet: the compass followed
+      sense(100, 8);
+      expect(heading()).toBeCloseTo(108, 1);
+      drag();
+      const lined = heading();
+      expect(lined).toBeLessThan(107);
+      // turned away and back, the error of the compass another one: where it was
+      sense(160, -4);
+      expect(heading()).toBeCloseTo(lined + 60, 1);
+      sense(100, 2);
+      expect(heading()).toBeCloseTo(lined, 1);
+      wrapper.unmount();
+    });
+
+    it('with the relative orientation after the absolute one, the view where it was', async () => {
+      const { wrapper, heading, drag } = await open();
+      send('deviceorientationabsolute', 100, { absolute: true });
+      drag();
+      const lined = heading();
+      send('deviceorientation', 170, { absolute: false });
+      expect(heading()).toBeCloseTo(lined, 1);
+      android(130, 9);
+      expect(heading()).toBeCloseTo(lined + 30, 1);
+      wrapper.unmount();
+    });
+
+    it('even its first reading, come after the drag: counted in what the hand lined up', async () => {
+      const { wrapper, heading, drag } = await open();
+      send('deviceorientation', 170, { absolute: false });
+      drag();
+      const view = heading();
+      const { handTurn } = lined(wrapper);
+      send('deviceorientationabsolute', 105, { absolute: true });
+      expect(heading()).toBeCloseTo(view, 1);
+      // from the relative 170° to the 105° of the compass
+      expect(((lined(wrapper).handTurn - handTurn) * 180) / Math.PI).toBeCloseTo(65, 1);
+      expect(lined(wrapper).kept).toMatchObject({ turn: lined(wrapper).handTurn });
+      wrapper.unmount();
+    });
+
+    it('but follows it when nothing was there yet to line up', async () => {
+      const { wrapper, heading, drag } = await open();
+      drag();
+      android(100, 5);
+      const before = heading();
+      android(100, 8);
+      expect(heading()).toBeCloseTo(before + 3, 1);
+      wrapper.unmount();
+    });
+
+    it('compares the absolute reading with the relative one that follows it too', async () => {
+      const { wrapper, heading } = await open();
+      android(100, 0);
+      // the end of a turn of 10°: the absolute reading first, then the relative one, then nothing more
+      send('deviceorientationabsolute', 110, { absolute: true });
+      send('deviceorientation', 180, { absolute: false });
+      expect(heading()).toBeCloseTo(110, 1);
+      wrapper.unmount();
+    });
+
+    it('still turns with a device that only has the absolute orientation', async () => {
+      const { wrapper, heading, drag } = await open();
+      send('deviceorientation', 100, { absolute: true });
+      drag();
+      const lined = heading();
+      send('deviceorientation', 130, { absolute: true });
+      expect(heading()).toBeCloseTo(lined + 30, 1);
+      wrapper.unmount();
+    });
+  });
+
   it('turns the screen with the device in full screen, and lets it go when closed', async () => {
     const lock = vi.fn().mockResolvedValue(undefined);
     const unlock = vi.fn();
