@@ -111,6 +111,8 @@ describe('the accesses suggested in the route form', () => {
     // from its point, and the route saved
     expect(lastRequest()).toEqual({ position: START, waypoints: [5], route: 1 });
     expect(wrapper.findAll('.row')).toHaveLength(3);
+    expect(wrapper.find('.question').text()).toContain('When no suggested access matches, you can create a new one.');
+    expect(wrapper.find('.question .create-new').exists()).toBe(true);
     expect(wrapper.find('.row').text()).toContain('The tracks of 2 outings start or end nearby');
     expect(wrapper.find('.row').text()).toContain('1200 m · 1.2 km · good service');
 
@@ -209,7 +211,7 @@ describe('the accesses suggested in the route form', () => {
     answer([]);
     await wrapper.find('.retry').trigger('click');
     await flushPromises();
-    expect(wrapper.find('.question').text()).toContain('No access within 20 km.');
+    expect(wrapper.find('.question').text()).toBe('Where does this route start? No access within 20 km.');
     expect(wrapper.find('.retry').exists()).toBe(false);
     expect(wrapper.find('.show-map').exists()).toBe(false);
   });

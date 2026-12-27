@@ -10,7 +10,23 @@
       </template>
       <template v-else>
         <p class="has-text-weight-semibold">{{ question }}</p>
-        <p>{{ hint }}</p>
+        <p>
+          {{ hint }}
+          <translated-parts
+            v-if="status === 'ready' && suggestions.length"
+            :message="$gettext('When no suggested access matches, you can %{create}.')"
+          >
+            <template #create>
+              <add-link
+                document-type="waypoint"
+                :query="{ waypoint_type: 'access' }"
+                target="_blank"
+                class="create-new"
+                >{{ $gettext('create a new one', 'access') }}</add-link
+              >
+            </template>
+          </translated-parts>
+        </p>
       </template>
     </div>
 
