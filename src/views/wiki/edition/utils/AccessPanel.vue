@@ -234,7 +234,8 @@ watch(
 @import '@/assets/css/media.css';
 
 .access-panel {
-  margin-bottom: 1.5rem;
+  /* the gap between the cards above, whose columns end with a margin of -0.75rem */
+  margin-block: 1.5rem;
   overflow: clip;
   border: 1px solid var(--app-border);
   border-radius: var(--c2c-radius);
