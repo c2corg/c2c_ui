@@ -4,8 +4,8 @@
       <fa-icon icon="check" class="has-text-success mr-1" />
       <span>{{
         $ngettext(
-          '%{n} access added. It is saved with the route.',
-          '%{n} accesses added. They are saved with the route.',
+          '%{n} access added. It is saved with this page.',
+          '%{n} accesses added. They are saved with this page.',
           linked
         )
       }}</span>

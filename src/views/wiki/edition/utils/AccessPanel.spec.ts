@@ -132,7 +132,7 @@ describe('the accesses suggested in the route form', () => {
     expect(document.value!.associations!.waypoints!.map((w) => w.document_id)).toEqual([5, 101]);
     expect(document.value!.associations!.waypoints![1]).toMatchObject({ type: 'w', waypoint_type: 'access' });
     expect(wrapper.find('.question').text()).toContain('Access added');
-    expect(wrapper.find('.access-reminder').text()).toBe('1 access added. It is saved with the route.');
+    expect(wrapper.find('.access-reminder').text()).toBe('1 access added. It is saved with this page.');
     // the same rows, at the same place
     expect(wrapper.findAll('.row')).toHaveLength(2);
 
