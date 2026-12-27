@@ -5,7 +5,7 @@
 //
 // A view may give afterLoad(), beforeSave() and afterSave() hooks: they are called when the document is loaded,
 // before it's checked and saved, and once its saving has started; afterSaved() once an edited document is saved,
-// afterCreated() once a new one is, afterRestore() once the copy of an edition left unsaved is put back.
+// afterRestore() once the copy of an edition left unsaved is put back.
 import {
   computed,
   getCurrentInstance,
@@ -46,8 +46,6 @@ export type EditionHooks = {
   afterSave?: () => void;
   // once an edited document is saved, before leaving the form: its failures do not stop it
   afterSaved?: (document: C2cDocument) => unknown;
-  // once a new document is saved, given with its id: not waited for
-  afterCreated?: (document: C2cDocument) => void;
 };
 
 // the document being loaded: data is null until the document and its associations given in the url are loaded
@@ -546,7 +544,6 @@ export function useDocumentEdition(hooks: EditionHooks = {}) {
         .create(doc)
         .then((response) => {
           modified.value = false;
-          hooks.afterCreated?.({ ...doc, document_id: response.data.document_id });
           goToDocument(response.data.document_id);
         });
     }

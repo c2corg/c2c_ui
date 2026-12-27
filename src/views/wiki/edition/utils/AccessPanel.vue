@@ -17,9 +17,9 @@
             :message="$gettext('When no suggested access matches, you can %{create}.')"
           >
             <template #create>
-              <add-link document-type="waypoint" :query="creation" target="_blank" class="create-new">{{
-                $gettext('create a new one', 'access')
-              }}</add-link>
+              <button type="button" class="create-new" @click="creating = true">
+                {{ $gettext('create a new one', 'access') }}
+              </button>
             </template>
           </translated-parts>
         </p>
@@ -108,6 +108,15 @@
           <fa-icon icon="search" class="mr-1" />
           <span>{{ rows.length ? $gettext('Another access') : $gettext('Search for an access') }}</span>
         </button>
+        <button
+          type="button"
+          class="button is-small create-access"
+          :aria-expanded="creating"
+          @click="creating = !creating"
+        >
+          <fa-icon icon="plus" class="mr-1" />
+          <span>{{ $gettext('Create the access') }}</span>
+        </button>
       </div>
 
       <div v-if="searching" class="search">
@@ -123,21 +132,12 @@
         <p v-if="notAnAccess" class="help is-danger" role="alert">
           {{ $gettext('This waypoint is not an access.') }}
         </p>
-        <p class="is-size-7 mt-1">
-          <translated-parts
-            :message="$gettext('Not on the site yet? %{create} in a new tab: once saved, it is linked here.')"
-          >
-            <template #create>
-              <add-link document-type="waypoint" :query="creation" target="_blank" class="create-access">{{
-                $gettext('Create the access')
-              }}</add-link>
-            </template>
-          </translated-parts>
-        </p>
       </div>
 
-      <div v-if="mapShown && rows.length" class="map">
-        <lazy-map-view ref="map" :documents="mapDocuments" />
+      <access-creation v-if="creating" :reached="document" @created="onCreated" @cancel="creating = false" />
+
+      <div v-if="mapShown && rows.length && !creating" class="map">
+        <lazy-map-view ref="map" :documents="mapDocuments" @loaded="loadedMap = map" />
       </div>
     </div>
   </section>
@@ -158,7 +158,9 @@ export function showAccessPanel(section: { expand(): void } | null) {
 <script setup lang="ts">
 // Where people start from: the accesses to link, in the form of a route, a hut or a climbing site without any
 // (access-suggestions.ts)
-import { computed, onScopeDispose, ref, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue';
+
+import AccessCreation from './AccessCreation.vue';
 
 import { LazyMapView } from '@/components/map/lazy-map-view';
 import {
@@ -167,10 +169,8 @@ import {
   describeAccess,
   type Reached,
   reachedKind,
-  trackStart,
 } from '@/js/composables/access-suggestions';
 import { useGlobalProperties } from '@/js/composables/global-properties';
-import { onAccessCreated } from '@/js/created-access';
 import { nextUid } from '@/js/uid';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 import { useAppSettingsStore } from '@/stores/app-settings';
@@ -249,14 +249,15 @@ function onPicked(waypoint: C2cDocument | null) {
   }
 }
 
-// one created in a new tab: linked here once saved. Its form opens where the track starts, not at the point of a
-// document without a track, which may be far from any road
-const { id: panelId, stop } = onAccessCreated(onPicked);
-onScopeDispose(stop);
-const creation = computed(() => {
-  const [lon, lat] = trackStart(props.document) ?? [];
-  return { waypoint_type: 'access', link_to: panelId, lon: lon?.toFixed(5), lat: lat?.toFixed(5) };
-});
+// one that is not on the site yet: its map takes the place of the one of the list
+const creating = ref(false);
+
+function onCreated(created: C2cDocument) {
+  creating.value = false;
+  props.access.link(created);
+  // the form closed under the finger: back to the list, where it is linked
+  void nextTick(() => showAccessPanel(null));
+}
 
 // on a phone, the map waits to be asked: it would push the form far down
 const mapShown = ref(!useAppSettingsStore().isMobileShell);
@@ -276,10 +277,15 @@ const mapDocuments = computed(() => {
   ];
 });
 
-// all of them in view, when others are listed
+// all of them in view, when others are listed. A map still loading fits them itself
+const loadedMap = shallowRef<typeof map.value>(null);
 watch(
   () => rows.value.map((access) => access.document_id).join(),
-  () => void map.value?.fitMapToDocuments?.(true),
+  () => {
+    if (map.value && map.value === loadedMap.value) {
+      map.value.fitMapToDocuments(true);
+    }
+  },
   { flush: 'post' }
 );
 </script>
@@ -307,6 +313,20 @@ watch(
 
 .content-box {
   padding: 0 1rem 0.875rem;
+}
+
+/* a link in the sentence */
+.create-new {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--c2c-link);
+  font: inherit;
+  cursor: pointer;
+}
+
+.create-new:hover {
+  text-decoration: underline;
 }
 
 .row {

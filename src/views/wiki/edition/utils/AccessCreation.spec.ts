@@ -1,0 +1,131 @@
+import { flushPromises, shallowMount } from '@vue/test-utils';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import AccessCreation from './AccessCreation.vue';
+
+import { ApiData } from '@/js/apis/BaseApi';
+import constants from '@/js/constants';
+import type Field from '@/js/constants/Field';
+import { fakeGettext } from '@/js/gettext-test-utils';
+import documentUtils, { type C2cDocument } from '@/js/vue-plugins/document-utils';
+
+const api = vi.hoisted(() => ({ create: vi.fn(), sampleTerrain: vi.fn(), toast: vi.fn() }));
+vi.mock('@/js/apis/c2c', () => ({ default: { waypoint: { create: api.create } } }));
+vi.mock('@/components/map/map-3d-terrain', () => ({ sampleTerrain: api.sampleTerrain }));
+vi.mock('@/js/toast', () => ({ toast: api.toast }));
+
+const geom = '{"type":"Point","coordinates":[635956,5723604]}';
+const track = '{"type":"LineString","coordinates":[[635956,5723604],[636500,5724500]]}';
+
+const open = async (geom_detail: string | null = null) => {
+  const reached = { type: 'r', locales: [{ lang: 'it' }], geometry: { geom, geom_detail } } as unknown as C2cDocument;
+  const wrapper = shallowMount(AccessCreation, {
+    props: { reached },
+    global: {
+      plugins: [documentUtils],
+      stubs: { MapInputRow: { name: 'MapInputRow', props: ['document', 'documents'], template: '<div />' } },
+      config: {
+        globalProperties: { $gettext: fakeGettext, $filters: { uppercaseFirstLetter: (s: string) => s } } as never,
+      },
+    },
+  });
+  await flushPromises();
+  // the document its map and its fields edit
+  const document = wrapper.findComponent({ name: 'MapInputRow' }).props('document') as C2cDocument;
+  const field = (name: string) =>
+    wrapper
+      .findAllComponents({ name: 'FormField' })
+      .map((found) => found.props('field') as Field)
+      .find((found) => found.name === name)!;
+  const create = async () => {
+    await wrapper.find('.create').trigger('click');
+    await flushPromises();
+  };
+  return { wrapper, document, field, create };
+};
+
+beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn();
+  api.create.mockReset();
+  api.toast.mockReset();
+  api.sampleTerrain.mockReset().mockResolvedValue([812.4]);
+});
+
+describe('AccessCreation', () => {
+  it('starts where the track does, at the elevation of the terrain, and gives the access once created', async () => {
+    api.create.mockReturnValue(new ApiData(Promise.resolve({ data: { document_id: 9 } } as never)));
+    const { wrapper, document, create } = await open(track);
+    expect(JSON.parse(document.geometry!.geom!).coordinates).toEqual([
+      expect.closeTo(635956, 0),
+      expect.closeTo(5723604, 0),
+    ]);
+    expect(document.elevation).toBe(812);
+
+    document.locales![0].title = 'Parcheggio';
+    await create();
+
+    expect(api.create).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ type: 'w', waypoint_type: 'access', elevation: 812 })
+    );
+    expect(wrapper.emitted('created')).toEqual([
+      [expect.objectContaining({ document_id: 9, waypoint_type: 'access' })],
+    ]);
+    expect((wrapper.emitted('created')![0][0] as C2cDocument).locales![0]).toMatchObject({
+      lang: 'it',
+      title: 'Parcheggio',
+    });
+  });
+
+  it('asks for the place, the name and the elevation, without marking the fields of the form around', async () => {
+    const { wrapper, document, field, create } = await open();
+    // the point of a route without track is not the one of its access
+    expect(document.geometry!.geom).toBeNull();
+
+    await create();
+
+    expect(api.create).not.toHaveBeenCalled();
+    expect(wrapper.find('[role=alert]').text()).toBe('required field');
+    expect(field('title').error).not.toBeNull();
+    expect(field('elevation').error).not.toBeNull();
+    expect(constants.objectDefinitions.waypoint.fields.title.error ?? null).toBeNull();
+
+    document.locales![0].title = 'Parcheggio';
+    document.elevation = 0;
+    await flushPromises();
+    expect(field('title').error).toBeNull();
+    await create();
+    expect(field('elevation').error).toBeNull();
+  });
+
+  it('follows the point for the elevation, but keeps the one typed', async () => {
+    const { document } = await open(track);
+    api.sampleTerrain.mockResolvedValue([900]);
+    document.geometry!.geom = '{"type":"Point","coordinates":[636000,5723700]}';
+    await flushPromises();
+    expect(document.elevation).toBe(900);
+
+    document.elevation = 950;
+    document.geometry!.geom = geom;
+    await flushPromises();
+    expect(document.elevation).toBe(950);
+  });
+
+  it('leaves the elevation of the former place out when the terrain does not answer', async () => {
+    const { document } = await open(track);
+    api.sampleTerrain.mockRejectedValue(new Error('network'));
+    document.geometry!.geom = '{"type":"Point","coordinates":[636000,5723700]}';
+    await flushPromises();
+    expect(document.elevation).toBeNull();
+  });
+
+  it('stays open with what was typed when the API refuses it', async () => {
+    api.create.mockImplementation(() => new ApiData(Promise.reject({ code: 'ERR_NETWORK', message: 'Network Error' })));
+    const { wrapper, document, create } = await open(track);
+    document.locales![0].title = 'Parcheggio';
+    await create();
+
+    expect(api.toast).toHaveBeenCalledOnce();
+    expect(wrapper.emitted('created')).toBeUndefined();
+    expect(wrapper.find('.create').classes()).not.toContain('is-loading');
+  });
+});

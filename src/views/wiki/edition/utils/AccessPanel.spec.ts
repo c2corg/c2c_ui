@@ -12,7 +12,6 @@ import TranslatedParts from '@/components/generics/TranslatedParts.vue';
 import { ApiData } from '@/js/apis/BaseApi';
 import { accessSuggestions, type SuggestedAccess } from '@/js/apis/c2c/schemas';
 import { PAUSE_MS, useAccessSuggestions } from '@/js/composables/access-suggestions';
-import { ANSWER_MS, giveCreatedAccess } from '@/js/created-access';
 import { fakeGettext, fakeNgettext } from '@/js/gettext-test-utils';
 import documentUtils, { type C2cDocument } from '@/js/vue-plugins/document-utils';
 
@@ -77,7 +76,7 @@ const open = async (extra: Partial<C2cDocument> = {}, waypoints: C2cDocument[] =
       stubs: {
         FaIcon: true,
         RouterLink: RouterLinkStub,
-        AddLink: { name: 'AddLink', props: ['query'], template: '<a class="add"><slot /></a>' },
+        AccessCreation: { name: 'AccessCreation', props: ['reached'], template: '<form />' },
         LazyMapView: { name: 'LazyMapView', props: ['documents'], template: '<div class="map-stub" />' },
         InputDocument: { name: 'InputDocument', emits: ['update:modelValue'], template: '<input />' },
       },
@@ -195,33 +194,23 @@ describe('the accesses suggested in the route form', () => {
     expect(document.value!.associations!.waypoints).toEqual([]);
   });
 
-  it('links the access created in the tab it opened, and only that one', async () => {
+  it('links the access created in the form it opens', async () => {
     answer([suggested(101)]);
-    const track = '{"type": "LineString", "coordinates": [[635956, 5723604], [636000, 5724000]]}';
-    const { wrapper, document } = await open({ geometry: { geom, geom_detail: track } });
-    const query = wrapper.findComponent({ name: 'AddLink' }).props('query') as Record<string, string>;
-    expect(query).toMatchObject({ waypoint_type: 'access', lon: '5.71289', lat: '45.64476' });
+    const { wrapper, document } = await open();
+    const form = () => wrapper.findComponent({ name: 'AccessCreation' });
+    expect(form().exists()).toBe(false);
 
-    const created = { ...waypoint(200, 'access'), geometry: { geom, geom_detail: null } };
-    // reactive, as in the form
-    await expect(giveCreatedAccess(query.link_to, ref(created).value)).resolves.toBe(true);
+    await wrapper.find('.create-new').trigger('click');
+    expect(form().props('reached')).toStrictEqual(document.value);
+    expect(wrapper.find('.create-access').attributes('aria-expanded')).toBe('true');
+    // one map at a time
+    expect(wrapper.find('.map-stub').exists()).toBe(false);
+
+    form().vm.$emit('created', { ...waypoint(200, 'access'), geometry: { geom } });
     await nextTick();
+    expect(form().exists()).toBe(false);
     expect(document.value!.associations!.waypoints!.map((w) => w.document_id)).toEqual([5, 200]);
     expect(wrapper.find('.question').text()).toContain('Access added');
-
-    // the form left: nobody answers
-    wrapper.unmount();
-    vi.useFakeTimers();
-    const unanswered = giveCreatedAccess(query.link_to, created);
-    await vi.advanceTimersByTimeAsync(ANSWER_MS);
-    await expect(unanswered).resolves.toBe(false);
-  });
-
-  it('gives no place to the new access without a track', async () => {
-    answer([suggested(101)]);
-    const { wrapper } = await open();
-    const query = wrapper.findComponent({ name: 'AddLink' }).props('query') as Record<string, string>;
-    expect([query.lon, query.lat]).toEqual([undefined, undefined]);
   });
 
   it('suggests the accesses of a waterfall with an ice climbing route', async () => {
