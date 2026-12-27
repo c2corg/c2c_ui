@@ -47,10 +47,7 @@
     </div>
 
     <!-- the buttons end the box, under the outings close by -->
-    <div
-      v-if="(!hideSeeAllResultsButton && outings.length) || showAddOutingButton"
-      class="has-text-centered add-section"
-    >
+    <div v-if="(!hideSeeAllResultsButton && outings.length) || showAddOutingButton" class="add-section">
       <router-link
         :to="{ name: 'outings', query: allOutingsQuery }"
         class="button is-primary"
@@ -171,12 +168,12 @@ const showAddOutingButton = computed(() => {
 </script>
 
 <style scoped>
-.button {
-  vertical-align: bottom;
-  margin-left: 1rem;
-}
-
 .add-section {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem 1rem;
   margin-top: 1.5rem;
 }
 
@@ -189,6 +186,10 @@ const showAddOutingButton = computed(() => {
 .other-sites-title {
   font-size: 0.875rem;
   margin-bottom: 0.25rem;
+}
+
+.other-sites .button {
+  margin-top: 0.5rem;
 }
 
 .badge {
