@@ -117,7 +117,10 @@ const global = () => ({
       $user: { lang: 'fr' },
       $language: { current: 'fr' },
       $filters: { uppercaseFirstLetter: (s: string) => s },
-      $dateUtils: { toLocalizedString: (value: string) => 'date:' + value },
+      $dateUtils: {
+        toLocalizedString: (value: string) => 'date:' + value,
+        toLocalizedRange: (start: string, end: string) => `${start}–${end}`,
+      },
     } as never,
   },
 });
@@ -425,14 +428,22 @@ describe('MissingAccessItem', () => {
     api.association.create.mockReturnValue(answer({}));
     const wrapper = item({
       outings_without_access: [
-        { document_id: 7, title: 'Outing' },
-        { document_id: 8, title: null },
+        { document_id: 7, title: 'Outing', date_start: '2026-07-14', date_end: '2026-07-14' },
+        { document_id: 8, title: null, date_start: '2026-07-14', date_end: '2026-07-16' },
+        // from an older API
+        { document_id: 9, title: 'Undated' },
       ],
     });
     const links = wrapper.findAll('.to-create li a');
     expect(links.map((a) => [a.text(), a.attributes('href')])).toEqual([
       ['Outing', '/outings/7'],
       ['#8', '/outings/8'],
+      ['Undated', '/outings/9'],
+    ]);
+    expect(wrapper.findAll('.to-create li').map((li) => li.find('.outing-date').exists())).toEqual([true, true, false]);
+    expect(wrapper.findAll('.outing-date').map((date) => date.text())).toEqual([
+      '· date:2026-07-14',
+      '· 2026-07-14–2026-07-16',
     ]);
     expect(wrapper.find('.create-access').attributes('href')).toBe('/waypoints/add/fr?waypoint_type=access');
 
