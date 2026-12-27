@@ -106,13 +106,21 @@ function routeNeedsAccess(document: C2cDocument) {
   );
 }
 
-// where the document starts, in longitude and latitude: the first point of its track, or its point
+/** The first point of the track of a document, in longitude and latitude */
+export function trackStart(document: C2cDocument): [number, number] | null {
+  const detail = document.geometry?.geom_detail;
+  return lonLat(() => detail && lineCoordinates(JSON.parse(detail)).find((line) => line.length)?.[0]);
+}
+
+// where the document starts: the first point of its track, or its point
 function positionOf(document: C2cDocument): [number, number] | null {
-  const { geom_detail: detail, geom } = document.geometry ?? {};
+  const geom = document.geometry?.geom;
+  return trackStart(document) ?? lonLat(() => geom && (JSON.parse(geom) as { coordinates: number[] }).coordinates);
+}
+
+function lonLat(read: () => number[] | '' | null | undefined): [number, number] | null {
   try {
-    const start =
-      (detail && lineCoordinates(JSON.parse(detail)).find((line) => line.length)?.[0]) ||
-      (geom && (JSON.parse(geom) as { coordinates: number[] }).coordinates);
+    const start = read();
     if (start) {
       const [lon, lat] = toLonLat(start);
       return [lon, lat];

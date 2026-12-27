@@ -63,7 +63,13 @@ const book = () => ({
   associations: {},
 });
 
-const hooks = { afterLoad: vi.fn(), beforeSave: vi.fn(), afterSave: vi.fn(), afterSaved: vi.fn() };
+const hooks = {
+  afterLoad: vi.fn(),
+  beforeSave: vi.fn(),
+  afterSave: vi.fn(),
+  afterSaved: vi.fn(),
+  afterCreated: vi.fn(),
+};
 
 // the hooks are given by the view: its instance has none of them (as a <script setup> component in production)
 const View = {
@@ -204,6 +210,19 @@ describe('useDocumentEdition', () => {
     finish(new Error('network'));
     await flushPromises();
     expect(router.currentRoute.value.fullPath).toBe('/books/12/fr');
+  });
+
+  it('gives a new document with its id once saved, not before', async () => {
+    api.create.mockImplementation(() => response({ document_id: 34 }));
+    const { vm } = await mountAt('/books/add/fr');
+    Object.assign(vm.document!, { ...book(), document_id: undefined });
+
+    vm.save('');
+    expect(hooks.afterCreated).not.toHaveBeenCalled();
+    await flushPromises();
+
+    expect(hooks.afterCreated).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ document_id: 34 }));
+    expect(router.currentRoute.value.fullPath).toBe('/books/34/fr');
   });
 
   it('keeps a document on the phone once, however many taps', async () => {

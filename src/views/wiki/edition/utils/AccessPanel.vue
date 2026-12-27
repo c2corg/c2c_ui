@@ -17,13 +17,9 @@
             :message="$gettext('When no suggested access matches, you can %{create}.')"
           >
             <template #create>
-              <add-link
-                document-type="waypoint"
-                :query="{ waypoint_type: 'access' }"
-                target="_blank"
-                class="create-new"
-                >{{ $gettext('create a new one', 'access') }}</add-link
-              >
+              <add-link document-type="waypoint" :query="creation" target="_blank" class="create-new">{{
+                $gettext('create a new one', 'access')
+              }}</add-link>
             </template>
           </translated-parts>
         </p>
@@ -129,16 +125,12 @@
         </p>
         <p class="is-size-7 mt-1">
           <translated-parts
-            :message="$gettext('Not on the site yet? %{create} in a new tab, then search for it here.')"
+            :message="$gettext('Not on the site yet? %{create} in a new tab: once saved, it is linked here.')"
           >
             <template #create>
-              <add-link
-                document-type="waypoint"
-                :query="{ waypoint_type: 'access' }"
-                target="_blank"
-                class="create-access"
-                >{{ $gettext('Create the access') }}</add-link
-              >
+              <add-link document-type="waypoint" :query="creation" target="_blank" class="create-access">{{
+                $gettext('Create the access')
+              }}</add-link>
             </template>
           </translated-parts>
         </p>
@@ -166,7 +158,7 @@ export function showAccessPanel(section: { expand(): void } | null) {
 <script setup lang="ts">
 // Where people start from: the accesses to link, in the form of a route, a hut or a climbing site without any
 // (access-suggestions.ts)
-import { computed, ref, useTemplateRef, watch } from 'vue';
+import { computed, onScopeDispose, ref, useTemplateRef, watch } from 'vue';
 
 import { LazyMapView } from '@/components/map/lazy-map-view';
 import {
@@ -175,8 +167,10 @@ import {
   describeAccess,
   type Reached,
   reachedKind,
+  trackStart,
 } from '@/js/composables/access-suggestions';
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import { onAccessCreated } from '@/js/created-access';
 import { nextUid } from '@/js/uid';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 import { useAppSettingsStore } from '@/stores/app-settings';
@@ -254,6 +248,15 @@ function onPicked(waypoint: C2cDocument | null) {
     props.access.link(waypoint);
   }
 }
+
+// one created in a new tab: linked here once saved. Its form opens where the track starts, not at the point of a
+// document without a track, which may be far from any road
+const { id: panelId, stop } = onAccessCreated(onPicked);
+onScopeDispose(stop);
+const creation = computed(() => {
+  const [lon, lat] = trackStart(props.document) ?? [];
+  return { waypoint_type: 'access', link_to: panelId, lon: lon?.toFixed(5), lat: lat?.toFixed(5) };
+});
 
 // on a phone, the map waits to be asked: it would push the form far down
 const mapShown = ref(!useAppSettingsStore().isMobileShell);

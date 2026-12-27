@@ -178,6 +178,7 @@
 
 <script setup lang="ts">
 import { computed, useTemplateRef, watch } from 'vue';
+import { useRoute } from 'vue-router';
 
 import AccessPanel, { showAccessPanel } from './utils/AccessPanel.vue';
 import AccessReminder from './utils/AccessReminder.vue';
@@ -190,9 +191,16 @@ import QualityField from './utils/QualityField.vue';
 import { useDocumentEdition, useFitMapOnFirstGeometry } from './utils/document-edition';
 
 import { useAccessSuggestions } from '@/js/composables/access-suggestions';
+import { useGlobalProperties } from '@/js/composables/global-properties';
 import { useWaypointLabels } from '@/js/composables/waypoint-labels';
+import { giveCreatedAccess } from '@/js/created-access';
+import { toast } from '@/js/toast';
+import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
-const { fields, saving, mode, document, save } = useDocumentEdition();
+const { $gettext } = useGlobalProperties();
+const route = useRoute();
+
+const { fields, saving, mode, document, save } = useDocumentEdition({ afterCreated });
 const { accessTitle, accessPeriodTitle, descriptionPlaceholder, accessPlaceholder, accessPeriodPlaceholder } =
   useWaypointLabels(() => document.value as { waypoint_type?: string } | undefined);
 
@@ -201,6 +209,24 @@ const access = useAccessSuggestions(document);
 const associations = useTemplateRef<InstanceType<typeof FormSection>>('associations');
 // a new waypoint: once its type is chosen. The panel rendered first: the section opens to its height
 watch(access.shown, (shown) => shown && associations.value?.expand(), { flush: 'post' });
+
+// created for the form of another tab (AccessPanel.vue): linked there, and saved with it
+function afterCreated(created: C2cDocument) {
+  const to = route.query.link_to;
+  if (typeof to !== 'string' || created.waypoint_type !== 'access') {
+    return;
+  }
+  void giveCreatedAccess(to, created).then((linked) => {
+    if (linked) {
+      toast({
+        message: $gettext('This access is linked in the form you came from. Go back to its tab to save it.'),
+        type: 'is-success',
+        position: 'center',
+        duration: 8000,
+      });
+    }
+  });
+}
 
 const capacityContext = computed(() =>
   document.value && document.value.waypoint_type === 'bivouac' ? document.value.waypoint_type : null
