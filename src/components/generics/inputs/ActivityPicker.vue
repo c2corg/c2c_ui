@@ -357,9 +357,10 @@ onBeforeUnmount(() => listen(false));
   box-shadow: 2px 2px 6px grey;
 }
 
+/* a transform, not a margin: place() measures the panel as the animation starts, it must have its full width */
 @keyframes unroll {
   from {
-    margin-left: -2rem;
+    transform: translateX(-2rem);
     opacity: 0.3;
   }
 }
