@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import WeatherChart from './WeatherChart.vue';
 import WeatherStationReport from './WeatherStationReport.vue';
 
+import LoadingAnimation from '@/components/generics/LoadingAnimation.vue';
 import c2c from '@/js/apis/c2c';
 import type { WeatherStation } from '@/js/apis/c2c/schemas';
 import { httpResponse } from '@/js/apis/http-test-utils';
@@ -43,6 +44,7 @@ const mountReport = (props: Record<string, unknown> = {}) =>
     props: { stationId: STATION.id, station: STATION, ...props },
     global: {
       config: { globalProperties: { $gettext: fakeGettext, $language: { current: 'en-GB' } } as never },
+      components: { LoadingAnimation },
       stubs: { FaIcon: true },
     },
   });
