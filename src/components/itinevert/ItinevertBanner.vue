@@ -59,7 +59,14 @@
       </div>
       <div class="logos">
         <router-link :to="{ name: 'itinevert' }" class="menu-brand has-text-centered logo-itinevert">
-          <img src="@/assets/img/logo_itinévert_orange.svg" alt="Itinévert" />
+          <img src="@/assets/img/logo_itinévert_orange.svg" alt="Itinévert" class="logo-itinevert-light" />
+          <!-- the style shows one of them, not the script: the page prints in the light theme -->
+          <img
+            src="@/assets/img/logo_itinévert_orange-dark.svg"
+            alt="Itinévert"
+            class="logo-itinevert-dark"
+            loading="lazy"
+          />
         </router-link>
         <p class="petzl-header" v-translate>This device is supported by the Petzl Foundation</p>
         <a href="https://fondation.petzl.com" target="_blank" class="menu-brand has-text-centered logo-fondation-petzl">
@@ -100,11 +107,14 @@
   padding-left: 0;
 }
 
+/* the logo is a black picture on white: its background disappears once multiplied, or inverted then screened on the dark
+   box (as in YetiView and SeracView) */
 .logo-fondation-petzl {
   display: block;
   position: relative;
   min-height: 35%;
   width: 100%;
+  mix-blend-mode: multiply;
 }
 
 .logo-fondation-petzl img {
@@ -164,12 +174,30 @@
     width: 100%;
   }
 
-  .logo-itinevert img {
+  .logo-fondation-petzl img {
+    display: block;
+  }
+}
+
+.logo-itinevert .logo-itinevert-dark {
+  display: none;
+}
+
+@media screen {
+  html[data-theme='dark'] .logo-itinevert .logo-itinevert-light {
+    display: none;
+  }
+
+  html[data-theme='dark'] .logo-itinevert .logo-itinevert-dark {
     display: block;
   }
 
-  .logo-fondation-petzl img {
-    display: block;
+  html[data-theme='dark'] .logo-fondation-petzl {
+    mix-blend-mode: screen;
+
+    img {
+      filter: invert(1);
+    }
   }
 }
 </style>
