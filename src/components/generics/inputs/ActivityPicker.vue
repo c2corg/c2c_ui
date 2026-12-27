@@ -50,7 +50,7 @@
           </span>
         </button>
         <button v-if="selected.length" type="button" class="button is-small is-text" data-test="all" @click="clear">
-          {{ $gettext('All activities') }}
+          {{ $gettext('All') }}
         </button>
         <close-button @click="closeToTrigger" />
       </div>
@@ -98,10 +98,8 @@ const previewed = computed(() => props.preview.filter((activity) => props.activi
 
 const summary = computed(() =>
   selected.value.length
-    ? $gettext('Activities: %{list}', {
-        list: selected.value.map((activity) => $gettext(activity, 'activities')).join(', '),
-      })
-    : $gettext('All activities')
+    ? selected.value.map((activity) => $gettext(activity, 'activities')).join(', ')
+    : $gettext('Activities')
 );
 
 const root = useTemplateRef<HTMLElement>('root');
