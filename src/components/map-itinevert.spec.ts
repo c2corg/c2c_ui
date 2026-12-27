@@ -197,23 +197,25 @@ describe('BiodivInformation', () => {
       expect(unnamed.find('.biodiv-kind').exists()).toBe(false);
     });
 
-    it('tells an area concerns flying, with its minimum overflight height', () => {
-      expect(mountArea({ practices: [3, 1], elevation: 300 }).text()).toContain(
-        'Concerns flying: minimum overflight height 300 m'
-      );
-      const withoutHeight = mountArea({ practices: [3], elevation: null }).text();
-      expect(withoutHeight).toContain('Concerns flying');
-      expect(withoutHeight).not.toContain('overflight height');
-      expect(mountArea({ practices: [3] }).text()).not.toContain('overflight height');
+    it('shows the minimum overflight height of an area that concerns flying', () => {
+      const height = (data: Record<string, unknown>) => mountArea(data).find('.biodiv-aerial').text();
+      expect(height({ practices: [3, 1], elevation: 300 })).toBe('Minimum overflight height: 300 m');
       // a height of 0 m is a height
-      expect(mountArea({ practices: [3], elevation: 0 }).text()).toContain(
-        'Concerns flying: minimum overflight height 0 m'
-      );
+      expect(height({ practices: [3], elevation: 0 })).toBe('Minimum overflight height: 0 m');
     });
 
-    it('says nothing about flying for the other areas, or without practices', () => {
-      expect(mountArea({ practices: [1, 2], elevation: 300 }).text()).not.toContain('Concerns flying');
-      expect(mountArea({}).text()).not.toContain('Concerns flying');
+    it('does not say an area concerns flying only: one of every practice concerns the others too', () => {
+      // all the practices of Biodiv'Sports and no height, as the wildlife quiet zone Les Brûlats
+      const everyPractice = mountArea({ practices: [1, 2, 3, 5, 6], elevation: null });
+      expect(everyPractice.find('.biodiv-aerial').exists()).toBe(false);
+      expect(everyPractice.text()).not.toContain('flying');
+      const withoutHeight = mountArea({ practices: [3] });
+      expect(withoutHeight.find('.biodiv-aerial').exists()).toBe(false);
+    });
+
+    it('shows no height for the other areas, or without practices', () => {
+      expect(mountArea({ practices: [1, 2], elevation: 300 }).text()).not.toContain('overflight height');
+      expect(mountArea({ elevation: 300 }).text()).not.toContain('overflight height');
     });
 
     it('shows the regulations about flying, then all of them in a folded list, those about flying first', () => {
