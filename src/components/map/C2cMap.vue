@@ -228,7 +228,7 @@
           `ol-control-layer-switcher--${embeddedPanel ? 'embedded' : layerPanelForm}`,
           { 'ol-control-layer-switcher--low': mapSize.height < 450 },
         ]"
-        :style="{ '--map-right': `${mapRight}px`, '--layer-scrollbar-width': `${layerScrollbarWidth}px` }"
+        :style="{ '--map-right': `${mapRight}px` }"
         :role="layerPanelInMap || embeddedPanel ? undefined : 'dialog'"
         :aria-label="$gettext('Layers', 'Map controls')"
         tabindex="-1"
@@ -1464,8 +1464,6 @@ const embeddedPanel = computed(() => !!props.layerPanelTarget && !isFullscreen.v
 const layerPanelSections = computed(() => layerPanelOrder(props.layerSections));
 // where the dialog goes, on the right of the map
 const mapRight = ref(0);
-// the width a scrollbar takes from the panel (0 for those drawn over the content, as on a phone), to make room for it
-const layerScrollbarWidth = ref(0);
 let stopRevealMap: (() => void) | undefined;
 const layerSwitcherEl = useTemplateRef<HTMLElement>('layerSwitcher');
 const layerSwitcherButtonEl = useTemplateRef<HTMLElement>('layerSwitcherButton');
@@ -1504,8 +1502,6 @@ watch(
 function showLayerPanel() {
   const panel = layerSwitcherEl.value;
   if (!panel) return;
-  const list = panel.querySelector<HTMLElement>('.ol-control-layer-switcher-layers')!;
-  layerScrollbarWidth.value = list.offsetWidth - list.clientWidth;
   if (layerPanelInMap.value) return;
   // the dialog and the full-screen panel cover the layers button
   panel.focus({ preventScroll: true });
@@ -6251,11 +6247,13 @@ defineExpose({
 }
 
 /* the layer panel (layerPanelForm): sections of tiles wrapped in rows, as wide as --layer-columns tiles at most, as
-   high as its tiles, scrolled when there is less room (the width of a scrollbar added, so that it takes no column);
-   teleported over the page, where the styles of the map don't apply */
+   high as its tiles, scrolled when there is less room. Room for a scrollbar is added with some to spare, so that it
+   takes no column: at the exact width, Safari wraps and unwraps the last tile of each row as the pointer moves (less
+   than a tile to spare never adds a column); teleported over the page, where the styles of the map don't apply */
 .ol-control-layer-switcher {
   --layer-columns: 4;
-  --layer-panel-width: calc(var(--layer-columns) * 86px + 12px + var(--layer-scrollbar-width, 0px));
+  /* n tiles of 78px, n - 1 gaps of 8px, 2 paddings of 10px, and 17px for the scrollbar (the widest of the desktops) */
+  --layer-panel-width: calc(var(--layer-columns) * 86px - 8px + 20px + 17px);
   --layer-panel-background: rgb(0, 59, 136, 0.8);
 
   position: absolute;
