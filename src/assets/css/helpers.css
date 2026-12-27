@@ -158,3 +158,15 @@
 .has-visited-title:visited:hover .visited-title {
   color: var(--c2c-grey-darker);
 }
+
+/* document pages: a map column of 30% instead of 25% (is-3) for the activities that are read on the map
+   (src/js/wide-map-activities.ts, #5450); phones stack the columns, print keeps 25 / 75 */
+@media screen and (--c2c-min-tablet) {
+  .column.is-3.is-wide-map {
+    width: 30%;
+  }
+
+  .column.is-wide-map + .column.is-9 {
+    width: 70%;
+  }
+}

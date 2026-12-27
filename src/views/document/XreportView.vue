@@ -8,7 +8,7 @@
     ></masked-document-version-info>
     <document-view-header v-if="document" :document="document" :version="version" />
     <div v-if="document" class="columns is-block-print">
-      <div class="column is-3 is-12-print">
+      <div class="column is-3 is-12-print" :class="{ 'is-wide-map': hasWideMap([document.event_activity]) }">
         <div class="box">
           <event-activity-field :document="document" />
           <label-value v-if="document.author" :label="$gettext('contributor')">
@@ -105,6 +105,7 @@ import ProfilesLinks from './utils/field-viewers/ProfilesLinks.vue';
 
 import type { CrossedArea } from '@/components/map/protection-crossing';
 import type { Xreport } from '@/js/apis/c2c/schemas';
+import { hasWideMap } from '@/js/wide-map-activities';
 
 const props = defineProps(documentViewProps);
 

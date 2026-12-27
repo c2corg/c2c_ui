@@ -11,7 +11,7 @@
     <images-box v-if="document" :document="document" priority />
 
     <div v-if="document" class="columns is-multiline is-block-print">
-      <div class="column is-3 no-print">
+      <div class="column is-3 no-print" :class="{ 'is-wide-map': hasWideMap(document.activities) }">
         <map-box
           :document="document"
           @has-protection-area="hasProtectionArea = true"
@@ -150,6 +150,7 @@ import ProfilesLinks from './utils/field-viewers/ProfilesLinks.vue';
 
 import type { CrossedArea } from '@/components/map/protection-crossing';
 import type { Outing } from '@/js/apis/c2c/schemas';
+import { hasWideMap } from '@/js/wide-map-activities';
 
 const props = defineProps(documentViewProps);
 
