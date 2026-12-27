@@ -9,6 +9,8 @@
       <feed-card v-for="item of column.items" :key="item.id" :item="item" class="feed-card" />
     </div>
     <!-- <loading-notification :promise="promise" /> -->
+    <!-- the feed goes on as the page is scrolled (fixed: takes no room among the columns) -->
+    <scroll-top-button :over="root" />
   </div>
 </template>
 
@@ -19,6 +21,7 @@ import type * as z from 'zod/mini';
 
 import FeedCard from '@/components/cards/FeedCard.vue';
 import SkeletonCard from '@/components/cards/SkeletonCard.vue';
+import ScrollTopButton from '@/components/generics/ScrollTopButton.vue';
 import c2c from '@/js/apis/c2c';
 import type { feed } from '@/js/apis/c2c/schemas';
 import { useGlobalProperties } from '@/js/composables/global-properties';

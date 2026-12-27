@@ -89,6 +89,27 @@ describe('ScrollTopButton', () => {
     more.remove();
   });
 
+  it('is in the middle of the element it is given, and follows it', async () => {
+    const list = document.createElement('div');
+    const place = vi.spyOn(list, 'getBoundingClientRect');
+    place.mockReturnValue({ left: 200, width: 600 } as DOMRect);
+    const wrapper = mount(ScrollTopButton, { global, props: { over: null as HTMLElement | null } });
+    scrollTo(1200);
+    await flushPromises();
+    expect(wrapper.find('button').element.style.left).toBe('');
+
+    // the template ref of the parent, set after the button is mounted
+    await wrapper.setProps({ over: list });
+    await flushPromises();
+    expect(wrapper.find('button').element.style.left).toBe('500px');
+
+    place.mockReturnValue({ left: 100, width: 600 } as DOMRect);
+    window.dispatchEvent(new Event('resize'));
+    await flushPromises();
+    expect(wrapper.find('button').element.style.left).toBe('400px');
+    wrapper.unmount();
+  });
+
   it('stops listening once gone', () => {
     const removed = vi.spyOn(window, 'removeEventListener');
     mount(ScrollTopButton, { global }).unmount();
