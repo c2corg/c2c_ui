@@ -260,7 +260,7 @@
                   {{ $gettext('Grey map') }}
                 </label>
               </header>
-              <div class="layer-group layer-group--row">
+              <layer-row>
                 <template v-for="layer of is3d ? baseLayers3d : online ? panelBaseLayers : offlineBaseLayers">
                   <camp-topo-tile
                     v-if="layer.title === CAMPTOPO_TITLE"
@@ -284,12 +284,12 @@
                     @click="chooseBase(layer.title)"
                   />
                 </template>
-              </div>
+              </layer-row>
             </template>
             <!-- no tiles without a network for the other layers, nor for the overlays: not offered -->
             <template v-else-if="section === 'slopes' && shownSlopeButtons.length">
               <header v-translate>Slopes</header>
-              <div class="layer-group layer-group--row">
+              <layer-row>
                 <layer-button
                   v-for="layer of shownSlopeButtons"
                   :key="layer.title"
@@ -301,7 +301,7 @@
                   @click="toggleSlope(layer.title)"
                   @update:opacity="slopesOpacity = { ...slopesOpacity, [layer.title]: $event }"
                 />
-              </div>
+              </layer-row>
             </template>
             <!-- all that is drawn over the map, in one place -->
             <template v-else-if="section === 'overlays' && online">
@@ -741,6 +741,7 @@ import CampTopoFeatureSheet from './CampTopoFeatureSheet.vue';
 import CampTopoTile from './CampTopoTile.vue';
 import DocumentSheet from './DocumentSheet.vue';
 import LayerButton from './LayerButton.vue';
+import LayerRow from './LayerRow.vue';
 import MapDocumentSheet from './MapDocumentSheet.vue';
 import MapEditToolbar, { type MapEditAction } from './MapEditToolbar.vue';
 import OverlayChip from './OverlayChip.vue';
@@ -6338,7 +6339,7 @@ defineExpose({
     backdrop-filter: blur(6px);
   }
 
-  .ol-control-layer-switcher-layers .layer-group {
+  .ol-control-layer-switcher-layers :deep(.layer-group) {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
     justify-items: center;
@@ -6389,7 +6390,7 @@ defineExpose({
     font-weight: bold;
   }
 
-  .layer-group {
+  :deep(.layer-group) {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
@@ -6441,17 +6442,35 @@ defineExpose({
       .ol-control-layer-switcher--embedded
     )
     .ol-control-layer-switcher-layers
-    .layer-group--row {
+    :deep(.layer-group--row) {
     display: flex;
     flex-wrap: nowrap;
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scroll-snap-type: x proximity;
+    /* the arrows of LayerRow tell there is more */
+    scrollbar-width: none;
+  }
 
-    > :deep(*) {
-      flex: none;
-      scroll-snap-align: start;
-    }
+  :is(
+      .ol-control-layer-switcher--drawer-bottom,
+      .ol-control-layer-switcher--fullscreen,
+      .ol-control-layer-switcher--embedded
+    )
+    .ol-control-layer-switcher-layers
+    :deep(.layer-group--row::-webkit-scrollbar) {
+    display: none;
+  }
+
+  :is(
+      .ol-control-layer-switcher--drawer-bottom,
+      .ol-control-layer-switcher--fullscreen,
+      .ol-control-layer-switcher--embedded
+    )
+    .ol-control-layer-switcher-layers
+    :deep(.layer-group--row > *) {
+    flex: none;
+    scroll-snap-align: start;
   }
 }
 
