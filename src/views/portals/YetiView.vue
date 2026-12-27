@@ -102,19 +102,7 @@
                 </a>
               </div>
               <div class="column has-text-centered">
-                <a href="https://fondation.petzl.com">
-                  <picture>
-                    <source srcset="@/assets/img/yeti/logo-fondation-petzl.webp" type="image/webp" />
-                    <source srcset="@/assets/img/yeti/logo-fondation-petzl.avif" type="image/avif" />
-                    <img
-                      class="yeti-logo-petzl"
-                      src="@/assets/img/yeti/logo-fondation-petzl.jpg"
-                      alt="Logo Fondation Petzl"
-                      width="90"
-                      loading="lazy"
-                    />
-                  </picture>
-                </a>
+                <petzl-logo />
               </div>
             </div>
           </div>
@@ -592,17 +580,13 @@ function onSubmitDisclaimer() {
   display: none;
 }
 
-/* the logos on the dark page: the black one of Petzl is a picture on white, inverted, and its background, then black,
-   disappears once screened; the one of Géodata Paris has its own white version */
+/* the logos on the dark page: the one of Petzl has its own dark rule (PetzlLogo), the one of Géodata Paris its own white
+   version */
 @media screen {
   html[data-theme='dark'] .yeti-logos {
     background: none;
     box-shadow: none;
     mix-blend-mode: screen;
-
-    .yeti-logo-petzl {
-      filter: invert(1);
-    }
 
     .yeti-logo-geodata-light {
       display: none;

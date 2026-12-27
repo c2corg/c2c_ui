@@ -59,12 +59,17 @@
       </div>
       <div class="logos">
         <router-link :to="{ name: 'itinevert' }" class="menu-brand has-text-centered logo-itinevert">
-          <img src="@/assets/img/logo_itinévert_orange.svg" alt="Itinévert" />
+          <img src="@/assets/img/logo_itinévert_orange.svg" alt="Itinévert" class="logo-itinevert-light" />
+          <!-- the style shows one of them, not the script: the page prints in the light theme -->
+          <img
+            src="@/assets/img/logo_itinévert_orange-dark.svg"
+            alt="Itinévert"
+            class="logo-itinevert-dark"
+            loading="lazy"
+          />
         </router-link>
         <p class="petzl-header" v-translate>This device is supported by the Petzl Foundation</p>
-        <a href="https://fondation.petzl.com" target="_blank" class="menu-brand has-text-centered logo-fondation-petzl">
-          <img src="@/assets/img/yeti/logo-fondation-petzl.jpg" alt="Fondation Petzl" />
-        </a>
+        <petzl-logo target="_blank" class="menu-brand has-text-centered logo-fondation-petzl" />
       </div>
     </div>
   </section>
@@ -107,7 +112,7 @@
   width: 100%;
 }
 
-.logo-fondation-petzl img {
+.logo-fondation-petzl :deep(img) {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -163,12 +168,18 @@
     height: 50px;
     width: 100%;
   }
+}
 
-  .logo-itinevert img {
-    display: block;
+.logo-itinevert .logo-itinevert-dark {
+  display: none;
+}
+
+@media screen {
+  html[data-theme='dark'] .logo-itinevert .logo-itinevert-light {
+    display: none;
   }
 
-  .logo-fondation-petzl img {
+  html[data-theme='dark'] .logo-itinevert .logo-itinevert-dark {
     display: block;
   }
 }
