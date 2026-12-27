@@ -29,6 +29,10 @@
       "%{month}: %{n} sortida",
       "%{month}: %{n} sortides"
     ],
+    "%{n} access added. It is saved with this page.": [
+      "%{n} accés afegit. Es desa amb aquesta pàgina.",
+      "%{n} accessos afegits. Es desen amb aquesta pàgina."
+    ],
     "%{n} active filter": [
       "%{n} filtre actiu",
       "%{n} filtres actius"
@@ -283,6 +287,10 @@
     "A wing overhead scares birds off their nests: fly over the area above the height it sets, and do not fly low along its cliffs.": "Una vela al cel fa fugir els ocells del niu: sobrevoleu la zona per sobre de l'alçada que fixa i no voleu baix al llarg de les seves parets.",
     "Above the point": "Per sobre del punt",
     "Above you": "Per sobre vostre",
+    "Access added": [
+      "Accés afegit",
+      "Accessos afegits"
+    ],
     "Access by public transport": "Accés amb transport públic",
     "Access description": "Descripció de l’accés",
     "Access of %{waypoint}": "Accés de %{waypoint}",
@@ -397,7 +405,6 @@
     "Are you sure you want to delete this locale?": "Esteu segur de voler eliminar aquesta versió lingüística?",
     "Are you sure you want to merge?": "Esteu segur de voler-ho fusionar?",
     "Are you sure you want to revert to this version of the document?": "Esteu segur de voler restaurar aquesta versió del document?",
-    "Area": "Regió",
     "Area not covered": "Àrea no coberta",
     "Area too large": "Àrea massa gran",
     "Area too large (current zoom: %{zoom}, needed: %{minimum})": "Àrea massa gran (zoom actual: %{zoom}, necessari: %{minimum})",
@@ -504,6 +511,7 @@
     "Candidates": "Totes les fotos",
     "Cannot rewrite automatically.": "No es pot reescriure automàticament.",
     "Cannot rewrite automatically:": "No es pot reescriure automàticament:",
+    "Car park, village, bus stop…": "Aparcament, poble, parada d’autobús…",
     "Cards mode": "Vista sobre el mapa",
     "Ceiling: %{limit}": "Límit superior: %{limit}",
     "Change account parameters": "Canvia els paràmetres del compte",
@@ -1114,6 +1122,9 @@
     "Issue report": "Alerta d'un problema",
     "It comes back with its history, associations and comments, as it was when deleted. The links to documents deleted since are not restored.": "Torna amb el seu historial, associacions i comentaris, tal com era quan es va suprimir. Els enllaços a documents suprimits des de llavors no es restauren.",
     "It has already been used, has expired, or was replaced by a more recent request: only the link of the last email sent works.": "Ja s'ha utilitzat, ha caducat o s'ha substituït per una sol·licitud més recent: només funciona l'enllaç de l'últim correu enviat.",
+    "It is saved with the climbing site. Several usual starts? Add them too.": "Es desa amb el lloc d’escalada. Hi ha diversos punts de sortida habituals? Afegiu-los també.",
+    "It is saved with the hut. Several usual starts? Add them too.": "Es desa amb el refugi. Hi ha diversos punts de sortida habituals? Afegiu-los també.",
+    "It is saved with the route. A traverse? Add the access at the other end too.": "Es desa amb l’itinerari. Una travessa? Afegiu també l’accés de l’altre extrem.",
     "It is the page the text cites (not the home page, not another page)": "És la pàgina que cita el text (no la pàgina d'inici, no una altra pàgina)",
     "It seems your trip can not be completed on the selected date and time": "Sembla que la teva sortida no pot ser completada en la data i el temps seleccionat",
     "Its track fills the date, distance, elevation gain and activity, where you have not entered them.": "La seva traça omple la data, la distància, el desnivell positiu i l'activitat, on no els hàgiu introduït.",
@@ -1193,9 +1204,12 @@
     "Link here instead": "Enllaça aquí en lloc d’allà",
     "Link moved": "Enllaç desplaçat",
     "Link removed when saved": "Enllaç tret en desar",
+    "Link the car park, the village or the stop where the walk starts.": "Enllaceu l’aparcament, el poble o la parada on comença la caminada.",
+    "Link the place where it starts: the route then shows how to get there, and its public transport.": "Enllaceu el lloc on comença: l’itinerari mostra aleshores com arribar-hi, també en transport públic.",
     "Link the route": "Enllaça l'itinerari",
     "Link to": "Enllaça amb",
     "Link written.": "Enllaç escrit.",
+    "Link: %{title}": "Enllaça: %{title}",
     "Linked": "Enllaçat",
     "Linked again:": "Enllaçat de nou:",
     "Linked by contributors": "Enllaçades pels col·laboradors",
@@ -1249,6 +1263,7 @@
     "Longitude: a number from -180 to 180": "Longitud: un nombre de -180 a 180",
     "Look outside: maybe the sun is back.": "Mira a fora: potser ha tornat el sol.",
     "Looking for the names to link…": "Cercant els noms per enllaçar…",
+    "Looking for the nearest accesses…": "S’estan cercant els accessos més propers…",
     "Low altitude overflight restriction": "Restricció de sobrevol a baixa alçada",
     "Low danger level from the avalanche bulletin": "Nivell de perill baix del butlletí d'allaus",
     "Low point": {
@@ -1383,6 +1398,7 @@
     "Next": "Següent",
     "Next day": "Següent dia",
     "Next page": "Pàgina següent",
+    "No access linked yet.": "Encara no hi ha cap accés enllaçat.",
     "No access needed": "No cal cap accés",
     "No access on foot: the area is left to wildlife.": "Accés a peu prohibit: la zona es deixa a la fauna.",
     "No access points available": "No hi ha punts d'accés disponibles",
@@ -1482,6 +1498,7 @@
     "Not duplicates": "No són duplicats",
     "Not for operational use: check the official aeronautical information (AIP) and the NOTAMs before flying.": "No ho utilitzeu per a la navegació aèria: comproveu la informació aeronàutica oficial (AIP) i els NOTAM abans de volar.",
     "Not logged in": "No heu iniciat la sessió",
+    "Not on the site yet? %{create} in a new tab, then search for it here.": "Encara no és al lloc web? %{create} en una pestanya nova i després cerqueu-lo aquí.",
     "Not provided": "No indicat",
     "Not removed before": "No eliminat abans del",
     "Not replaced in these texts, where the address is written otherwise: to change by hand.": "No substituïda en aquests textos, on l'adreça està escrita d'una altra manera: cal canviar-la a mà.",
@@ -1626,6 +1643,9 @@
     "Pin the map to a side of the screen": "Posa el mapa en un costat de la pantalla",
     "Pitch description tag": "Balisa de descripció dels llargs",
     "Place": "Lloc",
+    "Place the climbing site on the map: the nearest accesses are listed here.": "Situeu el lloc d’escalada al mapa: els accessos més propers es mostren aquí.",
+    "Place the hut on the map: the nearest accesses are listed here.": "Situeu el refugi al mapa: els accessos més propers es mostren aquí.",
+    "Place the route on the map: the nearest accesses are listed here.": "Situeu l’itinerari al mapa: els accessos més propers es mostren aquí.",
     "Plan a public transport trip": "Planifica una sortida amb transport públic",
     "Plan my trip →": "Planifica la teva ruta →",
     "Play": {
@@ -1882,6 +1902,7 @@
     "See the analysis of the submitted stories": "Llegiu les anàlisis de les narracions ja lliurades",
     "See the introduction again": "Torna a veure la introducció",
     "See the latest version": "Mostra la darrera versió",
+    "See the suggestions": "Mostra els suggeriments",
     "See the surroundings with the camera": "Veure els voltants amb la càmera",
     "Seems fine! :)": "Sembla tot correcte! :)",
     "Select an activity to load geographical data into document.": "Selecciona una activitat per pujar informació geogràfica al document.",
@@ -2465,6 +2486,7 @@
     "Undo the merge": "Desfés la fusió",
     "Undo the review": "Desfés la revisió",
     "Undo this merge": "Desfés aquesta fusió",
+    "Undo: %{title}": "Desfés: %{title}",
     "Unfold section": "Desplega de secció",
     "Unformatted text": "Text sense format",
     "Unfortunately, this route may not be deserved by public transport": "Malauradament, aquesta ruta no disposa de transport públic. ",
@@ -2550,7 +2572,11 @@
     "What the app gives you": "El que us ofereix l'aplicació",
     "What the reports teach us": "Què ens ensenyen els informes",
     "What they are used for": "Per a què serveixen",
+    "When no suggested access matches, you can %{create}.": "Si cap accés suggerit no és adequat, podeu %{create}.",
     "When the user asked for it": "Quan ho va sol·licitar l'usuari",
+    "Where do people leave from to reach this climbing site?": "Des d’on se surt per arribar a aquest lloc d’escalada?",
+    "Where do people leave from to reach this hut?": "Des d’on se surt per arribar a aquest refugi?",
+    "Where does this route start?": "On comença aquest itinerari?",
     "Which activities would you like to do?": "Quines activitats voleu fer?",
     "Why did you choose this outing? When did you decide to engage. What influenced your decision (holiday time, long journey, hotel/hut bookings, time spent already in preparation, limited possibilities, etc.)?": "Why did you choose this outing? When did you decide to commit to it. What influenced your decision, (holiday time, long journey, hotel/hut bookings, time spent already in preparation, limited possibilities, etc.)",
     "Why install it?": "Per què instal·lar-la?",
@@ -2600,6 +2626,7 @@
     "You are using a custom sort": "Esteu fent servir un ordre personalitzat",
     "You can check a link by hand: open it, then say whether it still leads to the right page. A check by hand counts for a year.": "Podeu verificar un enllaç a mà: obriu-lo i després indiqueu si encara porta a la bona pàgina. Una verificació a mà val per a un any.",
     "You can choose to remain anonymous": "Podeu escollir restar en l'anonimat",
+    "You can save without it.": "Podeu desar sense.",
     "You clipped a gate": "Has tocat una porta",
     "You have no activity nor area in your preferences.": "No teniu cap activitat ni regió a les vostres preferències.",
     "You have to be authorized. Please contact administrators of the service if interested.": "Heu de tenir autorització. Si us interessa, si us plau, contacteu amb els administradors del servei.",
@@ -2909,6 +2936,9 @@
     },
     "crampons_spring": {
       "glacier_gear_types": "grampons a inici de temporada"
+    },
+    "create a new one": {
+      "access": "crear-ne un de nou"
     },
     "crevasse_fall": {
       "event_types": "caiguda a esquerda"

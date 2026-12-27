@@ -29,6 +29,10 @@
       "%{month}: %{n} Tourenbericht",
       "%{month}: %{n} Tourenberichte"
     ],
+    "%{n} access added. It is saved with this page.": [
+      "%{n} Zugangspunkt hinzugefügt. Er wird mit dieser Seite gespeichert.",
+      "%{n} Zugangspunkte hinzugefügt. Sie werden mit dieser Seite gespeichert."
+    ],
     "%{n} active filter": [
       "%{n} aktiver Filter",
       "%{n} aktive Filter"
@@ -322,6 +326,10 @@
     "A wing overhead scares birds off their nests: fly over the area above the height it sets, and do not fly low along its cliffs.": "Ein Gleitschirm oder Drachen am Himmel vertreibt Vögel von ihren Nestern: Überfliegen Sie das Gebiet oberhalb der festgelegten Höhe und fliegen Sie nicht tief an seinen Felswänden entlang.",
     "Above the point": "Über dem Punkt",
     "Above you": "Über Ihnen",
+    "Access added": [
+      "Zugangspunkt hinzugefügt",
+      "Zugangspunkte hinzugefügt"
+    ],
     "Access by public transport": "Zugang mit öffentlichen Verkehrsmitteln",
     "Access description": "Beschreibung des Zugangs",
     "Access of %{waypoint}": "Zugangspunkt von %{waypoint}",
@@ -436,7 +444,6 @@
     "Are you sure you want to delete this locale?": "Sind Sie sicher, dass Sie diese Sprachversion löschen wollen?",
     "Are you sure you want to merge?": "Sind Sie sicher, dass Sie zusammenführen wollen?",
     "Are you sure you want to revert to this version of the document?": "Sind Sie sicher, dass Sie zu dieser Version des Dokuments zurückkehren wollen?",
-    "Area": "Gebiet",
     "Area not covered": "Nicht abgedeckter Bereich",
     "Area too large": "Bereich zu groß",
     "Area too large (current zoom: %{zoom}, needed: %{minimum})": "Bereich zu groß (aktueller Zoom: %{zoom}, erforderlich: %{minimum})",
@@ -543,6 +550,7 @@
     "Candidates": "Alle Bilder",
     "Cannot rewrite automatically.": "Automatisches Umschreiben nicht möglich.",
     "Cannot rewrite automatically:": "Automatisches Umschreiben nicht möglich:",
+    "Car park, village, bus stop…": "Parkplatz, Dorf, Bushaltestelle…",
     "Cards mode": "Kachelansicht",
     "Ceiling: %{limit}": "Obergrenze: %{limit}",
     "Change account parameters": "Konto-Parameter ändern",
@@ -1150,6 +1158,9 @@
     "Issue report": "Problembericht",
     "It comes back with its history, associations and comments, as it was when deleted. The links to documents deleted since are not restored.": "Das Dokument wird mit seiner Versionsgeschichte, seinen Verknüpfungen und Kommentaren wiederhergestellt, so wie es zum Zeitpunkt der Löschung war. Verknüpfungen zu Dokumenten, die inzwischen gelöscht wurden, werden nicht wiederhergestellt.",
     "It has already been used, has expired, or was replaced by a more recent request: only the link of the last email sent works.": "Der Link wurde bereits verwendet, ist abgelaufen oder durch eine neuere Anfrage ersetzt worden. Nur der Link in der zuletzt gesendeten E-Mail ist gültig.",
+    "It is saved with the climbing site. Several usual starts? Add them too.": "Er wird mit dem Klettergebiet gespeichert. Mehrere übliche Ausgangspunkte? Fügen Sie auch diese hinzu.",
+    "It is saved with the hut. Several usual starts? Add them too.": "Er wird mit der Hütte gespeichert. Mehrere übliche Ausgangspunkte? Fügen Sie auch diese hinzu.",
+    "It is saved with the route. A traverse? Add the access at the other end too.": "Er wird mit der Route gespeichert. Eine Überschreitung? Fügen Sie auch den Zugangspunkt am anderen Ende hinzu.",
     "It is the page the text cites (not the home page, not another page)": "Es ist die Seite, die der Text zitiert (nicht die Startseite, keine andere Seite)",
     "It seems your trip can not be completed on the selected date and time": "Anscheinend kann Ihre Reise nicht zum gewählten Datum und zur gewählten Uhrzeit durchgeführt werden",
     "Its track fills the date, distance, elevation gain and activity, where you have not entered them.": "Die Spur füllt Datum, Distanz, Aufstieg und Aktivität aus, wo Sie diese nicht eingegeben haben.",
@@ -1229,9 +1240,12 @@
     "Link here instead": "Stattdessen hier verlinken",
     "Link moved": "Link verschoben",
     "Link removed when saved": "Link beim Speichern entfernt",
+    "Link the car park, the village or the stop where the walk starts.": "Verlinken Sie den Parkplatz, das Dorf oder die Haltestelle, wo der Fußweg beginnt.",
+    "Link the place where it starts: the route then shows how to get there, and its public transport.": "Verlinken Sie den Ort, an dem sie beginnt: Die Route zeigt dann, wie man dorthin kommt, auch mit öffentlichen Verkehrsmitteln.",
     "Link the route": "Die Route verknüpfen",
     "Link to": "Verlinken mit",
     "Link written.": "Link geschrieben.",
+    "Link: %{title}": "Verlinken: %{title}",
     "Linked": "Verlinkt",
     "Linked again:": "Erneut verlinkt:",
     "Linked by contributors": "Von Mitwirkenden verlinkt",
@@ -1284,6 +1298,7 @@
     "Longitude: a number from -180 to 180": "Länge: eine Zahl von -180 bis 180",
     "Look outside: maybe the sun is back.": "Schauen Sie hinaus: Vielleicht ist die Sonne zurück.",
     "Looking for the names to link…": "Suche nach den zu verlinkenden Namen…",
+    "Looking for the nearest accesses…": "Die nächsten Zugangspunkte werden gesucht…",
     "Low altitude overflight restriction": "Überflugbeschränkung in niedriger Höhe",
     "Low danger level from the avalanche bulletin": "Geringe Gefahrenstufe aus dem Lawinenbulletin",
     "Low point": {
@@ -1417,6 +1432,7 @@
     "Next": "Weiter",
     "Next day": "Nächster Tag",
     "Next page": "Nächste Seite",
+    "No access linked yet.": "Noch kein Zugangspunkt verlinkt.",
     "No access needed": "Kein Zugangspunkt nötig",
     "No access on foot: the area is left to wildlife.": "Kein Zugang zu Fuß: Das Gebiet bleibt den Wildtieren überlassen.",
     "No access points available": "Keine Zugangspunkte verfügbar",
@@ -1516,6 +1532,7 @@
     "Not duplicates": "Keine Duplikate",
     "Not for operational use: check the official aeronautical information (AIP) and the NOTAMs before flying.": "Nicht für die Flugnavigation bestimmt: Prüfen Sie vor dem Flug die amtlichen Luftfahrtinformationen (AIP) und die NOTAMs.",
     "Not logged in": "Nicht angemeldet",
+    "Not on the site yet? %{create} in a new tab, then search for it here.": "Noch nicht auf der Website? %{create} (in einem neuen Tab), dann hier danach suchen.",
     "Not provided": "Nicht angegeben",
     "Not removed before": "Nicht entfernt vor",
     "Not replaced in these texts, where the address is written otherwise: to change by hand.": "In diesen Texten nicht ersetzt, da die Adresse dort anders geschrieben ist: manuell zu ändern.",
@@ -1659,6 +1676,9 @@
     "Pin the map to a side of the screen": "Die Karte an eine Seite des Bildschirms anheften",
     "Pitch description tag": "Tag für Seillängenbeschreibung",
     "Place": "Stelle",
+    "Place the climbing site on the map: the nearest accesses are listed here.": "Setzen Sie das Klettergebiet auf die Karte: Die nächsten Zugangspunkte werden hier aufgelistet.",
+    "Place the hut on the map: the nearest accesses are listed here.": "Setzen Sie die Hütte auf die Karte: Die nächsten Zugangspunkte werden hier aufgelistet.",
+    "Place the route on the map: the nearest accesses are listed here.": "Setzen Sie die Route auf die Karte: Die nächsten Zugangspunkte werden hier aufgelistet.",
     "Plan a public transport trip": "Eine Reise mit öffentlichen Verkehrsmitteln planen",
     "Plan my trip →": "Meine Reise planen →",
     "Play": {
@@ -1913,6 +1933,7 @@
     "See the analysis of the submitted stories": "Lesen Sie die Analyse der eingereichten Geschichten",
     "See the introduction again": "Einführung erneut anzeigen",
     "See the latest version": "Letzte Version anschauen",
+    "See the suggestions": "Vorschläge ansehen",
     "See the surroundings with the camera": "Die Umgebung mit der Kamera ansehen",
     "Seems fine! :)": "Scheint in Ordnung! :)",
     "Select an activity to load geographical data into document.": "Eine Aktivität auswählen, um die geografischen Daten ins Dokument zu laden.",
@@ -2498,6 +2519,7 @@
     "Undo the merge": "Vereinigung rückgängig machen",
     "Undo the review": "Überprüfung rückgängig machen",
     "Undo this merge": "Diese Vereinigung rückgängig machen",
+    "Undo: %{title}": "Rückgängig machen: %{title}",
     "Unfold section": "Abschnitt ausklappen",
     "Unformatted text": "Roher Text",
     "Unfortunately, this route may not be deserved by public transport": "Leider wird diese Route möglicherweise nicht von öffentlichen Verkehrsmitteln bedient",
@@ -2584,7 +2606,11 @@
     "What the app gives you": "Was die App bietet",
     "What the reports teach us": "Was uns die Berichte lehren",
     "What they are used for": "Wofür sie dienen",
+    "When no suggested access matches, you can %{create}.": "Wenn kein vorgeschlagener Zugangspunkt passt, können Sie %{create}.",
     "When the user asked for it": "Wann der Benutzer es beantragt hat",
+    "Where do people leave from to reach this climbing site?": "Von wo aus geht man zu diesem Klettergebiet?",
+    "Where do people leave from to reach this hut?": "Von wo aus geht man zu dieser Hütte?",
+    "Where does this route start?": "Wo beginnt diese Route?",
     "Which activities would you like to do?": "Welche Aktivitäten möchten Sie ausüben?",
     "Why did you choose this outing? When did you decide to engage. What influenced your decision (holiday time, long journey, hotel/hut bookings, time spent already in preparation, limited possibilities, etc.)?": "Erklären Sie bitte, warum Sie gerade diese Tour ausgewählt haben und wie wichtig das Erreichen des Zieles für Sie war. Berücksichtigen Sie dabei den Einfluss der verschiedenen Optionen vorher (Urlaubstage, lange Anreise, Unterkunftsbuchungen...), der bisher dazu nötigen Bemühungen, der Seltenheit der Gelegenheit usw.",
     "Why install it?": "Warum installieren?",
@@ -2633,6 +2659,7 @@
     "You are using a custom sort": "Sie verwenden eine benutzerdefinierte Sortierung",
     "You can check a link by hand: open it, then say whether it still leads to the right page. A check by hand counts for a year.": "Sie können einen Link manuell überprüfen: öffnen Sie ihn, geben Sie anschließend an, ob er weiterhin zur richtigen Seite führt. Eine manuelle Überprüfung ist ein Jahr lang gültig.",
     "You can choose to remain anonymous": "Sie können entscheiden, anonym zu bleiben",
+    "You can save without it.": "Sie können auch ohne speichern.",
     "You clipped a gate": "Ein Tor touchiert",
     "You have no activity nor area in your preferences.": "Sie haben weder Aktivitäten noch Gebiete in Ihren Einstellungen.",
     "You have to be authorized. Please contact administrators of the service if interested.": "Sie müssen autorisiert sein. Bitte kontaktieren Sie bei Interesse die Administratoren des Dienstes.",
@@ -2964,6 +2991,9 @@
     },
     "crampons_spring": {
       "glacier_gear_types": "Steigeisen im Frühling notwendig"
+    },
+    "create a new one": {
+      "access": "einen neuen erstellen"
     },
     "crevasse_fall": {
       "event_types": "Absturz in eine Spalte"
