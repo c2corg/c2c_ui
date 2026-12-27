@@ -69,9 +69,7 @@
           />
         </router-link>
         <p class="petzl-header" v-translate>This device is supported by the Petzl Foundation</p>
-        <a href="https://fondation.petzl.com" target="_blank" class="menu-brand has-text-centered logo-fondation-petzl">
-          <img src="@/assets/img/yeti/logo-fondation-petzl.jpg" alt="Fondation Petzl" />
-        </a>
+        <petzl-logo target="_blank" class="menu-brand has-text-centered logo-fondation-petzl" />
       </div>
     </div>
   </section>
@@ -107,17 +105,14 @@
   padding-left: 0;
 }
 
-/* the logo is a black picture on white: its background disappears once multiplied, or inverted then screened on the dark
-   box (as in YetiView and SeracView) */
 .logo-fondation-petzl {
   display: block;
   position: relative;
   min-height: 35%;
   width: 100%;
-  mix-blend-mode: multiply;
 }
 
-.logo-fondation-petzl img {
+.logo-fondation-petzl :deep(img) {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -173,10 +168,6 @@
     height: 50px;
     width: 100%;
   }
-
-  .logo-fondation-petzl img {
-    display: block;
-  }
 }
 
 .logo-itinevert .logo-itinevert-dark {
@@ -190,14 +181,6 @@
 
   html[data-theme='dark'] .logo-itinevert .logo-itinevert-dark {
     display: block;
-  }
-
-  html[data-theme='dark'] .logo-fondation-petzl {
-    mix-blend-mode: screen;
-
-    img {
-      filter: invert(1);
-    }
   }
 }
 </style>

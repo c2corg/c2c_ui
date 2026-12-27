@@ -9,13 +9,7 @@
             <h1 class="title is-2"><icon-xreport /> <span v-translate>SERAC</span></h1>
             <p class="subtitle is-4" v-translate>Let's make our feedbacks valuable</p>
           </div>
-          <a class="serac-logo" href="https://www.petzl.com/fondation/fondation-petzl?language=fr">
-            <picture>
-              <source srcset="@/assets/img/yeti/logo-fondation-petzl.webp" type="image/webp" />
-              <source srcset="@/assets/img/yeti/logo-fondation-petzl.avif" type="image/avif" />
-              <img src="@/assets/img/yeti/logo-fondation-petzl.jpg" alt="Fondation Petzl" width="90" height="73" />
-            </picture>
-          </a>
+          <petzl-logo class="serac-logo" />
         </div>
         <p v-translate>
           SERAC is a worldwide incidents and accidents database aiming at increasing safety in rock climbing and
@@ -301,21 +295,8 @@ const analyses = computed(() =>
   }
 }
 
-/* the logo is a black picture on white: its background disappears once multiplied, or inverted then screened on the dark
-   box (as in YetiView) */
 .serac-logo {
   flex-shrink: 0;
-  mix-blend-mode: multiply;
-}
-
-@media screen {
-  html[data-theme='dark'] .serac-logo {
-    mix-blend-mode: screen;
-
-    img {
-      filter: invert(1);
-    }
-  }
 }
 
 @media screen and (--c2c-mobile) {
