@@ -538,7 +538,7 @@ onBeforeUnmount(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: var(--c2c-size-6);
+  margin-bottom: 0.5rem;
 }
 
 .header-section .title {
@@ -568,8 +568,12 @@ onBeforeUnmount(() => {
   margin-left: 0.75rem;
 }
 
+/* the lines of the filters, evenly spaced */
 .filters {
-  margin-bottom: var(--c2c-size-6);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
 }
 
 .more-weeks {
@@ -585,7 +589,6 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 1rem;
-  margin-top: var(--c2c-size-7);
 }
 
 .area-label {
@@ -601,8 +604,7 @@ onBeforeUnmount(() => {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 1rem;
-  margin-top: var(--c2c-size-7);
+  gap: 0.5rem 1rem;
 }
 
 .text-filter {
@@ -614,7 +616,6 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
-  margin-top: var(--c2c-size-7);
 }
 
 .source-chip {
@@ -632,6 +633,11 @@ onBeforeUnmount(() => {
   margin-top: var(--c2c-size-6);
   margin-bottom: var(--c2c-size-7);
   border-bottom: solid var(--c2c-color-base-c2c) 2px;
+}
+
+/* the first day right under the filters */
+[data-test='day']:first-of-type .outing-date-header {
+  margin-top: 0;
 }
 
 .empty {
@@ -655,25 +661,13 @@ onBeforeUnmount(() => {
 }
 
 @media screen and (--c2c-mobile) {
-  /* the toggle of the map on the line of the title, the activities across the whole width under them */
-  .header-section {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    row-gap: 0.5rem;
-  }
-
+  /* the activities on the line of the title, the subtitle under it */
   .title-row {
-    display: contents;
+    column-gap: 0.75rem;
   }
 
-  .title-row > :not(.title-with-subtitle) {
-    grid-column: 1 / -1;
-    grid-row: 2;
-  }
-
-  .header-right {
-    grid-column: 2;
-    grid-row: 1;
+  .title-with-subtitle {
+    flex-direction: column;
   }
 }
 
