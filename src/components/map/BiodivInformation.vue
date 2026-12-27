@@ -32,11 +32,10 @@
         </span>
       </p>
 
-      <p v-if="aerial" class="biodiv-aerial">
-        <strong v-if="data.elevation != null">
-          {{ $gettext('Concerns flying: minimum overflight height') }} {{ data.elevation }}&nbsp;m
-        </strong>
-        <strong v-else v-translate>Concerns flying</strong>
+      <!-- its height of overflight, for the pilots: not "concerns flying", which an area of every practice would say
+           to the others too -->
+      <p v-if="aerial && data.elevation != null" class="biodiv-aerial">
+        <strong>{{ $gettext('Minimum overflight height:') }} {{ data.elevation }}&nbsp;m</strong>
       </p>
       <ul v-if="aerialRules.length" class="biodiv-aerial-rules">
         <li v-for="rule of aerialRules" :key="rule.code">{{ biodivRuleName(rule) }}</li>
