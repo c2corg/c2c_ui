@@ -129,17 +129,28 @@ const button = (wrapper: VueWrapper | DOMWrapper<Element>, text: string) =>
   wrapper.findAll('button').find((b) => b.text() === text);
 
 describe('MissingAccesses', () => {
+  const ranges = [
+    { document_id: 14, title: 'Vanoise', documents: 2 },
+    { document_id: 15, title: null, documents: 1 },
+  ];
   const list = async (documents: DocumentWithoutAccess[], total = documents.length) => {
-    api.moderator.getMissingAccesses.mockReturnValue(answer({ total, documents }));
+    api.moderator.getMissingAccesses.mockReturnValue(answer({ total, ranges, documents }));
     const wrapper = mount(MissingAccesses, { global: global() });
     await flushPromises();
     return wrapper;
   };
+  const areaOptions = (wrapper: VueWrapper) =>
+    wrapper.findAll('#missing-access-area option').map((option) => option.text());
+  const selectedArea = (wrapper: VueWrapper) =>
+    (wrapper.find('#missing-access-area').element as HTMLSelectElement).selectedOptions[0]?.text.trim();
   const lastCall = () => api.moderator.getMissingAccesses.mock.lastCall;
 
   it('has the format of the API', () => {
     const page = { total: 1, documents: [missing(1), missing(2, { activities: null, geometry: null, title: null })] };
     expect(missingAccessesPage.safeParse(page).success).toBe(true);
+    expect(missingAccessesPage.safeParse({ ...page, ranges }).success).toBe(true);
+    // the next pages
+    expect(missingAccessesPage.safeParse({ ...page, ranges: null }).success).toBe(true);
   });
 
   it('lists the routes, then the huts, with the filters in the address', async () => {
@@ -150,13 +161,11 @@ describe('MissingAccesses', () => {
 
     await wrapper.find('#missing-access-activity').setValue('hiking');
     await wrapper.find('#missing-access-status').setValue('1');
-    wrapper
-      .findComponent({ name: 'InputDocument' })
-      .vm.$emit('update:modelValue', { document_id: 14, locales: [{ title: 'Vanoise' }] });
+    await wrapper.find('#missing-access-area').setValue('14');
     await flushPromises();
     expect(lastCall()).toEqual([0, 30, { kind: 'routes', activity: 'hiking', area: 14, dismissed: true }]);
     expect(router.currentRoute.value.query).toEqual({ activity: 'hiking', area: '14', dismissed: '1' });
-    expect(wrapper.find('.area-filter .tag').text()).toBe('Vanoise');
+    expect(selectedArea(wrapper)).toBe('Vanoise (2)');
 
     // the huts have no activity
     await wrapper.find('.kind-huts').trigger('click');
@@ -184,8 +193,7 @@ describe('MissingAccesses', () => {
     await router.push('/moderation/missing-access?activity=slacklining&area=14&kind=nope');
     const wrapper = await list([missing(1)]);
     expect(lastCall()![2]).toEqual({ kind: 'routes', activity: '', area: 14, dismissed: false });
-    // named by the documents of the list
-    expect(wrapper.find('.area-filter .tag').text()).toBe('Vanoise');
+    expect(selectedArea(wrapper)).toBe('Vanoise (2)');
 
     await router.push('/moderation/missing-access');
     await flushPromises();
@@ -289,10 +297,34 @@ describe('MissingAccesses', () => {
     expect(button(wrapper, 'More')).toBeDefined();
   });
 
-  it('names the search of the area by its label', async () => {
+  it('lists the ranges of the documents, of the first page only', async () => {
+    const wrapper = await list([missing(1)], 2);
+    expect(areaOptions(wrapper)).toEqual(['All', 'Vanoise (2)', '#15 (1)']);
+
+    api.moderator.getMissingAccesses.mockReturnValue(answer({ total: 2, ranges: null, documents: [missing(2)] }));
+    await button(wrapper, 'More')!.trigger('click');
+    await flushPromises();
+    expect(areaOptions(wrapper)).toEqual(['All', 'Vanoise (2)', '#15 (1)']);
+  });
+
+  it('keeps the area chosen when the other filters have no document there', async () => {
     const wrapper = await list([missing(1)]);
-    const id = wrapper.findComponent({ name: 'InputDocument' }).props('inputId');
-    expect(wrapper.find('.area-filter label').attributes('for')).toBe(id);
+    await wrapper.find('#missing-access-area').setValue('14');
+    await flushPromises();
+
+    api.moderator.getMissingAccesses.mockReturnValue(answer({ total: 0, ranges: [], documents: [] }));
+    await wrapper.find('.kind-huts').trigger('click');
+    await flushPromises();
+    expect(lastCall()![2].area).toBe(14);
+    expect(areaOptions(wrapper)).toEqual(['All', 'Vanoise']);
+    expect(selectedArea(wrapper)).toBe('Vanoise');
+  });
+
+  it('names an area of the address that is not a range listed', async () => {
+    await router.push('/moderation/missing-access?area=16');
+    const area = { document_id: 16, title: 'Savoie', area_type: 'admin_limits' };
+    const wrapper = await list([missing(1, { areas: [area] })]);
+    expect(selectedArea(wrapper)).toBe('Savoie');
   });
 
   it('tries again after an error', async () => {

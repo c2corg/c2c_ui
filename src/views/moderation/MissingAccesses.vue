@@ -53,19 +53,18 @@
           </select>
         </div>
       </div>
-      <div class="column is-narrow area-filter">
-        <label class="label" for="missing-access-area" v-translate>Area</label>
-        <span v-if="filters.area" class="tag is-medium">
-          {{ areaTitle }}
-          <button type="button" class="delete is-small" :aria-label="$gettext('Remove')" @click="setArea(null)" />
-        </span>
-        <input-document
-          v-else
-          input-id="missing-access-area"
-          document-type="area"
-          :model-value="null"
-          @update:model-value="setArea"
-        />
+      <div class="column is-narrow">
+        <label class="label" for="missing-access-area" v-translate>Range</label>
+        <div class="select">
+          <select id="missing-access-area" v-model="filters.area">
+            <option value="">{{ $gettext('All') }}</option>
+            <!-- the area chosen stays in the list, also without documents left (or before the ranges are loaded) -->
+            <option v-if="filters.area && !areaListed" :value="filters.area">{{ areaTitle }}</option>
+            <option v-for="range of ranges" :key="range.document_id" :value="String(range.document_id)">
+              {{ range.title ?? '#' + range.document_id }} ({{ range.documents }})
+            </option>
+          </select>
+        </div>
       </div>
       <div class="column is-narrow">
         <label class="label" for="missing-access-status" v-translate>Status</label>
@@ -126,9 +125,8 @@ import MissingAccessItem from './MissingAccessItem.vue';
 import { ApiData } from '@/js/apis/BaseApi';
 import c2c from '@/js/apis/c2c';
 import type { MissingAccessKind } from '@/js/apis/c2c/ModeratorService';
-import type { DocumentWithoutAccess } from '@/js/apis/c2c/schemas';
+import type { DocumentWithoutAccess, RangeWithoutAccess } from '@/js/apis/c2c/schemas';
 import constants from '@/js/constants';
-import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
 const PAGE_SIZE = 30;
 
@@ -158,6 +156,19 @@ const filters = reactive<{ kind: MissingAccessKind; activity: string; area: stri
 
 const documents = ref<DocumentWithoutAccess[]>([]);
 const total = ref(0);
+// the ranges of the documents, for the area filter: those of the first page (all the filters but the area)
+const ranges = ref<RangeWithoutAccess[]>([]);
+// the titles of the ranges listed so far: the area chosen may not be in the list of the other filters
+const rangeTitles = new Map<string, string | null>();
+const areaListed = computed(() => ranges.value.some(({ document_id }) => String(document_id) === filters.area));
+const areaTitle = computed(() => {
+  const areas = documents.value.flatMap((document) => document.areas);
+  return (
+    rangeTitles.get(filters.area) ??
+    areas.find(({ document_id }) => String(document_id) === filters.area)?.title ??
+    '#' + filters.area
+  );
+});
 // the documents linked or dismissed (or listed again) here: they stay shown, to undo it, but have left the list of the
 // API, so the next page starts that many documents earlier
 const done = reactive(new Set<number>());
@@ -212,6 +223,10 @@ async function loadPage() {
       documents.value.push(...response.data.documents.filter((document) => !known.has(document.document_id)));
       // with those done here, that the API counts no more
       total.value = response.data.total + done.size;
+      if (response.data.ranges) {
+        response.data.ranges.forEach(({ document_id, title }) => rangeTitles.set(String(document_id), title));
+        ranges.value = response.data.ranges;
+      }
       return response;
     }
   }
@@ -254,26 +269,4 @@ watch(
 function setKind(kind: MissingAccessKind) {
   Object.assign(filters, { kind, activity: '' });
 }
-
-// the area chosen; after a page load, only its id is known until a document of the list gives its title
-const area = shallowRef<{ id: string; title: string } | null>(null);
-const areaTitle = computed(() => {
-  if (area.value?.id === filters.area) {
-    return area.value.title;
-  }
-  const areas = documents.value.flatMap((document) => document.areas);
-  return areas.find(({ document_id }) => String(document_id) === filters.area)?.title ?? '#' + filters.area;
-});
-
-function setArea(chosen: C2cDocument | null) {
-  const id = chosen ? String(chosen.document_id) : '';
-  area.value = chosen && { id, title: chosen.locales?.[0]?.title ?? '#' + id };
-  filters.area = id;
-}
 </script>
-
-<style scoped>
-.area-filter {
-  min-width: 16rem;
-}
-</style>

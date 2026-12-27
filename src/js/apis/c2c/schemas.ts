@@ -781,8 +781,19 @@ const documentWithoutAccess = z.object({
 
 export type DocumentWithoutAccess = z.input<typeof documentWithoutAccess>;
 
+const rangeWithoutAccess = z.object({
+  document_id: z.number(),
+  title: z.nullable(z.string()),
+  documents: z.number(),
+});
+
+export type RangeWithoutAccess = z.input<typeof rangeWithoutAccess>;
+
 export const missingAccessesPage = z.object({
   total: z.number(),
+  // on the first page: the ranges of these documents (the filters but the area), the most first (missing from an older
+  // API)
+  ranges: z.nullish(z.array(rangeWithoutAccess)),
   documents: z.array(documentWithoutAccess),
 });
 
