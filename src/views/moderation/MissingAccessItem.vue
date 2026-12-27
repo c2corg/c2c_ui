@@ -113,11 +113,12 @@
         <p class="is-size-7">
           {{ $gettext('No track of the outings starts or ends within 1 km of an access. See where they start:') }}
         </p>
-        <ul class="is-size-7">
+        <ul class="is-size-7 outings">
           <li v-for="outing of tracksWithoutAccess" :key="outing.document_id">
             <router-link :to="documentRoute('o', outing.document_id)" target="_blank">
               {{ outing.title || '#' + outing.document_id }}
             </router-link>
+            <span v-if="outing.date_start" class="outing-date"> · {{ outingDates(outing) }}</span>
           </li>
         </ul>
         <add-link
@@ -264,7 +265,7 @@ const props = defineProps<{ document: DocumentWithoutAccess }>();
 // again
 const emit = defineEmits<{ saving: [saved: Promise<unknown>]; done: []; undone: [] }>();
 
-const { $documentUtils, $gettext, $ngettext } = useGlobalProperties();
+const { $dateUtils, $documentUtils, $gettext, $ngettext } = useGlobalProperties();
 const { letterToDocumentType } = constants;
 
 const uses = computed(() => {
@@ -301,6 +302,13 @@ const hiddenCount = computed(() => {
 
 // no track of its outings is near an access
 const tracksWithoutAccess = computed(() => props.document.outings_without_access ?? []);
+
+/** The day of an outing, or its first and last ones */
+function outingDates({ date_start, date_end }: (typeof tracksWithoutAccess.value)[number]) {
+  return date_end && date_end !== date_start
+    ? $dateUtils.toLocalizedRange(date_start, date_end)
+    : $dateUtils.toLocalizedString(date_start, 'll');
+}
 
 const linked = reactive(new Set<number>());
 // linked by someone else meanwhile: not for this card to undo
@@ -491,6 +499,11 @@ const mapDocuments = computed(() => {
   border-radius: var(--c2c-radius);
   background: var(--app-accent-background);
   color: var(--c2c-text);
+}
+
+.outings {
+  padding-left: 1.5em;
+  list-style: disc outside;
 }
 
 /* the same width to link and to undo: the button stays under the pointer */

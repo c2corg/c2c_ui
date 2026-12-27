@@ -762,7 +762,17 @@ const documentWithoutAccess = z.object({
   geometry: z.nullable(accessPoint),
   suggestions: z.array(suggestedAccess),
   // the last outings with a track, when none is near an access: one may need to be created (missing from an older API)
-  outings_without_access: z.optional(z.array(z.object({ document_id: z.number(), title: z.nullable(z.string()) }))),
+  outings_without_access: z.optional(
+    z.array(
+      z.object({
+        document_id: z.number(),
+        title: z.nullable(z.string()),
+        // missing from an older API
+        date_start: z.optional(z.string()),
+        date_end: z.optional(z.string()),
+      })
+    )
+  ),
   // told to need no access
   dismissed: z.nullable(
     z.object({ reason: z.nullable(z.string()), by: z.nullable(deletedDocumentUser), at: z.string() })
