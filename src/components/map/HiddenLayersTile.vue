@@ -22,13 +22,13 @@ defineProps<{
   font: inherit;
   font-size: 0.85em;
   color: inherit;
-  background: var(--overlay-chip-background, rgba(255, 255, 255, 0.18));
+  background: var(--overlay-chip-background, color-mix(in srgb, currentcolor 18%, transparent));
   border: 1px dashed currentcolor;
   border-radius: 5px;
   cursor: pointer;
 
   &:hover {
-    background: var(--overlay-chip-background-hover, rgba(255, 255, 255, 0.3));
+    background: var(--overlay-chip-background-hover, color-mix(in srgb, currentcolor 30%, transparent));
   }
 }
 </style>
