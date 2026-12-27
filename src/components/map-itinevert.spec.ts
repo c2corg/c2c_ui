@@ -198,13 +198,10 @@ describe('BiodivInformation', () => {
     });
 
     it('shows the minimum overflight height of an area that concerns flying', () => {
-      expect(mountArea({ practices: [3, 1], elevation: 300 }).find('.biodiv-aerial').text()).toBe(
-        'Minimum overflight height: 300 m'
-      );
+      const height = (data: Record<string, unknown>) => mountArea(data).find('.biodiv-aerial').text();
+      expect(height({ practices: [3, 1], elevation: 300 })).toBe('Minimum overflight height: 300 m');
       // a height of 0 m is a height
-      expect(mountArea({ practices: [3], elevation: 0 }).find('.biodiv-aerial').text()).toBe(
-        'Minimum overflight height: 0 m'
-      );
+      expect(height({ practices: [3], elevation: 0 })).toBe('Minimum overflight height: 0 m');
     });
 
     it('does not say an area concerns flying only: one of every practice concerns the others too', () => {
@@ -212,7 +209,8 @@ describe('BiodivInformation', () => {
       const everyPractice = mountArea({ practices: [1, 2, 3, 5, 6], elevation: null });
       expect(everyPractice.find('.biodiv-aerial').exists()).toBe(false);
       expect(everyPractice.text()).not.toContain('flying');
-      expect(mountArea({ practices: [3] }).find('.biodiv-aerial').exists()).toBe(false);
+      const withoutHeight = mountArea({ practices: [3] });
+      expect(withoutHeight.find('.biodiv-aerial').exists()).toBe(false);
     });
 
     it('shows no height for the other areas, or without practices', () => {
