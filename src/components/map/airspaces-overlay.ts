@@ -1,7 +1,7 @@
 // The airspaces of openAIP (airspaces.ts): the vector tiles of the API under the lines of the documents, a light fill
 // and an outline in the colour of their family, and a card of those under a click, in the sheet of the map as that of a
 // sensitive area (it hides neither the airspaces nor the map, on a phone either). Off by default; offered on the maps
-// of paragliding, the outings and /map (the `airspaces-overlay` of C2cMap); whether they are shown is kept by the Yetix
+// of the documents, the lists and /map (the `airspaces-overlay` of C2cMap); whether they are shown is kept by the Yetix
 // store, as for the other overlays of the panel (default-overlays.ts)
 import type { Map as MapLibreMap, MapGeoJSONFeature, MapMouseEvent } from 'maplibre-gl';
 import { watch } from 'vue';

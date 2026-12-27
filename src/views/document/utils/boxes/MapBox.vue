@@ -26,7 +26,7 @@
           ref="mapInstance"
           :documents="new Array(document)"
           :snow-overlays="snowOverlays"
-          :airspaces-overlay="airspacesOverlay"
+          airspaces-overlay
           :check-protection-areas="['r', 'w', 'o', 'x', 'i'].includes(document.type!)"
           :protection-areas-by-default="['r', 'w', 'o'].includes(document.type!)"
           :tracks-filters="overlayFilters.outing"
@@ -134,12 +134,6 @@ const { documentType } = useDocumentType(props);
 // the avalanches, the bulletins and the ski routes: for a route or an outing of winter
 const snowOverlays = computed(
   () => ['r', 'o'].includes(props.document.type!) && hasWinterActivity(props.document.activities)
-);
-// the airspaces of openAIP: for a document of paragliding, a take-off or a landing
-const airspacesOverlay = computed(
-  () =>
-    !!props.document.activities?.includes('paragliding') ||
-    ['paragliding_takeoff', 'paragliding_landing'].includes(props.document.waypoint_type ?? '')
 );
 // the "Tracks" and "Routes" overlays of the map show what is linked to the document
 const overlayFilters = computed(() => documentOverlayFilters(props.document));
