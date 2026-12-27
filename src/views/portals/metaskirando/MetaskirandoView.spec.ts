@@ -36,6 +36,12 @@ const answer = (items = [c2cOuting(), partnerOuting(), partnerOuting({ id: 'gull
   sources,
 });
 
+// the page searches a moment after the last activity chosen
+const afterDelay = async () => {
+  await new Promise((resolve) => setTimeout(resolve, 350));
+  await flushPromises();
+};
+
 // unmounted after each test: a page left mounted would also react to the route of the next one
 const mounted: { unmount(): void }[] = [];
 const mountView = () => {
@@ -211,9 +217,10 @@ describe('MetaskirandoView', () => {
     await flushPromises();
     getAll.mockClear();
 
-    const activity = wrapper.findComponent({ name: 'InputActivity' });
+    const activity = wrapper.findComponent({ name: 'ActivityPicker' });
+    activity.vm.$emit('update:modelValue', ['hiking']);
     activity.vm.$emit('update:modelValue', ['skitouring', 'hiking']);
-    await flushPromises();
+    await afterDelay();
 
     expect(usePartnerOutingsStore().filters.activities).toEqual(['skitouring', 'hiking']);
     expect(replace).toHaveBeenCalledWith({ query: { act: 'skitouring,hiking' } });
@@ -316,8 +323,8 @@ describe('MetaskirandoView', () => {
       route.query = { steep: '1', sources: 'c2c', q: 'x' };
       const wrapper = mountView();
       await flushPromises();
-      wrapper.findComponent({ name: 'InputActivity' }).vm.$emit('update:modelValue', ['hiking']);
-      await flushPromises();
+      wrapper.findComponent({ name: 'ActivityPicker' }).vm.$emit('update:modelValue', ['hiking']);
+      await afterDelay();
       expect(replace).toHaveBeenLastCalledWith({ query: { act: 'hiking', steep: '1', sources: 'c2c', q: 'x' } });
     });
 
@@ -580,8 +587,8 @@ describe('MetaskirandoView', () => {
       expect(mapOf(wrapper).props('initialExtent')).toEqual([10, 20, 30, 40]);
 
       // another filter keeps the extent and the layer of the map
-      wrapper.findComponent({ name: 'InputActivity' }).vm.$emit('update:modelValue', ['hiking']);
-      await flushPromises();
+      wrapper.findComponent({ name: 'ActivityPicker' }).vm.$emit('update:modelValue', ['hiking']);
+      await afterDelay();
       expect(replace).toHaveBeenLastCalledWith({ query: { layer: 'ign', act: 'hiking', bbox: '10,20,30,40' } });
 
       // a change of the layer alone is no search

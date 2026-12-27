@@ -13,7 +13,7 @@
             </h1>
             <p class="subtitle is-6">{{ $gettext('Outings from other sites') }}</p>
           </div>
-          <input-activity v-model="activities" @update:model-value="onFilter" />
+          <activity-picker v-model="activities" @update:model-value="onActivities" />
         </div>
         <span class="is-flex header-right">
           <display-mode-switch
@@ -239,6 +239,7 @@ import {
 import { outingConditions } from './outing-conditions';
 import { markersOf } from './partner-outings-map';
 
+import ActivityPicker from '@/components/generics/inputs/ActivityPicker.vue';
 import { MAP_URL_KEYS, VIEW_URL_KEY } from '@/components/map/map-url-keys';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
@@ -461,6 +462,7 @@ function syncFromRoute(defaults: Awaited<ReturnType<typeof loadDefaultAreas>> | 
   if (store.filters.bbox) {
     initialExtent.value = store.filters.bbox;
   }
+  clearTimeout(activitiesTimer);
   activities.value = [...store.filters.activities];
   loadAreas();
   return reload();
@@ -468,6 +470,7 @@ function syncFromRoute(defaults: Awaited<ReturnType<typeof loadDefaultAreas>> | 
 
 // a filter changed: the query follows (a list can be shared), and the outings load again
 function onFilter() {
+  clearTimeout(activitiesTimer);
   pageEpoch++;
   store.filters = {
     areas: areas.value.map((area) => area.document_id!),
@@ -479,6 +482,14 @@ function onFilter() {
   };
   writeQuery();
   return reload();
+}
+
+// several activities are often chosen in a row: one request for them
+let activitiesTimer: ReturnType<typeof setTimeout> | undefined;
+function onActivities() {
+  pageEpoch++;
+  clearTimeout(activitiesTimer);
+  activitiesTimer = setTimeout(onFilter, 300);
 }
 
 // the back button, or a link: only when the query is not the one of the filters
@@ -511,6 +522,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   mounted = false;
+  clearTimeout(activitiesTimer);
   store.leave();
   pageEpoch++;
 });
