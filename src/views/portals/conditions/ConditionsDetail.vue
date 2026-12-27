@@ -105,9 +105,7 @@
 
       <section v-if="stationList && stationsShown" class="stations" data-test="stations">
         <h3 class="title is-6 mb-2">{{ $gettext('Weather stations') }}</h3>
-        <p v-if="stationList.loading.value" role="status">
-          <fa-icon icon="spinner" spin /> {{ $gettext('Loading...') }}
-        </p>
+        <loading-animation v-if="stationList.loading.value" small />
         <p v-else-if="stationList.failed.value" role="alert">
           {{ $gettext('The weather stations are not available for now.') }}
           <button type="button" class="button is-small ml-2" @click="stationList.load">

@@ -6,6 +6,7 @@ import { createMemoryHistory, createRouter, type Router } from 'vue-router';
 import MissingAccessItem from './MissingAccessItem.vue';
 import MissingAccesses from './MissingAccesses.vue';
 
+import LoadingAnimation from '@/components/generics/LoadingAnimation.vue';
 import TranslatedParts from '@/components/generics/TranslatedParts.vue';
 import AddLink from '@/components/generics/links/AddLink.vue';
 import { ApiData } from '@/js/apis/BaseApi';
@@ -93,7 +94,7 @@ beforeEach(async () => {
 
 const global = () => ({
   plugins: [router, documentUtils],
-  components: { TranslatedParts, AddLink },
+  components: { LoadingAnimation, TranslatedParts, AddLink },
   stubs: {
     FaIcon: true,
     IconDocument: true,
@@ -173,6 +174,20 @@ describe('MissingAccesses', () => {
     expect(lastCall()![2]).toEqual({ kind: 'huts', activity: '', area: 14, dismissed: true });
     expect(router.currentRoute.value.query).toEqual({ kind: 'huts', area: '14', dismissed: '1' });
     expect(wrapper.find('#missing-access-activity').exists()).toBe(false);
+  });
+
+  it('shows the loading animation until the first page is there', async () => {
+    let respond: (response: unknown) => void = () => undefined;
+    api.moderator.getMissingAccesses.mockReturnValue(
+      new ApiData(new Promise((resolve) => (respond = resolve)) as never)
+    );
+    const wrapper = mount(MissingAccesses, { global: global() });
+    await flushPromises();
+    expect(wrapper.findComponent(LoadingAnimation).exists()).toBe(true);
+
+    respond({ data: { total: 1, ranges, documents: [missing(1)] } });
+    await flushPromises();
+    expect(wrapper.findComponent(LoadingAnimation).exists()).toBe(false);
   });
 
   it('lists the climbing sites, without activity', async () => {

@@ -1,6 +1,6 @@
 <template>
   <div class="document-text is-size-7">
-    <p v-if="state === 'loading'" class="has-text-grey" role="status" v-translate>Loading...</p>
+    <loading-animation v-if="state === 'loading'" small />
     <template v-else-if="text">
       <div ref="box" class="text" :class="{ 'is-clamped': !expanded, 'is-faded': !expanded && isLong }">
         <div ref="content" class="text-content" :lang="text.lang"><markdown :content="text.html" /></div>

@@ -18,7 +18,7 @@
       </div>
     </dl>
 
-    <p v-if="loading" role="status"><fa-icon icon="spinner" spin /> {{ $gettext('Loading...') }}</p>
+    <loading-animation v-if="loading" small />
     <div v-else-if="failed" role="alert">
       <p>{{ $gettext('The observations of this station could not be loaded.') }}</p>
       <button type="button" class="button is-small" @click="load">{{ $gettext('Retry') }}</button>
