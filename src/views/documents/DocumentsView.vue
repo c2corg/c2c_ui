@@ -161,7 +161,7 @@
           :routes-filters="overlayFilters.route"
           :overlay-scope="listOverlayScope(documentType)"
           :snow-overlays="snowOverlays"
-          :airspaces-overlay="airspacesOverlay"
+          airspaces-overlay
           sync-url
           @highlight-document="highlightedDocument = $event ?? undefined"
           :show-filter-control="showResults"
@@ -279,11 +279,6 @@ const searchKey = computed(() => JSON.stringify([route.path, searchQuery.value, 
 
 // the avalanches, the bulletins and the ski routes: for a list filtered on an activity of winter
 const snowOverlays = computed(() => hasWinterActivity(String(route.query.act ?? '').split(',')));
-// the airspaces of openAIP: for the outings, and a list filtered on paragliding
-const airspacesOverlay = computed(() => {
-  const activities = String(route.query.act ?? '').split(',');
-  return documentType.value === 'outing' || activities.includes('paragliding');
-});
 // the "Tracks" and "Routes" overlays of the map follow the search
 const overlayFilters = computed(() => searchOverlayFilters(documentType.value, route.query));
 

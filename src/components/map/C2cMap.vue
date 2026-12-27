@@ -1066,7 +1066,7 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
-  // on: a map of paragliding, of the outings or /map, which offers the airspaces of openAIP (airspaces-overlay.ts), off
+  // on: a map of a document, of a list or /map, which offers the airspaces of openAIP (airspaces-overlay.ts), off
   // until the user shows them. Not offered, they are neither drawn, fetched, clickable nor written in the URL
   airspacesOverlay: {
     type: Boolean,
