@@ -66,8 +66,7 @@ function needsAccess(document: C2cDocument) {
   );
 }
 
-// where the document starts: the first point of its track, or its point. To about 10 m: the address of the request is
-// in the logs of the API, and a track can start at the home of its author
+// where the document starts, in longitude and latitude: the first point of its track, or its point
 function positionOf(document: C2cDocument): [number, number] | null {
   const { geom_detail: detail, geom } = document.geometry ?? {};
   try {
@@ -76,7 +75,7 @@ function positionOf(document: C2cDocument): [number, number] | null {
       (geom && (JSON.parse(geom) as { coordinates: number[] }).coordinates);
     if (start) {
       const [lon, lat] = toLonLat(start);
-      return [Number(lon.toFixed(4)), Number(lat.toFixed(4))];
+      return [lon, lat];
     }
   } catch {
     // no geometry to read: as without one

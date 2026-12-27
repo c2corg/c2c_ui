@@ -23,6 +23,9 @@ vi.mock('@/stores/app-settings', () => ({ useAppSettingsStore: () => settings })
 
 const geom = '{"type": "Point", "coordinates": [635956, 5723604]}';
 
+// the same in longitude and latitude
+const START = [expect.closeTo(5.71289, 5), expect.closeTo(45.64476, 5)];
+
 const suggested = (id: number, extra: Partial<SuggestedAccess> = {}): SuggestedAccess => ({
   document_id: id,
   title: 'Access ' + id,
@@ -105,8 +108,8 @@ describe('the accesses suggested in the route form', () => {
     answer([suggested(101, { outings: 2 }), suggested(102), suggested(103), suggested(104)]);
     const { wrapper } = await open();
 
-    // rounded to about 10 m, and the route saved
-    expect(lastRequest()).toEqual({ position: [5.7129, 45.6448], waypoints: [5], route: 1 });
+    // from its point, and the route saved
+    expect(lastRequest()).toEqual({ position: START, waypoints: [5], route: 1 });
     expect(wrapper.findAll('.row')).toHaveLength(3);
     expect(wrapper.find('.row').text()).toContain('The tracks of 2 outings start or end nearby');
     expect(wrapper.find('.row').text()).toContain('1200 m · 1.2 km · good service');
@@ -184,7 +187,7 @@ describe('the accesses suggested in the route form', () => {
     const track = (x: number) => `{"type": "LineString", "coordinates": [[${x}, 5723604, 900], [700000, 5723604]]}`;
     document.value!.geometry!.geom_detail = track(635956);
     await flushPromises();
-    expect(lastRequest()).toEqual({ position: [5.7129, 45.6448], waypoints: [], route: undefined });
+    expect(lastRequest()).toEqual({ position: START, waypoints: [], route: undefined });
     expect(wrapper.findAll('.row')).toHaveLength(1);
 
     for (const x of [640000, 650000]) {
@@ -194,7 +197,7 @@ describe('the accesses suggested in the route form', () => {
     expect(api.getAccessSuggestions).toHaveBeenCalledTimes(1);
     vi.advanceTimersByTime(PAUSE_MS);
     expect(api.getAccessSuggestions).toHaveBeenCalledTimes(2);
-    expect(lastRequest().position[0]).toBe(5.839);
+    expect(lastRequest().position[0]).toBeCloseTo(5.839, 3);
   });
 
   it('offers the search when nothing is near, and a retry when the API does not answer', async () => {
