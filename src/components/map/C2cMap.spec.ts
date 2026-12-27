@@ -3351,11 +3351,33 @@ describe('C2cMap', () => {
       map.fire('moveend');
       await flushPromises();
     };
+    // the greyed out ones are behind a tile of their row
+    const showHidden = async (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) => {
+      for (const tile of wrapper.findAll('.hidden-layers-tile[aria-expanded="false"]')) await tile.trigger('click');
+    };
     // the layer chosen in a test is stored: not for the next one
     afterEach(() => window.localStorage.removeItem('DocumentMap.preferences'));
 
+    it('leave their row for one tile, which shows them again', async () => {
+      const { wrapper } = await mountMap();
+      const tile = () => wrapper.find('.hidden-layers-tile');
+      const all = () => buttons(wrapper).map((button) => button.text());
+      expect(tile().text()).toBe('7 hidden');
+      expect(all()).not.toContain('ICGC raster (ca)');
+
+      await tile().trigger('click');
+      expect(tile().text()).toBe('Show less');
+      expect(tile().attributes('aria-expanded')).toBe('true');
+      expect(all()).toContain('ICGC raster (ca)');
+
+      await tile().trigger('click');
+      expect(all()).not.toContain('ICGC raster (ca)');
+      wrapper.unmount();
+    });
+
     it('are greyed out, still a choice, the world layers and the layer shown never', async () => {
       const { wrapper, map } = await mountMap();
+      await showHidden(wrapper);
       // the Mont Blanc: France and Switzerland near, not Spain, Catalonia, Austria nor Great Britain
       expect(outsideTitles(wrapper)).toEqual([
         'IGN raster (es)',
@@ -3375,6 +3397,7 @@ describe('C2cMap', () => {
 
       // Barcelona: Spain and Catalonia, France is too far
       await moveTo(map, [2.0, 41.3, 2.3, 41.5]);
+      await showHidden(wrapper);
       expect(outsideTitles(wrapper)).toEqual([
         'IGN maps',
         'IGN ortho',
@@ -3404,6 +3427,7 @@ describe('C2cMap', () => {
       const { wrapper, map } = await mountMap();
       // Réunion
       await moveTo(map, [55.4, -21.2, 55.6, -21.0]);
+      await showHidden(wrapper);
       expect(outsideTitles(wrapper)).not.toContain('IGN maps');
       expect(outsideTitles(wrapper)).toContain('SwissTopo');
       wrapper.unmount();
@@ -3427,6 +3451,7 @@ describe('C2cMap', () => {
 
       await buttons(wrapper)[0].trigger('click');
       expect(selectedTitles(wrapper)[0]).toBe('OpenTopoMap');
+      await showHidden(wrapper);
       expect(outsideTitles(wrapper)).toEqual(['SwissTopo']);
 
       // back near Switzerland
@@ -3444,6 +3469,7 @@ describe('C2cMap', () => {
 
       // the center in Switzerland, the extent down to the Pyrenees
       await moveTo(map, [2, 44, 12, 49.4]);
+      await showHidden(wrapper);
       expect(outsideTitles(wrapper)).toContain('IGN ortho (es)');
       expect(outsideTitles(wrapper)).not.toContain('SwissTopo ortho');
       expect(outsideTitles(wrapper)).not.toContain('Sentinel-2');

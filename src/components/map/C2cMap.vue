@@ -261,7 +261,7 @@
                 </label>
               </header>
               <layer-row>
-                <template v-for="layer of is3d ? baseLayers3d : online ? panelBaseLayers : offlineBaseLayers">
+                <template v-for="layer of shownBases">
                   <camp-topo-tile
                     v-if="layer.title === CAMPTOPO_TITLE"
                     :key="layer.title"
@@ -284,6 +284,12 @@
                     @click="chooseBase(layer.title)"
                   />
                 </template>
+                <hidden-layers-tile
+                  v-if="outsideBases.length"
+                  :count="outsideBases.length"
+                  :expanded="showOutsideBases"
+                  @click="showOutsideBases = !showOutsideBases"
+                />
               </layer-row>
             </template>
             <!-- no tiles without a network for the other layers, nor for the overlays: not offered -->
@@ -291,7 +297,7 @@
               <header v-translate>Slopes</header>
               <layer-row>
                 <layer-button
-                  v-for="layer of shownSlopeButtons"
+                  v-for="layer of rowSlopes"
                   :key="layer.title"
                   :layer="layer"
                   :selected="slopes.includes(layer.title)"
@@ -300,6 +306,12 @@
                   title-context="Map slopes layer"
                   @click="toggleSlope(layer.title)"
                   @update:opacity="slopesOpacity = { ...slopesOpacity, [layer.title]: $event }"
+                />
+                <hidden-layers-tile
+                  v-if="outsideSlopes.length"
+                  :count="outsideSlopes.length"
+                  :expanded="showOutsideSlopes"
+                  @click="showOutsideSlopes = !showOutsideSlopes"
                 />
               </layer-row>
             </template>
@@ -740,6 +752,7 @@ import BiodivInformation from './BiodivInformation.vue';
 import CampTopoFeatureSheet from './CampTopoFeatureSheet.vue';
 import CampTopoTile from './CampTopoTile.vue';
 import DocumentSheet from './DocumentSheet.vue';
+import HiddenLayersTile from './HiddenLayersTile.vue';
 import LayerButton from './LayerButton.vue';
 import LayerRow from './LayerRow.vue';
 import MapDocumentSheet from './MapDocumentSheet.vue';
@@ -1609,6 +1622,23 @@ function appliesHere(layer: MapLayer): boolean {
   return !place || layerCovers(layer, place);
 }
 
+// the layers with no tiles where the map is leave their row for one tile (HiddenLayersTile), the one shown excepted
+const showOutsideBases = ref(false);
+const showOutsideSlopes = ref(false);
+const rowBases = computed(() => (is3d.value ? baseLayers3d : online.value ? panelBaseLayers : offlineBaseLayers.value));
+const outsideBases = computed(() =>
+  rowBases.value.filter((layer) => {
+    const selected =
+      layer.title === CAMPTOPO_TITLE
+        ? campTopoSelected.value
+        : layer.title === (is3d.value ? base3d.value : shownBase.value);
+    return !selected && !appliesHere(layer);
+  })
+);
+const shownBases = computed(() =>
+  showOutsideBases.value ? rowBases.value : rowBases.value.filter((layer) => !outsideBases.value.includes(layer))
+);
+
 // the slope layers the legend has a bar for; none in the flyover, which shows none (showLayers)
 const legendSlopes = computed(() =>
   flyover.value ? [] : mapSlopeLayers.filter((layer) => shownSlopes.value.includes(layer.title))
@@ -2231,6 +2261,14 @@ function showLayers() {
 // offline, the slopes downloaded only
 const shownSlopeButtons = computed(() =>
   online.value ? mapSlopeLayers : mapSlopeLayers.filter((layer) => downloadedLayers.value.has(layer.title))
+);
+const outsideSlopes = computed(() =>
+  shownSlopeButtons.value.filter((layer) => !slopes.value.includes(layer.title) && !appliesHere(layer))
+);
+const rowSlopes = computed(() =>
+  showOutsideSlopes.value
+    ? shownSlopeButtons.value
+    : shownSlopeButtons.value.filter((layer) => !outsideSlopes.value.includes(layer))
 );
 
 // a flat vector map has no relief drawn: our shading goes on with it, and off when it was put on for it alone
