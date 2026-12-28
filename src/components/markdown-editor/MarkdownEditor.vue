@@ -225,7 +225,8 @@
         @paste="onPaste"
         @focus="onTextareaFocus"
         @blur="onTextareaBlur"
-        @pointerdown="onTextareaPointerdown"
+        @touchstart.passive="onTextareaTouchstart"
+        @touchend="onTextareaTouchend"
         @click="onTextareaClick"
         @keydown="onTextareaKeydown"
         @keyup="onTextareaKeyup"
@@ -250,7 +251,7 @@
         >{{ text.slice(listSelected.end) }}
       </div>
 
-      <!-- clicked or Alt+Enter on underlined words: what they would link to. On a phone, a bar above the keyboard -->
+      <!-- clicked or Alt+Enter on underlined words: what they would link to. On a phone, a bar at the bottom -->
       <div
         v-if="card"
         ref="cardElement"
@@ -490,7 +491,6 @@ onBeforeUnmount(() => {
   closeList();
   clearTimeout(listAnnouncement);
   stopOutsideWatch();
-  lateChecks.forEach(clearTimeout);
   resizeObserver?.disconnect();
   window.visualViewport?.removeEventListener('resize', placeBar);
   window.visualViewport?.removeEventListener('scroll', placeBar);
@@ -667,9 +667,17 @@ function targetDetails(suggestion: EditorSuggestion): string {
   return [elevation, range].filter(Boolean).join(' · ');
 }
 
-// the text from start to end becomes `written`, kept in the undo history of the browser where it can
-function replaceText(start: number, end: number, written: string) {
+// the text from start to end becomes `written`, kept in the undo history of the browser where it can; without the focus
+// when the keyboard of a phone has to stay closed
+function replaceText(start: number, end: number, written: string, withoutFocus = false) {
   const area = textarea.value!;
+  if (withoutFocus) {
+    const { scrollTop } = area;
+    area.setRangeText(written, start, end, 'end');
+    area.scrollTop = scrollTop;
+    onInput();
+    return;
+  }
   area.focus();
   area.setSelectionRange(start, end);
   let inserted = false;
@@ -705,13 +713,13 @@ function announceLinked(title: string) {
   );
 }
 
-function linkSuggestion(suggestion: EditorSuggestion) {
+function linkSuggestion(suggestion: EditorSuggestion, withoutFocus = false) {
   if (!stillThere(suggestion)) {
     linkSuggestions!.drop(suggestion);
     return;
   }
   linkSuggestions!.drop(suggestion);
-  replaceText(suggestion.start, suggestion.end, wikiLinkFor(suggestion.target, suggestion.matched));
+  replaceText(suggestion.start, suggestion.end, wikiLinkFor(suggestion.target, suggestion.matched), withoutFocus);
   announceLinked(targetTitle(suggestion));
 }
 
@@ -726,6 +734,7 @@ function showSuggestion(suggestion: EditorSuggestion) {
 let changing: EditorSuggestion | null = null;
 let changingText = '';
 let changingSteps: string[] = [];
+let changingWithoutFocus = false;
 
 function followChanges(suggestion: EditorSuggestion): EditorSuggestion | undefined {
   const texts = [changingText, ...changingSteps, textarea.value!.value];
@@ -736,12 +745,13 @@ function followChanges(suggestion: EditorSuggestion): EditorSuggestion | undefin
   return moved;
 }
 
-function changeSuggestion(suggestion: EditorSuggestion) {
+function changeSuggestion(suggestion: EditorSuggestion, withoutFocus = false) {
   if (!stillThere(suggestion)) {
     linkSuggestions!.drop(suggestion);
     return;
   }
   changing = suggestion;
+  changingWithoutFocus = withoutFocus;
   changingText = textarea.value!.value;
   changingSteps = [];
   linkWindow.value!.showChange(changingText, suggestion);
@@ -773,7 +783,7 @@ const overlayTextParts = computed(() =>
 );
 const overlayStyle = ref<Record<string, string>>({});
 
-// a phone: a bar above the keyboard rather than a card the keyboard would hide
+// a phone: a bar at the bottom of the screen (above the keyboard, if open) rather than a card the keyboard would hide
 const isPhone = ref(false);
 // a narrow screen, or a touch one (a phone in landscape, a tablet): an on-screen keyboard
 const PHONE_QUERY = '(max-width: 599px), (pointer: coarse)';
@@ -801,15 +811,10 @@ function onUnderlinesSwitch(event: Event) {
   }
 }
 
-// the tap which focuses the text: a phone may put the caret where it was tapped after the click or the focus (its
-// keyboard opening), in either order: looked at again a little later, as long as no card is open
-let tappedAt = 0;
-let focusedAt = 0;
-const FRESH_MS = 800;
-let lateChecks: ReturnType<typeof setTimeout>[] = [];
-
 // the card of a suggestion: its place under its words
 const card = ref<EditorSuggestion | null>(null);
+// opened by a tap, the keyboard closed: linking its words does not open it
+let cardByTouch = false;
 const cardStyle = ref<Record<string, string>>({});
 const barStyle = ref<Record<string, string>>({});
 
@@ -879,11 +884,11 @@ function stopOutsideWatch() {
   document.removeEventListener('focusin', onOutside, true);
 }
 
-function openCard(suggestion: EditorSuggestion, byKeyboard: boolean) {
+function openCard(suggestion: EditorSuggestion, by: 'click' | 'touch' | 'keyboard') {
   closeList();
+  cardByTouch = by === 'touch';
   isPhone.value = typeof window.matchMedia === 'function' && window.matchMedia(PHONE_QUERY).matches;
   card.value = suggestion;
-  lateChecks.forEach(clearTimeout);
   stopOutsideWatch();
   document.addEventListener('pointerdown', onOutside, true);
   document.addEventListener('focusin', onOutside, true);
@@ -891,13 +896,13 @@ function openCard(suggestion: EditorSuggestion, byKeyboard: boolean) {
     placeCard();
     placeBar();
     followTheKeyboard();
-    if (byKeyboard) {
+    if (by === 'keyboard') {
       cardLink.value?.focus();
     }
   });
 }
 
-// the keyboard of a phone may still be opening (the tap which focused the text): the bar follows it at each frame for
+// the keyboard of a phone may still be opening (the list) or closing (the card): the bar follows it at each frame for
 // a while, the events of the visual viewport not always coming at its end
 function followTheKeyboard() {
   if (!isPhone.value || typeof requestAnimationFrame !== 'function') {
@@ -924,30 +929,74 @@ function closeCard(backToText: boolean) {
   }
 }
 
-// a click or a tap on underlined words opens their card; elsewhere, it closes
+// a click on underlined words opens their card; elsewhere, it closes. A tap which comes here is to edit the text
+// (onTextareaTouchend keeps the others)
 function onTextareaClick() {
   caretMoved();
-  if (!openCardAtCaret()) {
-    checkTheCaretLater();
+  if (Date.now() - touchedAt < AFTER_TOUCH_MS) {
+    closeCard(false);
+  } else {
+    openCardAtCaret();
   }
 }
 
-function checkTheCaretLater() {
-  if (Date.now() - tappedAt > FRESH_MS || Date.now() - focusedAt > FRESH_MS) {
+// the click of a tap comes right after its touchend
+const AFTER_TOUCH_MS = 800;
+let touchedAt = 0;
+// a tap: one finger, which does not move (a scroll) nor stay (a selection)
+const TAP_MAX_MOVE = 10;
+const TAP_MAX_MS = 500;
+let touchStart: { x: number; y: number; at: number } | null = null;
+
+function onTextareaTouchstart(event: TouchEvent) {
+  const touch = event.touches[0];
+  touchStart = touch && event.touches.length === 1 ? { x: touch.clientX, y: touch.clientY, at: Date.now() } : null;
+}
+
+// A tap on underlined words opens their card without focusing the text: no keyboard opens, and one already open closes.
+// A second tap on the same words, or a tap elsewhere, edits the text as usual.
+function onTextareaTouchend(event: TouchEvent) {
+  touchedAt = Date.now();
+  const start = touchStart;
+  const touch = event.changedTouches[0];
+  touchStart = null;
+  if (
+    !start ||
+    !touch ||
+    !event.cancelable ||
+    touchedAt - start.at > TAP_MAX_MS ||
+    Math.hypot(touch.clientX - start.x, touch.clientY - start.y) > TAP_MAX_MOVE
+  ) {
     return;
   }
-  lateChecks.forEach(clearTimeout);
-  lateChecks = [100, 350, 700].map((delay) =>
-    setTimeout(() => {
-      if (!card.value && document.activeElement === textarea.value) {
-        openCardAtCaret();
-      }
-    }, delay)
-  );
+  const suggestion = suggestionUnder(touch.clientX, touch.clientY);
+  if (!suggestion || suggestion.start === card.value?.start) {
+    return;
+  }
+  // neither the focus nor the click of the tap
+  event.preventDefault();
+  // the text, or another field
+  (document.activeElement as HTMLElement | null)?.blur();
+  openCard(suggestion, 'touch');
 }
 
-function onTextareaPointerdown() {
-  tappedAt = Date.now();
+// the underlined words at this point of the window, or the nearest ones in reach of a finger
+const FINGER_MARGIN = 4;
+
+function suggestionUnder(x: number, y: number): EditorSuggestion | null {
+  let nearest: HTMLElement | null = null;
+  let distance = FINGER_MARGIN;
+  for (const mark of overlay.value?.querySelectorAll<HTMLElement>('mark') ?? []) {
+    // a rectangle per line
+    for (const box of mark.getClientRects()) {
+      const away = Math.max(box.left - x, x - box.right, box.top - y, y - box.bottom, 0);
+      if (away < distance) {
+        nearest = mark;
+        distance = away;
+      }
+    }
+  }
+  return nearest ? suggestionAt(Number(nearest.dataset.start)) : null;
 }
 
 // the card of the words at the caret, if any; else no card
@@ -956,11 +1005,10 @@ function openCardAtCaret() {
   const suggestion =
     showUnderlines.value && area.selectionStart === area.selectionEnd ? suggestionAt(area.selectionStart) : null;
   if (suggestion) {
-    openCard(suggestion, false);
-    return true;
+    openCard(suggestion, 'click');
+  } else {
+    closeCard(false);
   }
-  closeCard(false);
-  return false;
 }
 
 function onTextareaFocus() {
@@ -969,8 +1017,6 @@ function onTextareaFocus() {
   if (listSelected.value) {
     closeList();
   }
-  focusedAt = Date.now();
-  checkTheCaretLater();
 }
 
 // a tap on the bar of a phone, out of its buttons, does not take the focus from the text: the keyboard stays, and the
@@ -990,7 +1036,7 @@ function onTextareaKeydown(event: KeyboardEvent) {
     const suggestion = suggestionAt(textarea.value!.selectionStart);
     if (suggestion) {
       event.preventDefault();
-      openCard(suggestion, true);
+      openCard(suggestion, 'keyboard');
     }
     return;
   }
@@ -1003,7 +1049,7 @@ function linkFromCard() {
   const suggestion = card.value;
   closeCard(false);
   if (suggestion) {
-    linkSuggestion(suggestion);
+    linkSuggestion(suggestion, cardByTouch);
   }
 }
 
@@ -1011,7 +1057,7 @@ function changeFromCard() {
   const suggestion = card.value;
   closeCard(false);
   if (suggestion) {
-    changeSuggestion(suggestion);
+    changeSuggestion(suggestion, cardByTouch);
   }
 }
 
@@ -1057,7 +1103,7 @@ function replaceSuggestion(start: number, end: number, written: string) {
   if (primary) {
     linkSuggestions!.drop(primary);
   }
-  replaceText(moved.start, moved.end, written);
+  replaceText(moved.start, moved.end, written, changingWithoutFocus);
   announce($gettext('Link written.'));
 }
 
