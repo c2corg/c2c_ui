@@ -24,7 +24,6 @@
               <!-- $gettext('General') -->
               <!-- $gettext('ratings') -->
               <!-- $gettext('Terrain') -->
-              <!-- $gettext('Miscs') -->
               &nbsp;{{ $gettext(category.name) }}
             </span>
             <span v-if="category.activeCount != 0"> &nbsp;({{ category.activeCount }}) </span>
@@ -33,7 +32,7 @@
           </span>
         </template>
 
-        <div class="sub-query-items">
+        <div class="sub-query-items" :class="{ 'is-wide': category.fields.length > WIDE_MENU_FIELDS }">
           <query-item
             v-for="field of category.fields"
             :key="field.name"
@@ -143,10 +142,12 @@ const fieldsByCategory: Record<string, Record<string, string[]>> = {
 const categoryIcon: Record<string, string | string[]> = {
   General: 'filter',
   MultiSearch: 'filter',
-  Miscs: 'database',
   Terrain: ['waypoint', 'summit'],
   ratings: 'tachometer-alt',
 };
+
+// a longer menu has two columns, else it goes under the bottom of the window, where the list does not scroll
+const WIDE_MENU_FIELDS = 6;
 
 defineProps({
   listMode: {
@@ -343,6 +344,12 @@ watch(() => JSON.stringify([route.path, withoutDisplaySettings(route.query), rou
 .sub-query-items {
   @media screen and (--c2c-min-tablet) {
     min-width: 300px;
+
+    &.is-wide {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      width: 640px;
+    }
   }
 
   @media screen and (--c2c-max-tablet) {
