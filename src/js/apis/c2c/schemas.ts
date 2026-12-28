@@ -742,6 +742,8 @@ const suggestedAccess = z.object({
   ),
   // the outings of the route whose track starts, or ends, near it (missing from an older API)
   outings: z.optional(z.number()),
+  // among how many, the last ones with a track (missing from an older API)
+  outings_with_track: z.optional(z.number()),
 });
 
 export type SuggestedAccess = z.input<typeof suggestedAccess>;

@@ -471,6 +471,16 @@ describe('MissingAccessItem', () => {
     expect(wrapper.find('.to-create').exists()).toBe(false);
   });
 
+  it('tells among how many tracks, for each access near some', () => {
+    const suggestions = [4, 1, 0].map((outings, i) => access(100 + i, { outings, outings_with_track: 10 }));
+    const texts = item({ suggestions }).findAll('.access');
+    expect(texts.map((row) => row.find('.from-tracks').exists() && row.find('.from-tracks').text())).toEqual([
+      '4 of the 10 latest tracks start or end nearby',
+      '1 of the 10 latest tracks starts or ends nearby',
+      false,
+    ]);
+  });
+
   it('tells an access may need to be created when no track is near one, until one is linked', async () => {
     api.association.create.mockReturnValue(answer({}));
     const wrapper = item({

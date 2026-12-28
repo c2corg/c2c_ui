@@ -56,13 +56,7 @@
             <p class="is-size-7 has-text-grey row-details">{{ describe(access) }}</p>
             <p v-if="access.outings" class="is-size-7 row-details from-tracks">
               <fa-icon icon="route" class="mr-1" />
-              <span>{{
-                $ngettext(
-                  'The track of %{n} outing starts or ends nearby',
-                  'The tracks of %{n} outings start or end nearby',
-                  access.outings
-                )
-              }}</span>
+              <span>{{ describeTracks(access, $ngettext) }}</span>
             </p>
             <p v-if="access.access_of" class="is-size-7 row-details access-of">
               <translated-parts :message="$gettext('Access of %{waypoint}')">
@@ -253,7 +247,7 @@ import { LazyMapView } from '@/components/map/lazy-map-view';
 import type { ApiData } from '@/js/apis/BaseApi';
 import c2c from '@/js/apis/c2c';
 import type { DocumentWithoutAccess } from '@/js/apis/c2c/schemas';
-import { type Access, describeAccess } from '@/js/composables/access-suggestions';
+import { type Access, describeAccess, describeTracks } from '@/js/composables/access-suggestions';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import constants from '@/js/constants';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';

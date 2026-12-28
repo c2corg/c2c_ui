@@ -105,7 +105,7 @@ afterEach(() => vi.useRealTimers());
 
 describe('the accesses suggested in the route form', () => {
   it('lists the first three, then the others, numbered on the map', async () => {
-    answer([suggested(101, { outings: 2 }), suggested(102), suggested(103), suggested(104)]);
+    answer([suggested(101, { outings: 2, outings_with_track: 3 }), suggested(102), suggested(103), suggested(104)]);
     const { wrapper } = await open();
 
     // from its point, and the route saved
@@ -113,7 +113,7 @@ describe('the accesses suggested in the route form', () => {
     expect(wrapper.findAll('.row')).toHaveLength(3);
     expect(wrapper.find('.question').text()).toContain('When no suggested access matches, you can create a new one.');
     expect(wrapper.find('.question .create-new').exists()).toBe(true);
-    expect(wrapper.find('.row').text()).toContain('The tracks of 2 outings start or end nearby');
+    expect(wrapper.find('.row').text()).toContain('2 of the 3 latest tracks start or end nearby');
     expect(wrapper.find('.row').text()).toContain('1200 m · 1.2 km · good service');
 
     await wrapper.find('.more-accesses').trigger('click');
