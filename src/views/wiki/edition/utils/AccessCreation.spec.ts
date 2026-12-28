@@ -1,4 +1,4 @@
-import { flushPromises, shallowMount } from '@vue/test-utils';
+import { flushPromises, mount, shallowMount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import AccessCreation from './AccessCreation.vue';
@@ -8,6 +8,7 @@ import constants from '@/js/constants';
 import type Field from '@/js/constants/Field';
 import { fakeGettext } from '@/js/gettext-test-utils';
 import documentUtils, { type C2cDocument } from '@/js/vue-plugins/document-utils';
+import genericComponents from '@/js/vue-plugins/generic-components';
 
 const api = vi.hoisted(() => ({ create: vi.fn(), sampleTerrain: vi.fn(), toast: vi.fn() }));
 vi.mock('@/js/apis/c2c', () => ({ default: { waypoint: { create: api.create } } }));
@@ -17,13 +18,17 @@ vi.mock('@/js/toast', () => ({ toast: api.toast }));
 const geom = '{"type":"Point","coordinates":[635956,5723604]}';
 const track = '{"type":"LineString","coordinates":[[635956,5723604],[636500,5724500]]}';
 
-const open = async (geom_detail: string | null = null) => {
+const open = async (geom_detail: string | null = null, { realFields = false } = {}) => {
   const reached = { type: 'r', locales: [{ lang: 'it' }], geometry: { geom, geom_detail } } as unknown as C2cDocument;
-  const wrapper = shallowMount(AccessCreation, {
+  const wrapper = (realFields ? mount : shallowMount)(AccessCreation, {
     props: { reached },
     global: {
-      plugins: [documentUtils],
-      stubs: { MapInputRow: { name: 'MapInputRow', props: ['document', 'documents'], template: '<div />' } },
+      // the inputs, registered globally as in the app
+      plugins: realFields ? [documentUtils, genericComponents] : [documentUtils],
+      stubs: {
+        MapInputRow: { name: 'MapInputRow', props: ['document', 'documents'], template: '<div />' },
+        FaIcon: true,
+      },
       config: {
         globalProperties: { $gettext: fakeGettext, $filters: { uppercaseFirstLetter: (s: string) => s } } as never,
       },
@@ -147,21 +152,26 @@ describe('AccessCreation', () => {
   it('keeps the elevation being typed when the terrain answers', async () => {
     let answer!: (heights: number[]) => void;
     api.sampleTerrain.mockReturnValue(new Promise((resolve) => (answer = resolve)));
-    const { wrapper, document } = await open(track);
-    const elevation = wrapper.findAllComponents({ name: 'FormField' }).at(-1)!;
+    const { wrapper, document } = await open(track, { realFields: true });
+    // loaded with the first one shown
+    await vi.waitFor(() => expect(wrapper.find('input[type=number]').exists()).toBe(true));
+    const elevation = wrapper.find<HTMLInputElement>('input[type=number]');
 
     // the field gives its number once left
+    elevation.element.value = '950';
     await elevation.trigger('input');
     answer([812]);
     await flushPromises();
+    expect(elevation.element.value).toBe('950');
     expect(document.elevation).toBeNull();
 
-    document.elevation = 950;
     await elevation.trigger('change');
+    expect(document.elevation).toBe(950);
     api.sampleTerrain.mockResolvedValue([700]);
     document.geometry!.geom = geom;
     await flushPromises();
     expect(document.elevation).toBe(950);
+    expect(elevation.element.value).toBe('950');
   });
 
   it('leaves the elevation of the former place out when the terrain does not answer', async () => {
