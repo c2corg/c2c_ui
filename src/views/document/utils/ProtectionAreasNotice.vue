@@ -9,27 +9,30 @@
       <p>{{ intro }}</p>
       <!-- how to behave all along: the regulations of all the areas, each once -->
       <protection-area-rules v-if="several && allRules.length" :rules="allRules" :places="rulePlaces" />
-      <p v-if="several && unlistedAreas" class="protection-area-unlisted">
-        {{ $gettext('Read also the rules in the text of: %{areas}', { areas: unlistedAreas }) }}
+      <p v-if="several" class="protection-area-hint" v-translate>
+        Click on each area to learn more about its features and its rules or recommendations
       </p>
-      <!-- one area: unfolded when the document is in it or almost, a line when it is only close; the areas set by law are
-           unfolded from the start -->
+      <!-- one area: unfolded when the document is in it or almost, a line when it is only close; several: a line each, only
+           the one set by law unfolded when there is one -->
       <component
         :is="folded ? 'details' : 'div'"
         v-for="area of sortedAreas"
         :key="area.id"
         class="protection-area"
-        :open="folded && isRegulated(area) ? true : undefined"
+        :open="folded && isOpen(area) ? true : undefined"
       >
         <component :is="folded ? 'summary' : 'p'" class="protection-area-header">
           <span class="protection-area-name">
-            <strong>{{ area.title }}</strong>
-            <span v-if="periodLabel(area.period)" class="protection-area-period">
-              ·
-              <strong v-if="inForce(area.period)" :title="inForceTitle">{{ periodLabel(area.period) }}</strong>
-              <template v-else>{{ periodLabel(area.period) }}</template>
-            </span>
-            <span v-if="relationLabel(area)" class="protection-area-relation"> · {{ relationLabel(area) }}</span>
+            <!-- a dot stays at the end of a line, before what goes to the next -->
+            <strong>{{ area.title }}</strong><template v-for="detail of details(area)" :key="detail.name"
+              >&nbsp;·
+              <component
+                :is="detail.strong ? 'strong' : 'span'"
+                :class="`protection-area-detail protection-area-${detail.name}`"
+                :title="detail.title"
+                >{{ detail.text }}</component
+              ></template
+            >
           </span>
           <!-- not heard by the page: the map closes its card at a click outside it -->
           <button type="button" class="protection-area-show" @click.stop="$emit('show-on-map', area.ids)">
@@ -37,13 +40,13 @@
             <span v-translate>Show on the map</span>
           </button>
         </component>
-        <p class="protection-area-status">
-          <span v-if="isRegulated(area)" :title="$gettext('Rules set by law: they must be followed')" v-translate
-            >Regulated area</span
-          >
-          <span v-else :title="$gettext('Advice to protect wildlife')" v-translate
-            >Area agreed with the local stakeholders</span
-          >
+        <p
+          v-if="!isRegulated(area)"
+          class="protection-area-status"
+          :title="$gettext('Advice to protect wildlife')"
+          v-translate
+        >
+          Area agreed with the local stakeholders
         </p>
         <!-- all there is to know once a line is unfolded; an area unfolded from the start only begins a long text -->
         <p v-for="(paragraph, i) of shownText(area)" :key="i" class="protection-area-description">
@@ -154,6 +157,7 @@ const shownAreas = computed(() => {
       same.infoUrl ||= area.infoUrl;
       same.ids.push(area.id);
       if (area.crossed !== null) same.crossed = (same.crossed ?? 0) + area.crossed;
+      if (area.position !== undefined) same.position = Math.min(same.position ?? Infinity, area.position);
       if (area.distance !== null) same.distance = Math.min(same.distance ?? Infinity, area.distance);
     } else {
       areas.set(key, { ...area, ids: [area.id], rules: sortRules(area.rules, props.activities) });
@@ -163,6 +167,8 @@ const shownAreas = computed(() => {
 });
 
 const isRegulated = (area: ShownArea) => isRegulatedArea(area.kind, area.rules);
+// the only area set by law is unfolded from the start; several would be too much to read
+const isOpen = (area: ShownArea) => isRegulated(area) && shownAreas.value.filter(isRegulated).length === 1;
 const several = computed(() => shownAreas.value.length > 1);
 // a line per area, unfolded on demand: several areas, or one the document is only close to
 const folded = computed(
@@ -172,7 +178,7 @@ const folded = computed(
 const wholeTexts = reactive(new Set<number>());
 // (never that of a regulated area without its regulations: its text is the only place that tells them, often at its end)
 const isShortened = (area: ShownArea) =>
-  (!folded.value || isRegulated(area)) &&
+  (!folded.value || isOpen(area)) &&
   !wholeTexts.has(area.id) &&
   (!!area.rules.length || !isRegulated(area)) &&
   !!textExcerpt(areaText(area, $gettext));
@@ -199,6 +205,33 @@ function relationLabel(area: ShownArea): string | null {
     ? $gettext('very close', 'sensitive area')
     : $gettext('close', 'sensitive area');
 }
+
+// what follows the name of an area: whether it is set by law, its period (in bold when the area is in force), how close
+// it is
+interface Detail {
+  name: string;
+  text: string | null;
+  strong?: boolean;
+  title?: string;
+}
+const details = (area: ShownArea) => {
+  const all: Detail[] = [
+    {
+      name: 'regulated',
+      text: isRegulated(area) ? $gettext('Regulated area') : null,
+      strong: true,
+      title: $gettext('Rules set by law: they must be followed'),
+    },
+    {
+      name: 'period',
+      text: periodLabel(area.period),
+      strong: inForce(area.period),
+      title: inForce(area.period) ? inForceTitle.value : undefined,
+    },
+    { name: 'relation', text: relationLabel(area) },
+  ];
+  return all.filter(({ text }) => text);
+};
 
 // one area: where the document is; several: how many it crosses and how many are around it
 const intro = computed(() => {
@@ -269,12 +302,14 @@ const genericLabel = computed(() => {
   }
 });
 
-// those the document is in first, then the closest, then those in force, then those set by law
+// in the direction of the track; without one, those the document is in first, then the closest, then those in force, then
+// those set by law
 const sortedAreas = computed(() =>
   shownAreas.value
     .map((area, index) => ({ area, index }))
     .sort(
       (a, b) =>
+        (a.area.position ?? 0) - (b.area.position ?? 0) ||
         closeness(a.area) - closeness(b.area) ||
         Number(inForce(b.area.period)) - Number(inForce(a.area.period)) ||
         Number(isRegulated(b.area)) - Number(isRegulated(a.area)) ||
@@ -315,7 +350,7 @@ const months = computed(() => {
   const end = Math.max(start, props.dateEnd ? monthOf(props.dateEnd) : start);
   return Array.from({ length: Math.min(end - start + 1, 12) }, (_, i) => (start + i) % 12);
 });
-// the period is in bold then, and says why
+// why a period is in bold
 const inForceTitle = computed(() => (props.dateStart ? $gettext('in force that month') : $gettext('now')));
 
 // does the area apply then?
@@ -333,14 +368,6 @@ const allRules = computed(() => {
   }
   return sortRules([...rules.values()], props.activities);
 });
-// those set by law whose regulations Biodiv'Sports does not list: only their text tells them (no dogs in a reserve, where
-// the signs of the next area allow them on a lead)
-const unlistedAreas = computed(() =>
-  summedAreas.value
-    .filter((area) => isRegulated(area) && !area.rules.length)
-    .map(({ title }) => title)
-    .join(', ')
-);
 // where each one applies: "Réserve du Vercors (January to September), APPB des falaises"
 const rulePlaces = computed(() => {
   const places: Record<string, string[]> = {};
@@ -384,7 +411,7 @@ const rulePlaces = computed(() => {
   margin: 0;
   flex-wrap: wrap;
   gap: 0.375rem;
-  align-items: center;
+  align-items: flex-start;
 }
 
 /* the name, the period and how close it is; the link at the other end of the line, under them on a phone */
@@ -392,8 +419,14 @@ const rulePlaces = computed(() => {
   flex: 1 1 15rem;
 }
 
+/* each whole on the next line rather than cut */
+.protection-area-detail {
+  display: inline-block;
+  font-size: 0.875rem;
+}
+
 .protection-area-show {
-  margin-left: auto;
+  margin: -0.125rem 0 0 auto; /* higher than the line of the name: their texts side by side */
 }
 
 /* folded, a line: the marker of the details before the name */
@@ -452,10 +485,8 @@ details.protection-area[open] > summary.protection-area-header {
   outline-offset: 2px;
 }
 
-.protection-area-period,
-.protection-area-relation,
 .protection-area-no-track,
-.protection-area-unlisted,
+.protection-area-hint,
 .protection-area-source {
   font-size: 0.875rem;
 }

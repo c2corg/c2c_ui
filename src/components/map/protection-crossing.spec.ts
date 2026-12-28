@@ -164,6 +164,22 @@ describe('trackRelation', () => {
     expect(along(45.02)).toBeNull();
   });
 
+  it('tells where on the track it meets the area, or passes the closest to it', () => {
+    const track = (lat: number) => [[5.97, 5.98, 5.99, 6.02, 6.03].map((lon) => [lon, lat])];
+    // a third of the way from the third point to the fourth
+    expect(trackRelation(square, track(45.005))!.position).toBeCloseTo(3.33, 1);
+    expect(trackRelation(square, track(45.0105))!.position).toBe(3);
+    // the other way round
+    const back = track(45.005).map((line) => [...line].reverse());
+    expect(trackRelation(square, back)!.position).toBeCloseTo(2.33, 1);
+    // from inside
+    const inside = [
+      [6.005, 45.005],
+      [6.005, 45.02],
+    ];
+    expect(trackRelation(square, [inside])!.position).toBe(1);
+  });
+
   it('does not join two lines of the track over the area', () => {
     expect(
       trackRelation(square, [

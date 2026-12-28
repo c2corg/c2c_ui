@@ -14,6 +14,9 @@ export interface AreaRelation {
   // how far the area is, in metres, 0 when the document is in it; null when it is not known: a route or an outing without
   // a track, whose points tell that the area is close, not where they pass
   distance: number | null;
+  // where the track first meets the area, or is the closest to it: the rank of the point of the track before it, with
+  // decimals. To sort the areas in the direction of the track; none without a track
+  position?: number;
 }
 
 // an area that the document crosses or is close to, as the map tells its page (protection-areas-crossed)
@@ -162,13 +165,14 @@ function originDistance(ax: number, ay: number, bx: number, by: number): number 
 
 /**
  * How a track (its lines, in longitude and latitude) meets an area: the metres of the track inside it and, when there
- * are none, how far they are from each other. Null when the area is farther than `near` metres.
+ * are none, how far they are from each other, and where on the track. Null when the area is farther than `near`
+ * metres.
  */
 export function trackRelation(
   geometry: Geometry,
   lines: Position[][],
   near = NEAR_METRES
-): { crossed: number; distance: number } | null {
+): { crossed: number; distance: number; position: number } | null {
   const [west, south, east, north] = widenedExtent(geometry, near);
   // metres on a plane, around the area
   const yScale = (Math.PI / 180) * EARTH_RADIUS;
@@ -176,25 +180,28 @@ export function trackRelation(
   const toPlane = ([x, y]: Position): Position => [(x! - west) * xScale, (y! - south) * yScale];
   const right = (east - west) * xScale;
   const top = (north - south) * yScale;
-  // the segments of the track around the area
-  const segments: [Position, Position][] = [];
+  // the segments of the track around the area, with their rank in the track
+  const segments: [Position, Position, number][] = [];
+  let rank = 0;
   for (const line of lines) {
     const points = line.map(toPlane);
     for (let i = 1; i < points.length; i++) {
       const [a, b] = [points[i - 1]!, points[i]!];
+      rank++;
       if (Math.max(a[0]!, b[0]!) < 0 || Math.min(a[0]!, b[0]!) > right) continue;
       if (Math.max(a[1]!, b[1]!) < 0 || Math.min(a[1]!, b[1]!) > top) continue;
-      segments.push([a, b]);
+      segments.push([a, b, rank]);
     }
   }
 
   let crossed = 0;
   let distance = Infinity;
+  let [met, closest] = [Infinity, Infinity];
   for (const polygon of segments.length ? polygons(geometry) : []) {
     const rings = polygon.map((ring) => ring.map(toPlane));
     const inPolygon = (point: Position) =>
       !!rings[0] && inRing(point, rings[0]) && !rings.slice(1).some((hole) => inRing(point, hole));
-    for (const [a, b] of segments) {
+    for (const [a, b, rank] of segments) {
       const [ax, ay, bx, by] = [a[0]!, a[1]!, b[0]!, b[1]!];
       const [minX, maxX] = [Math.min(ax, bx) - near, Math.max(ax, bx) + near];
       const [minY, maxY] = [Math.min(ay, by) - near, Math.max(ay, by) + near];
@@ -213,14 +220,15 @@ export function trackRelation(
           if (t >= 0 && t <= 1 && u >= 0 && u <= 1) {
             cuts.push(t);
             distance = 0;
+            met = Math.min(met, rank + t);
           } else if (distance > 0) {
-            distance = Math.min(
-              distance,
+            const apart = Math.min(
               originDistance(cx - ax, cy - ay, dx - ax, dy - ay),
               originDistance(cx - bx, cy - by, dx - bx, dy - by),
               originDistance(ax - cx, ay - cy, bx - cx, by - cy),
               originDistance(ax - dx, ay - dy, bx - dx, by - dy)
             );
+            if (apart < distance) [distance, closest] = [apart, rank];
           }
         }
       }
@@ -230,12 +238,14 @@ export function trackRelation(
         const middle = (cuts[i - 1]! + cuts[i]!) / 2;
         if (cuts[i]! > cuts[i - 1]! && inPolygon([ax + middle * (bx - ax), ay + middle * (by - ay)])) {
           crossed += (cuts[i]! - cuts[i - 1]!) * length;
+          met = Math.min(met, rank + cuts[i - 1]!);
         }
       }
     }
   }
-  if (crossed) return { crossed, distance: 0 };
-  return distance <= near ? { crossed, distance } : null;
+  const position = met === Infinity ? closest : met;
+  if (crossed) return { crossed, distance: 0, position };
+  return distance <= near ? { crossed, distance, position } : null;
 }
 
 /** How far an area is from the nearest of the points (longitude, latitude), in metres: 0 in it. */

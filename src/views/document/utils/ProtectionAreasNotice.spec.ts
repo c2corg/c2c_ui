@@ -108,7 +108,7 @@ describe('ProtectionAreasNotice', () => {
       ],
       { activities: ['hiking'] }
     );
-    expect(wrapper.find('.protection-area-status').text()).toBe('Regulated area');
+    expect(wrapper.find('.protection-area-regulated').text()).toBe('Regulated area');
     const rules = wrapper.findAll('.protection-area-rule');
     expect(rules[0]!.find('img').attributes('src')).toContain('DOGS-LEASH_111.svg');
     expect(rules.map((rule) => rule.attributes('aria-label')).sort()).toEqual([
@@ -129,20 +129,23 @@ describe('ProtectionAreasNotice', () => {
     expect(rules[1]!.find('.protection-area-rule-fallback').exists()).toBe(true);
   });
 
-  it('counts several areas, then shows a line each, those in force first, those set by law unfolded', () => {
+  it('counts several areas, then shows a line each, those in force first, the only one set by law unfolded', () => {
     const leash = { code: 'DOGS-LEASH', name: 'Chiens en laisse', pictogram: 'https://x/DOGS-LEASH.svg' };
     const fire = { code: 'FIRE-FORBIDDEN', name: 'Feu interdit', pictogram: 'https://x/FIRE.svg' };
     const summer = Array.from({ length: 12 }, (_, month) => month === (new Date().getMonth() + 6) % 12);
     const wrapper = mountNotice([
       area({ id: 1, title: 'Hors saison', period: summer }),
       area({ id: 2, title: 'Réserve', kind: 'nature-reserve', rules: [leash, fire], period: null }),
-      area({ id: 3, title: 'En vigueur', rules: [leash], period: Array(12).fill(true) }),
+      area({ id: 3, title: 'En vigueur', rules: [], period: Array(12).fill(true) }),
     ]);
     expect(wrapper.find('p').text()).toBe('3 areas concerned by this route: 3 crossed');
     // one line each: in force this month, then set by law, then the others
     const lines = wrapper.findAll('details.protection-area');
     expect(lines.map((line) => line.find('summary strong').text())).toEqual(['En vigueur', 'Réserve', 'Hors saison']);
-    expect(lines.map((line) => line.attributes('open') !== undefined)).toEqual([true, true, false]);
+    expect(lines.map((line) => line.attributes('open') !== undefined)).toEqual([false, true, false]);
+    // two set by law: too much to read
+    const two = mountNotice([1, 2].map((id) => area({ id, title: `${id}`, kind: 'nature-reserve' })));
+    expect(two.find('details[open]').exists()).toBe(false);
     // its signs only in its text
     expect(lines[1]!.find('summary img').exists()).toBe(false);
     expect(lines[1]!.findAll('.protection-area-rule img')).toHaveLength(2);
@@ -173,15 +176,6 @@ describe('ProtectionAreasNotice', () => {
     const places = summed.find('.protection-area-rule-places').text();
     expect(places).toContain('A');
     expect(places).toContain('B (month 7 to month 7)');
-
-    // a reserve without listed regulations: its text tells them
-    expect(mountNotice(areas).find('.protection-area-unlisted').exists()).toBe(false);
-    const reserve = area({ id: 4, title: 'D', kind: 'nature-reserve' });
-    expect(
-      mountNotice([...areas, reserve])
-        .find('.protection-area-unlisted')
-        .text()
-    ).toBe('Read also the rules in the text of: D');
 
     // one area: its own signs are enough
     expect(mountNotice([areas[1]!]).findAllComponents(ProtectionAreaRules)).toHaveLength(1);
@@ -248,10 +242,17 @@ describe('ProtectionAreasNotice', () => {
     ).toEqual([
       ['Long', null],
       ['Short', null],
-      ['Clipped', '· very close'],
-      ['Beside', '· close'],
+      ['Clipped', 'very close'],
+      ['Beside', 'close'],
     ]);
     expect(wrapper.find('.protection-area-no-track').exists()).toBe(false);
+  });
+
+  it('follows the direction of the track', () => {
+    const at = (id: number, position: number, crossed: number) =>
+      area({ id, title: `${id}`, position, crossed, distance: crossed ? 0 : 60 });
+    const wrapper = mountNotice([at(1, 30.5, 500), at(2, 4, 0), at(3, 12, 500)], { documentType: 'o' });
+    expect(wrapper.findAll('details').map((line) => line.find('summary strong').text())).toEqual(['2', '3', '1']);
   });
 
   it('unfolds the only area when it is less than 20 m away, not farther', () => {
@@ -261,7 +262,7 @@ describe('ProtectionAreasNotice', () => {
 
     const farther = mountNotice([area({ crossed: 0, distance: 60 })], { documentType: 'o' });
     expect(farther.find('details.protection-area').attributes('open')).toBeUndefined();
-    expect(farther.find('summary.protection-area-header').text()).toContain('· close');
+    expect(farther.find('summary .protection-area-relation').text()).toBe('close');
   });
 
   it('without a track, says that the area is close, unfolded, and that the passage is not known', () => {
@@ -272,16 +273,34 @@ describe('ProtectionAreasNotice', () => {
     expect(wrapper.find('.protection-area-no-track').exists()).toBe(true);
   });
 
-  it('puts in bold the period of the areas in force in the months of the outing, not in the current one', () => {
+  it('puts first the areas in force in the months of the outing, not in the current one', () => {
     const only = (...on: number[]) => Array.from({ length: 12 }, (_, month) => on.includes(month));
-    const bold = (dates: Record<string, string>, period: boolean[]) =>
-      mountNotice([area({ period })], { documentType: 'o', ...dates })
-        .findAll('.protection-area-period strong')
-        .map((period) => period.attributes('title'));
-    expect(bold({ dateStart: '2020-08-01', dateEnd: '2020-08-01' }, only(7))).toEqual(['in force that month']);
-    expect(bold({ dateStart: '2020-08-01', dateEnd: '2020-08-01' }, only(6, 8))).toEqual([]);
+    const first = (dates: Record<string, string>, period: boolean[]) =>
+      mountNotice([area({ id: 1, title: 'other', period: only(5) }), area({ id: 2, title: 'tested', period })], {
+        documentType: 'o',
+        ...dates,
+      })
+        .find('summary strong')
+        .text();
+    expect(first({ dateStart: '2020-08-01', dateEnd: '2020-08-01' }, only(7))).toBe('tested');
+    expect(first({ dateStart: '2020-08-01', dateEnd: '2020-08-01' }, only(6, 8))).toBe('other');
     // over the new year
-    expect(bold({ dateStart: '2020-12-31', dateEnd: '2021-01-02' }, only(0))).toEqual(['in force that month']);
+    expect(first({ dateStart: '2020-12-31', dateEnd: '2021-01-02' }, only(0))).toBe('tested');
+  });
+
+  it('tells after the name whether the area is set by law, its period, in bold when it is in force, then how close it is', () => {
+    const only = (...on: number[]) => Array.from({ length: 12 }, (_, month) => on.includes(month));
+    const outing = { documentType: 'o', dateStart: '2020-08-01', dateEnd: '2020-08-01' };
+    const details = (overrides: Partial<CrossedArea>) =>
+      mountNotice([area(overrides)], outing)
+        .findAll('.protection-area-detail')
+        .map((detail) => [detail.element.tagName, detail.text()]);
+    expect(details({ kind: 'nature-reserve', period: only(7), crossed: 0, distance: 50 })).toEqual([
+      ['STRONG', 'Regulated area'],
+      ['STRONG', 'month 7 to month 7'],
+      ['SPAN', 'close'],
+    ]);
+    expect(details({ period: only(1) })).toEqual([['SPAN', 'month 1 to month 1']]);
   });
 
   it('asks the map to show an area, with all its parts', async () => {
