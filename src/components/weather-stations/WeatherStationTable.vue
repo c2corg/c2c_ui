@@ -601,20 +601,8 @@ const credits = computed(() => {
   grid-column: span 2;
 }
 
-/*
- * One column more needs more room: the em of a container query is that of the container, so a larger font there moves
- * the threshold below from 34rem to 42.5rem, and its children take their size back
- */
-.station-table-wrap.has-precipitation {
-  font-size: 1.25em;
-}
-
-.station-table-wrap.has-precipitation > * {
-  font-size: 0.8em;
-}
-
 /* where there is room: a table with its columns */
-@container station-table (min-width: 34em) {
+@container station-table (min-width: 34rem) {
   .station-table.station-table {
     display: table;
     border-collapse: separate;
@@ -683,17 +671,31 @@ const credits = computed(() => {
     width: 9.5rem;
   }
 
-  /* both changes on one line */
-  .has-precipitation .st-col-change {
-    width: 8.5rem;
+  /* one column more: tighter and smaller, so that the names keep some room in the conditions of a massif */
+  .has-precipitation .st-col-value {
+    width: 4.75rem;
   }
 
-  .has-precipitation .st-col-value {
-    width: 6rem;
+  .has-precipitation .st-col-value:first-of-type {
+    width: 4.25rem;
+  }
+
+  .has-precipitation .st-col-change {
+    width: 6.5rem;
   }
 
   .has-precipitation .st-col-wind {
-    width: 8.5rem;
+    width: 7.5rem;
+  }
+
+  .has-precipitation .station-table .st-columns th,
+  .has-precipitation .station-table .st-row > * {
+    padding-inline: 0.25rem;
+    font-size: 0.8125rem;
+  }
+
+  .has-precipitation .station-table .st-columns th {
+    font-size: 0.6875rem;
   }
 
   .station-table .st-row th.st-name {
@@ -769,6 +771,31 @@ const credits = computed(() => {
 
   .has-headings .station-table tbody:not(.is-closed) + tbody::before {
     height: 0.9rem;
+  }
+}
+
+@container station-table (min-width: 50rem) {
+  .has-precipitation .st-col-value,
+  .has-precipitation .st-col-value:first-of-type {
+    width: 6rem;
+  }
+
+  .has-precipitation .st-col-change {
+    width: 8.5rem;
+  }
+
+  .has-precipitation .st-col-wind {
+    width: 8.5rem;
+  }
+
+  .has-precipitation .station-table .st-columns th {
+    padding-inline: 0.5rem;
+    font-size: var(--c2c-size-7);
+  }
+
+  .has-precipitation .station-table .st-row > * {
+    padding-inline: 0.5rem;
+    font-size: inherit;
   }
 }
 </style>
