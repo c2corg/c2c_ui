@@ -222,13 +222,22 @@ export function trackRelation(
             distance = 0;
             met = Math.min(met, rank + t);
           } else if (distance > 0) {
-            const apart = Math.min(
-              originDistance(cx - ax, cy - ay, dx - ax, dy - ay),
-              originDistance(cx - bx, cy - by, dx - bx, dy - by),
-              originDistance(ax - cx, ay - cy, bx - cx, by - cy),
-              originDistance(ax - dx, ay - dy, bx - dx, by - dy)
-            );
-            if (apart < distance) [distance, closest] = [apart, rank];
+            // the ends of the segment to the outline, then the points of the outline to the segment
+            const fromA = originDistance(cx - ax, cy - ay, dx - ax, dy - ay);
+            const fromB = originDistance(cx - bx, cy - by, dx - bx, dy - by);
+            const fromC = originDistance(ax - cx, ay - cy, bx - cx, by - cy);
+            const fromD = originDistance(ax - dx, ay - dy, bx - dx, by - dy);
+            const apart = Math.min(fromA, fromB, fromC, fromD);
+            if (apart < distance) {
+              distance = apart;
+              if (apart === fromA) closest = rank;
+              else if (apart === fromB) closest = rank + 1;
+              else {
+                const [x, y] = apart === fromC ? [cx, cy] : [dx, dy];
+                const along = ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2);
+                closest = rank + Math.max(0, Math.min(1, along));
+              }
+            }
           }
         }
       }

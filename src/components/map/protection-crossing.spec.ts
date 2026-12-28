@@ -168,7 +168,9 @@ describe('trackRelation', () => {
     const track = (lat: number) => [[5.97, 5.98, 5.99, 6.02, 6.03].map((lon) => [lon, lat])];
     // a third of the way from the third point to the fourth
     expect(trackRelation(square, track(45.005))!.position).toBeCloseTo(3.33, 1);
-    expect(trackRelation(square, track(45.0105))!.position).toBe(3);
+    const beside = trackRelation(square, track(45.0105))!.position;
+    expect(beside).toBeGreaterThan(3.3);
+    expect(beside).toBeLessThan(3.7);
     // the other way round
     const back = track(45.005).map((line) => [...line].reverse());
     expect(trackRelation(square, back)!.position).toBeCloseTo(2.33, 1);
@@ -178,6 +180,27 @@ describe('trackRelation', () => {
       [6.005, 45.02],
     ];
     expect(trackRelation(square, [inside])!.position).toBe(1);
+  });
+
+  it('tells an area crossed from one passed later on the same segment', () => {
+    const box = (west: number, south: number, east: number, north: number): Polygon => ({
+      type: 'Polygon',
+      coordinates: [
+        [
+          [west, south],
+          [east, south],
+          [east, north],
+          [west, north],
+          [west, south],
+        ],
+      ],
+    });
+    const track = [[6, 6.02, 6.03].map((lon) => [lon, 45])];
+    const crossed = trackRelation(box(6.002, 44.999, 6.003, 45.001), track)!;
+    const beside = trackRelation(box(6.018, 45.0004, 6.019, 45.0014), track)!;
+    expect(crossed.position).toBeCloseTo(1.1);
+    expect(beside.crossed).toBe(0);
+    expect(beside.position).toBeGreaterThan(1.8);
   });
 
   it('does not join two lines of the track over the area', () => {
