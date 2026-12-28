@@ -13,6 +13,7 @@
     <div v-if="document" class="columns is-multiline is-block-print">
       <div class="column is-3 no-print" :class="{ 'is-wide-map': hasWideMap(document.activities) }">
         <map-box
+          ref="mapBox"
           :document="document"
           @has-protection-area="hasProtectionArea = true"
           @protection-areas-crossed="crossedAreas = $event"
@@ -111,6 +112,9 @@
             :areas="crossedAreas"
             :activities="document.activities"
             :swiss="!crossedAreas.length"
+            :date-start="document.date_start"
+            :date-end="document.date_end"
+            @show-on-map="mapBox?.showProtectionAreas($event)"
           />
 
           <div style="clear: both" />
@@ -128,7 +132,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, useTemplateRef } from 'vue';
 
 import DocumentPrintLicense from './utils/DocumentPrintLicense.vue';
 import DocumentViewHeader from './utils/DocumentViewHeader.vue';
@@ -159,4 +163,6 @@ const { promise, documentType, fields, document, version, locale } = useDocument
 // the sensitive areas the map found where the document is
 const hasProtectionArea = ref(false);
 const crossedAreas = ref<CrossedArea[]>([]);
+// its map, which shows an area of the notice
+const mapBox = useTemplateRef<InstanceType<typeof MapBox>>('mapBox');
 </script>

@@ -15,6 +15,7 @@
     <div v-if="document" class="columns">
       <div class="column is-3 no-print">
         <map-box
+          ref="mapBox"
           :document="document"
           @has-protection-area="hasProtectionArea = true"
           @protection-areas-crossed="crossedAreas = $event"
@@ -127,6 +128,7 @@
             document-type="w"
             :areas="crossedAreas"
             :swiss="!crossedAreas.length"
+            @show-on-map="mapBox?.showProtectionAreas($event)"
           />
           <template v-if="document.waypoint_type == 'access'">
             <!-- order is different for access -->
@@ -156,7 +158,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, useTemplateRef } from 'vue';
 
 import DocumentPrintLicense from './utils/DocumentPrintLicense.vue';
 import DocumentViewHeader from './utils/DocumentViewHeader.vue';
@@ -189,6 +191,8 @@ const { isDraftView, isPrintingView, promise, documentType, fields, document, ve
 // the sensitive areas around the waypoint, as its map tells them (Swiss ones without detail)
 const hasProtectionArea = ref(false);
 const crossedAreas = ref<CrossedArea[]>([]);
+// its map, which shows an area of the notice
+const mapBox = useTemplateRef<InstanceType<typeof MapBox>>('mapBox');
 const { descriptionTitle, accessTitle, accessPeriodTitle } = useWaypointLabels(
   () => document.value as { waypoint_type?: string } | undefined
 );

@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import ProtectionAreasNotice from './ProtectionAreasNotice.vue';
 
@@ -14,6 +14,8 @@ const area = (overrides: Partial<CrossedArea> = {}): CrossedArea => ({
   description: 'Zone de tranquillité&nbsp;hivernale<br />Pour ne pas le <b>déranger</b> : restez sur les traces.',
   period: Array.from({ length: 12 }, (_, month) => month < 4 || month === 11),
   rules: [],
+  crossed: 500,
+  distance: 0,
   ...overrides,
 });
 
@@ -31,6 +33,7 @@ const mountNotice = (areas: CrossedArea[], props: Record<string, unknown> = {}) 
             month: (month: number) => `month ${month}`,
             hasSinglePeriod: () => true,
           },
+          $language: { current: 'en' },
         } as never,
       },
     },
@@ -153,6 +156,69 @@ describe('ProtectionAreasNotice', () => {
     const wrapper = mountNotice([area()]);
     expect(wrapper.find('details.protection-area').exists()).toBe(false);
     expect(wrapper.find('p').text()).toBe('This route crosses a sensitive area:');
+  });
+
+  it('tells the areas crossed from those nearby, with the length or the distance, crossed first', () => {
+    const wrapper = mountNotice(
+      [
+        area({ id: 1, title: 'Beside', crossed: 0, distance: 56 }),
+        area({ id: 2, title: 'Clipped', crossed: 12, distance: 0 }),
+        area({ id: 3, title: 'Long', crossed: 34798, period: null }),
+        area({ id: 4, title: 'Short', crossed: 176, period: null }),
+      ],
+      { documentType: 'o' }
+    );
+    expect(wrapper.find('p').text()).toMatch(/^This outing crosses 2 sensitive areas · 2 nearby/);
+    const lines = wrapper.findAll('details.protection-area');
+    expect(
+      lines.map((line) => [line.find('summary strong').text(), line.find('.protection-area-relation').text()])
+    ).toEqual([
+      ['Long', '· crossed over 35 km'],
+      ['Short', '· crossed over 180 m'],
+      ['Beside', '· 60 m away'],
+      ['Clipped', '· less than 20 m away'],
+    ]);
+    expect(wrapper.find('.protection-area-no-track').exists()).toBe(false);
+  });
+
+  it('unfolds the only area when it is less than 20 m away, not farther', () => {
+    const along = mountNotice([area({ crossed: 0, distance: 1 })], { documentType: 'o' });
+    expect(along.find('p').text()).toBe('This outing passes close to a sensitive area:');
+    expect(along.find('details.protection-area').exists()).toBe(false);
+
+    const farther = mountNotice([area({ crossed: 0, distance: 60 })], { documentType: 'o' });
+    expect(farther.find('details.protection-area').attributes('open')).toBeUndefined();
+    expect(farther.find('summary.protection-area-header').text()).toContain('60 m away');
+  });
+
+  it('without a track, says that the area is close, unfolded, and that the passage is not known', () => {
+    const wrapper = mountNotice([area({ crossed: null, distance: null })]);
+    expect(wrapper.find('p').text()).toBe('This route passes close to a sensitive area:');
+    expect(wrapper.find('details.protection-area').exists()).toBe(false);
+    expect(wrapper.find('.protection-area-relation').exists()).toBe(false);
+    expect(wrapper.find('.protection-area-no-track').exists()).toBe(true);
+  });
+
+  it('marks the areas in force in the months of the outing, not in the current one', () => {
+    const only = (...on: number[]) => Array.from({ length: 12 }, (_, month) => on.includes(month));
+    const tags = (dates: Record<string, string>, period: boolean[]) =>
+      mountNotice([area({ period })], { documentType: 'o', ...dates })
+        .findAll('.tag.is-warning')
+        .map((tag) => tag.text());
+    expect(tags({ dateStart: '2020-08-01', dateEnd: '2020-08-01' }, only(7))).toEqual(['in force that month']);
+    expect(tags({ dateStart: '2020-08-01', dateEnd: '2020-08-01' }, only(6, 8))).toEqual([]);
+    // over the new year
+    expect(tags({ dateStart: '2020-12-31', dateEnd: '2021-01-02' }, only(0))).toEqual(['in force that month']);
+  });
+
+  it('asks the map to show an area, with all its parts', async () => {
+    const wrapper = mountNotice([area({ id: 1 }), area({ id: 2 }), area({ id: 3, title: 'Aigle royal' })]);
+    // the page does not hear the click: the map closes its card at a click outside it
+    const heard = vi.fn();
+    wrapper.element.addEventListener('click', heard);
+    await wrapper.find('.protection-area-show').trigger('click');
+    expect(heard).not.toHaveBeenCalled();
+    expect(wrapper.emitted('show-on-map')).toEqual([[[1, 2]]]);
   });
 
   it('speaks of the document: an outing crosses the areas, an image or an incident is in them', () => {
