@@ -116,6 +116,23 @@ describe('RouteView', () => {
     expect(risk.compareDocumentPosition(outings) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it('sums up the avalanche risk under the map on a phone, and leads to it', async () => {
+    const wrapper = await mountAt('/routes/12/fr', {}, true);
+    expect(wrapper.find('.avalanche-summary').exists()).toBe(false);
+
+    const box = wrapper.findComponent(AvalancheBox);
+    box.vm.$emit('summary', { level: 3, regions: 'Mont-Blanc' });
+    await flushPromises();
+    const summary = wrapper.find('.avalanche-summary');
+    expect(summary.text()).toContain('3/5');
+    expect(summary.text()).toContain('Mont-Blanc');
+
+    const scrollIntoView = vi.fn();
+    (box.element as HTMLElement).scrollIntoView = scrollIntoView;
+    await summary.trigger('click');
+    expect(scrollIntoView).toHaveBeenCalledOnce();
+  });
+
   it('has no public transport box in the printing view', async () => {
     const wrapper = await mountAt('/routes/print', { draft: structuredClone(route) });
 

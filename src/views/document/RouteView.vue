@@ -15,6 +15,20 @@
           @protection-areas-crossed="crossedAreas = $event"
         />
         <avalanche-box :document="document" v-if="!$screen.isMobile" />
+        <!-- on a phone the box is far down, above the last outings: its danger in one line, that leads to it -->
+        <button
+          v-else-if="avalancheSummary"
+          type="button"
+          class="box avalanche-summary"
+          @click="avalancheBox?.$el.scrollIntoView({ behavior: 'smooth' })"
+        >
+          <icon-bra :size="40" :level="avalancheSummary.level" />
+          <span class="avalanche-summary-text">
+            <strong>{{ $gettext('Avalanche risk') }} {{ avalancheSummary.level }}/5</strong>
+            <span class="avalanche-summary-regions">{{ avalancheSummary.regions }}</span>
+          </span>
+          <fa-icon icon="angle-down" />
+        </button>
         <is-reachable-by-public-transports-box v-if="!isPrintingView" :document="document" />
 
         <tool-box :document="document" v-if="!$screen.isMobile" />
@@ -180,7 +194,13 @@
         <routes-box :document="document" hide-buttons disable-activity-split />
         <images-box :document="document" />
 
-        <avalanche-box :document="document" v-if="$screen.isMobile" />
+        <avalanche-box
+          v-if="$screen.isMobile"
+          ref="avalancheBox"
+          class="avalanche-box-target"
+          :document="document"
+          @summary="avalancheSummary = $event"
+        />
 
         <recent-outings-box :document="document" />
 
@@ -194,7 +214,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, useTemplateRef } from 'vue';
 
 import DocumentPrintLicense from './utils/DocumentPrintLicense.vue';
 import DocumentViewHeader from './utils/DocumentViewHeader.vue';
@@ -202,7 +222,7 @@ import FundraiserBanner from './utils/FundraiserBanner.vue';
 import LowDocumentQualityBanner from './utils/LowDocumentQualityBanner.vue';
 import MaskedDocumentVersionInfo from './utils/MaskedDocumentVersionInfo.vue';
 import ProtectionAreasNotice from './utils/ProtectionAreasNotice.vue';
-import AvalancheBox from './utils/boxes/AvalancheBox.vue';
+import AvalancheBox, { type AvalancheSummary } from './utils/boxes/AvalancheBox.vue';
 import CommentsBox from './utils/boxes/CommentsBox.vue';
 import ImagesBox from './utils/boxes/ImagesBox.vue';
 import IsReachableByPublicTransportsBox from './utils/boxes/IsReachableByPublicTransportsBox.vue';
@@ -220,6 +240,7 @@ import LabelValue from './utils/field-viewers/LabelValue.vue';
 import MarkdownSection from './utils/field-viewers/MarkdownSection.vue';
 import { getGearArticles } from './utils/gear-articles';
 
+import IconBra from '@/components/generics/icons/IconBra.vue';
 import type { CrossedArea } from '@/components/map/protection-crossing';
 import type { Route } from '@/js/apis/c2c/schemas';
 import { useGlobalProperties } from '@/js/composables/global-properties';
@@ -242,6 +263,9 @@ const { isPrintingView, promise, documentType, fields, document, version, locale
   useDocumentView<Route>(props);
 
 const similarTopos = useSimilarTopos(document);
+
+const avalancheBox = useTemplateRef<InstanceType<typeof AvalancheBox>>('avalancheBox');
+const avalancheSummary = ref<AvalancheSummary>();
 
 const hasProtectionArea = ref(false);
 // the Biodiv'Sports areas that the route crosses, as its map tells them
@@ -282,6 +306,30 @@ const showMissingHistoryBanner = computed(() => {
 </script>
 
 <style scoped>
+.avalanche-summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.4rem 1rem 0.4rem 0;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.avalanche-summary-text {
+  flex: 1;
+  min-width: 0;
+}
+.avalanche-summary-regions {
+  margin-left: 0.5rem;
+  color: var(--app-text-muted);
+}
+/* not under the top bar of the page */
+.avalanche-box-target {
+  scroll-margin-top: calc(var(--c2c-header-height) + 0.5rem);
+}
 .missing-history-banner {
   overflow: hidden;
 }
