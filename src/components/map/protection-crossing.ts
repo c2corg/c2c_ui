@@ -155,7 +155,7 @@ function positions(json: string | null | undefined): Position[] {
 }
 
 // a document of the API, as far as its geometry and those of its waypoints go
-interface LocatedDocument {
+export interface LocatedDocument {
   geometry?: { geom?: string | null; geom_detail?: string | null } | null;
   waypoint_type?: string | null;
   associations?: { waypoints?: LocatedDocument[]; routes?: LocatedDocument[] } | null;

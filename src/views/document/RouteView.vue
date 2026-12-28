@@ -114,6 +114,8 @@
               />
             </template>
           </markdown-section>
+          <!-- a route of paragliding: the airspaces of its flight -->
+          <airspaces-notice :document="document" />
 
           <!-- when to go, under the remarks: how crowded the route is by month -->
           <when-to-go-box v-if="!version && document.document_id" :document="document" />
@@ -196,6 +198,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 
+import AirspacesNotice from './utils/AirspacesNotice.vue';
 import DocumentPrintLicense from './utils/DocumentPrintLicense.vue';
 import DocumentViewHeader from './utils/DocumentViewHeader.vue';
 import FundraiserBanner from './utils/FundraiserBanner.vue';

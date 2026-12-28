@@ -140,6 +140,8 @@
           <markdown-section :document="document" :field="fields.external_resources" />
           <div style="clear: both" />
         </div>
+        <!-- a take-off or a landing: the airspaces it is in, out of the box (shown without text too) -->
+        <airspaces-notice :document="document" />
 
         <transports-box v-if="showTransportBox" :document="document" />
         <fundraiser-banner :document="document" />
@@ -158,6 +160,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 
+import AirspacesNotice from './utils/AirspacesNotice.vue';
 import DocumentPrintLicense from './utils/DocumentPrintLicense.vue';
 import DocumentViewHeader from './utils/DocumentViewHeader.vue';
 import FundraiserBanner from './utils/FundraiserBanner.vue';

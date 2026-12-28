@@ -123,9 +123,18 @@ function floorOrder(airspace: AirspaceProperties): [number, number] {
   return [datum === GROUND ? 0 : 1, feet];
 }
 
+/**
+ * Is the floor of an airspace under a flight level? A floor above the ground is (the height of a free flight above the
+ * ground is far under FL 115), and an unknown one too: better shown than missed
+ */
+export function isFloorBelow(airspace: AirspaceProperties, flightLevel: number): boolean {
+  const [group, feet] = floorOrder(airspace);
+  return group !== 1 || feet < flightLevel * 100;
+}
+
 // The airspaces under a click, once each (a polygon is in every tile it crosses), the lowest first: the one a pilot
 // meets first
-export function airspacesUnder(features: { properties: Record<string, unknown> }[]): AirspaceProperties[] {
+export function airspacesUnder(features: { properties: object }[]): AirspaceProperties[] {
   const byId = new Map<string, AirspaceProperties>();
   for (const { properties } of features) {
     const airspace = properties as unknown as AirspaceProperties;
