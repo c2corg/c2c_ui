@@ -214,7 +214,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, useTemplateRef } from 'vue';
+import { computed, ref, useTemplateRef, watch } from 'vue';
 
 import DocumentPrintLicense from './utils/DocumentPrintLicense.vue';
 import DocumentViewHeader from './utils/DocumentViewHeader.vue';
@@ -266,6 +266,11 @@ const similarTopos = useSimilarTopos(document);
 
 const avalancheBox = useTemplateRef<InstanceType<typeof AvalancheBox>>('avalancheBox');
 const avalancheSummary = ref<AvalancheSummary>();
+// another route on the same page: not the danger of the previous one
+watch(
+  () => document.value?.document_id,
+  () => (avalancheSummary.value = undefined)
+);
 
 const hasProtectionArea = ref(false);
 // the Biodiv'Sports areas that the route crosses, as its map tells them

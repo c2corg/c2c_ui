@@ -37,8 +37,8 @@ vi.mock('@/js/apis/c2c', () => ({
     {},
     {
       get: () => ({
-        getCooked: () => {
-          const data = structuredClone(route);
+        getCooked: (id: number) => {
+          const data = { ...structuredClone(route), document_id: Number(id) };
           Object.assign(data.cooked, externalResources ? { external_resources: externalResources } : {});
           return new ApiData(Promise.resolve({ data } as never));
         },
@@ -131,6 +131,11 @@ describe('RouteView', () => {
     (box.element as HTMLElement).scrollIntoView = scrollIntoView;
     await summary.trigger('click');
     expect(scrollIntoView).toHaveBeenCalledOnce();
+
+    // the next route has its own danger
+    await wrapper.vm.$router.push('/routes/13/fr');
+    await flushPromises();
+    expect(wrapper.find('.avalanche-summary').exists()).toBe(false);
   });
 
   it('has no public transport box in the printing view', async () => {
