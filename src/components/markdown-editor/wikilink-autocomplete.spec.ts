@@ -5,6 +5,7 @@ import {
   MAX_QUERY,
   SEARCH_DELAY_MS,
   inCode,
+  labelledLinkEnd,
   queryAt,
   selectedWords,
   titleMatches,
@@ -38,6 +39,32 @@ describe('queryAt', () => {
     expect(queryAt(`[[${'a'.repeat(MAX_QUERY + 1)}`, MAX_QUERY + 3)).toBeNull();
     // in code
     expect(queryAt('`[[refuge', 9)).toBeNull();
+  });
+});
+
+describe('labelledLinkEnd', () => {
+  const text = 'Voir [[routes/1|Voie]] et [[routes/1|Autre]]';
+  const opening = '[[routes/1|';
+
+  it('gives the end of the link whose label holds the selection', () => {
+    expect(labelledLinkEnd(text, opening, 16, 20)).toBe(22);
+    expect(labelledLinkEnd(text, opening, 18, 18)).toBe(22);
+    expect(labelledLinkEnd(text, opening, 40, 40)).toBe(text.length);
+    expect(labelledLinkEnd('[[routes/1|]]', opening, 11, 11)).toBe(13);
+  });
+
+  it('gives nothing out of the label', () => {
+    for (const [from, to] of [
+      [0, 0],
+      [15, 15],
+      [18, 21],
+      [21, 21],
+      [24, 24],
+    ] as const) {
+      expect(labelledLinkEnd(text, opening, from, to)).toBeNull();
+    }
+    expect(labelledLinkEnd('[[routes/1|Voie', opening, 13, 13)).toBeNull();
+    expect(labelledLinkEnd('[[routes/1|Vo\nie]]', opening, 12, 12)).toBeNull();
   });
 });
 
