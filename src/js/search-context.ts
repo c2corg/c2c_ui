@@ -100,7 +100,7 @@ function toSearchResult({ document_id, type, name, locales, date_end }: C2cDocum
 function readContexts(): SearchContext[] {
   try {
     const contexts: unknown = JSON.parse(window.sessionStorage.getItem(STORAGE_KEY) ?? '[]');
-    return Array.isArray(contexts) ? contexts : [];
+    return Array.isArray(contexts) ? contexts.filter((context) => Array.isArray(context?.documents)) : [];
   } catch {
     // no storage (cookies blocked), or not what we wrote
     return [];
@@ -155,6 +155,27 @@ export function isJoined(context: SearchContext, side: Side, offset: number, doc
   return (side === 'after' && offset === 0) || documents.some((document) => known.has(document.document_id));
 }
 
+/**
+ * The results with those of a page, each new one after the result it follows in the page. The page is read towards the
+ * side it extends: a result that moved back in the search does not take the next ones with it.
+ */
+function mergePage(results: SearchResult[], page: SearchResult[]): SearchResult[] {
+  const merged = [...results];
+  const indexOf = ({ document_id }: SearchResult) => merged.findIndex((result) => result.document_id === document_id);
+  const joint = page.find((result) => indexOf(result) >= 0);
+  let last = joint ? indexOf(joint) - 1 : merged.length - 1;
+  for (const result of page) {
+    const index = indexOf(result);
+    if (index >= 0) {
+      last = Math.max(last, index);
+    } else {
+      last += 1;
+      merged.splice(last, 0, result);
+    }
+  }
+  return merged;
+}
+
 /** The context with a page of its search, next to its results */
 export function withPage(
   context: SearchContext,
@@ -162,25 +183,25 @@ export function withPage(
   offset: number,
   page: { documents: C2cDocument[]; total: number }
 ): SearchContext {
-  // no document twice: the page overlaps the results, and may even go past their other side when they moved
-  const known = new Set(context.documents.map((document) => document.document_id));
-  const isKnown = (document: C2cDocument) => known.has(document.document_id);
-  const { documents } = page;
-  const beside =
-    side === 'before'
-      ? documents.slice(0, documents.findLastIndex(isKnown) + 1)
-      : documents.slice(Math.max(0, documents.findIndex(isKnown)));
-  const added = beside.filter((document) => !isKnown(document)).map(toSearchResult);
+  const results = page.documents.map(toSearchResult);
+  const pageEnd = offset + results.length;
 
   if (side === 'before') {
-    // a total below the end of the results: they moved, and there may still be some after them
-    const total = page.total < context.end ? context.total : page.total;
-    return { ...context, documents: [...added, ...context.documents], start: offset, total };
+    const documents = mergePage([...context.documents].reverse(), [...results].reverse()).reverse();
+    // the page may go past the end of the results when they moved
+    if (documents.at(-1)?.document_id === results.at(-1)?.document_id) {
+      return { ...context, documents, start: offset, end: pageEnd, total: page.total };
+    }
+    // a total that the results already reach: they moved, and there may still be some after them
+    const total = page.total <= context.end ? context.total : page.total;
+    return { ...context, documents, start: offset, total };
   }
-  const end = offset + page.documents.length;
+  const documents = mergePage(context.documents, results);
+  // the page may start before the results when they moved
+  const start = documents[0]?.document_id === results[0]?.document_id ? offset : context.start;
   // a page that brings nothing is the end of the search, whatever its total says
-  const total = added.length || end > context.end ? page.total : end;
-  return { ...context, documents: [...context.documents, ...added], end, total };
+  const isEnd = documents.length === context.documents.length && pageEnd <= context.end;
+  return { ...context, documents, start, end: pageEnd, total: isEnd ? pageEnd : page.total };
 }
 
 /** The context when no page of its search joins it any more: it ends there, rather than leave out results silently */

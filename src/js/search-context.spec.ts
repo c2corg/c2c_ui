@@ -59,6 +59,11 @@ describe('the stored contexts', () => {
     window.sessionStorage.setItem(STORAGE_KEY, '{oops');
     expect(readSearchContext('a')).toBeNull();
 
+    window.sessionStorage.setItem(STORAGE_KEY, '[null, {"id": "a"}]');
+    expect(readSearchContext('a')).toBeNull();
+    expect(() => saveSearchContext(context({ id: 'b' }))).not.toThrow();
+    expect(readSearchContext('b')).not.toBeNull();
+
     const refused = vi.spyOn(window, 'sessionStorage', 'get').mockImplementation(() => {
       throw new Error('SecurityError');
     });
@@ -87,6 +92,43 @@ describe('the pages next to the results', () => {
     const before = withPage(context(), 'before', 0, { documents: [outing(30), outing(31)], total: 100 });
     expect(before.documents.map((document) => document.document_id)).toEqual([30, 31, 32]);
     expect(before).toMatchObject({ start: 0, end: 32 });
+  });
+
+  const list = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => outing(from + i));
+  const idsOf = (value: SearchContext) => value.documents.map((document) => document.document_id);
+
+  it('puts the new results of a page where the page has them', () => {
+    const known = context({ documents: list(31, 33), start: 30, end: 33 });
+    const documents = [31, 90, 32, 33].map(outing);
+
+    const after = withPage(known, 'after', 30, { documents: [...documents, outing(34)], total: 100 });
+    expect(idsOf(after)).toEqual([31, 90, 32, 33, 34]);
+    const before = withPage(known, 'before', 29, { documents: [outing(30), ...documents], total: 100 });
+    expect(idsOf(before)).toEqual([30, 31, 90, 32, 33]);
+  });
+
+  it('keeps the results past the other side of the list', () => {
+    const known = context({ documents: list(31, 33), start: 30, end: 33, total: 33 });
+    const before = withPage(known, 'before', 0, { documents: list(3, 35), total: 33 });
+
+    expect(idsOf(before)).toEqual(list(3, 35).map((document) => document.document_id));
+    expect(before).toMatchObject({ start: 0, end: 33, total: 33 });
+  });
+
+  it('is not misled by a result that moved', () => {
+    const known = context({ documents: list(31, 33), start: 30, end: 33 });
+
+    const before = withPage(known, 'before', 0, { documents: [33, 29, 30, 31, 32].map(outing), total: 100 });
+    expect(idsOf(before)).toEqual([29, 30, 31, 32, 33]);
+    const after = withPage(known, 'after', 30, { documents: [32, 33, 34, 31, 35].map(outing), total: 100 });
+    expect(idsOf(after)).toEqual([31, 32, 33, 34, 35]);
+  });
+
+  it('still asks what is after when the total of the page before is where the list ends', () => {
+    const known = context({ documents: list(61, 90), start: 60, end: 90, total: 97 });
+    const before = withPage(known, 'before', 30, { documents: list(38, 72), total: 90 });
+
+    expect(adjacentPage(before, 'after')).not.toBeNull();
   });
 
   it('knows when the results moved too much for a page to join them', () => {
