@@ -11,13 +11,20 @@ let enabled: boolean;
 let zooming: boolean;
 let bearing: number;
 let stop: () => void;
+// false: slow frames, the ease is not drawn yet
+let drawn: boolean;
+let rotateListeners: ((event: object) => void)[];
+// the map turned, by anyone
+const rotate = (eventData: object = {}) => rotateListeners.forEach((listener) => listener(eventData));
 // what MapLibre would receive: its listeners are on the canvas container, in the bubbling phase
 let received: string[];
 let moves: { camera: Record<string, unknown>; eventData: Record<string, unknown>; by: string }[];
 
 const move = (by: string) => (camera: { bearing: number }, eventData: Record<string, unknown>) => {
   moves.push({ camera, eventData, by });
+  if (!drawn) return;
   bearing = camera.bearing;
+  rotate(eventData);
 };
 const map = () =>
   ({
@@ -26,6 +33,9 @@ const map = () =>
     scrollZoom: { isZooming: () => zooming },
     easeTo: move('easeTo'),
     jumpTo: move('jumpTo'),
+    on: (_: string, listener: (event: object) => void) => rotateListeners.push(listener),
+    off: (_: string, listener: (event: object) => void) =>
+      (rotateListeners = rotateListeners.filter((other) => other !== listener)),
   }) as never;
 
 const wheel = (deltaX: number, deltaY = 0, init: WheelEventInit = {}) => {
@@ -65,6 +75,8 @@ beforeEach(() => {
   enabled = true;
   zooming = false;
   bearing = 0;
+  drawn = true;
+  rotateListeners = [];
 });
 
 afterEach(() => {
@@ -178,6 +190,30 @@ describe('trackpadRotation, the slide sideways', () => {
     wheel(-100);
     pause();
     expect(bearing).toBe(100 * SLIDE_SPEED);
+  });
+
+  it('comes back north up even before its turn is drawn', () => {
+    drawn = false;
+    wheel(-10);
+    pause();
+    expect(moves.at(-1)!.camera.bearing).toBe(0);
+  });
+
+  it('leaves alone a map another has turned since', () => {
+    wheel(-10);
+    // the 2D view restored
+    bearing = 40;
+    rotate();
+    pause();
+    expect(bearing).toBe(40);
+  });
+
+  it('goes on from where another left the map', () => {
+    wheel(-10);
+    bearing = 40;
+    rotate();
+    wheel(-10);
+    expect(bearing).toBe(40 + 10 * SLIDE_SPEED);
   });
 
   it('jumps during a zoom, whose frames would stop an ease, saying that the move goes on', () => {

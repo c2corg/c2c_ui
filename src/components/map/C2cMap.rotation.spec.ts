@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import C2cMap from './C2cMap.vue';
 import { resetMocks, state } from './maplibre-mock';
+import { WHEEL_GESTURE_GAP } from './scroll-passthrough';
 import { mountMap as mount } from './test-utils';
 
 import config from '@/js/config';
@@ -246,6 +247,18 @@ describe('C2cMap turned in 2D', () => {
       wrapper.unmount();
     });
 
+    // where a new outing is edited, the page searches the routes there
+    it('tells the box within a turned map being edited, not its view north up', async () => {
+      const edit = { geometry: { point: null, lines: [] }, pointEditable: false, linesEditable: true, key: 'new' };
+      const { wrapper, map } = await mountMap({ edit }, CAMPTOPO);
+      turnGround(map);
+
+      turn(map, 90);
+
+      expectExtent(wrapper.emitted('move')!.at(-1)![0] as number[], [6.5, 45.5, 7.1, 46.3]);
+      wrapper.unmount();
+    });
+
     it('takes the bounds of the map north up, without an outline', async () => {
       const { wrapper, map, bbox } = await filtered(0);
       expectExtent(bbox, state.extent);
@@ -293,6 +306,22 @@ describe('C2cMap turned, from 2D to 3D and back', () => {
 
     expect(map.bearing).toBe(120);
     expect(map.pitch).toBe(0);
+    wrapper.unmount();
+  });
+
+  // the snap to north of a slide ending near north in 3D must not undo the bearing given back to the 2D map
+  it('gives the 2D view its bearing back right after a slide ending near north', async () => {
+    const { wrapper, map } = await mountMap(props, CAMPTOPO);
+    turn(map, 40);
+    await toggle3d(wrapper);
+    turn(map, 0);
+    await slide(map, -10);
+    expect(map.bearing).toBeGreaterThan(0);
+
+    await toggle3d(wrapper);
+    await new Promise((resolve) => setTimeout(resolve, WHEEL_GESTURE_GAP + 50));
+
+    expect(map.bearing).toBe(40);
     wrapper.unmount();
   });
 

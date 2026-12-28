@@ -23,7 +23,10 @@ const EASE_ID = 'trackpadRotation';
 // pixels per line and per page of a wheel event (deltaMode)
 const DELTA_UNITS = [1, 40, 400];
 
-type RotatableMap = Pick<MapLibreMap, 'getCanvasContainer' | 'getBearing' | 'scrollZoom' | 'easeTo' | 'jumpTo'>;
+type RotatableMap = Pick<
+  MapLibreMap,
+  'getCanvasContainer' | 'getBearing' | 'scrollZoom' | 'easeTo' | 'jumpTo' | 'on' | 'off'
+>;
 // Safari's, not in the DOM types
 type GestureEvent = Event & { rotation: number };
 
@@ -40,12 +43,12 @@ export function trackpadRotation(map: RotatableMap, enabled: () => boolean, twis
     if (map.scrollZoom.isZooming()) {
       // a pinch at the same time: its frames would stop an ease. It ends the movement itself: the map is told not to
       // take this moveend for the end
-      map.jumpTo({ bearing }, { originalEvent, duringZoom: true });
+      map.jumpTo({ bearing }, { originalEvent, byTrackpad: true, duringZoom: true });
     } else {
       // no animation (easing), so also with reduced motion (essential)
       map.easeTo(
         { bearing, duration: EASE_DURATION, easing: () => 1, easeId: EASE_ID, essential: true },
-        { originalEvent }
+        { originalEvent, byTrackpad: true }
       );
     }
   };
@@ -108,6 +111,14 @@ export function trackpadRotation(map: RotatableMap, enabled: () => boolean, twis
     ended = setTimeout(() => snapNorth(target, event), WHEEL_GESTURE_GAP);
   };
 
+  // another turns the map (the 2D view restored, a drag): the slide has it no more. No snap to north, and what follows
+  // starts from where that leaves the map. Not told by the bearing: slow frames may not have drawn the slide yet
+  const onRotate = (event: object) => {
+    if ((event as { byTrackpad?: boolean }).byTrackpad) return;
+    clearTimeout(ended);
+    lastWheel = -Infinity;
+  };
+
   // --- the twist ---
 
   // the bearing at the start, and the rotation from which the map turns (null below the threshold)
@@ -153,6 +164,7 @@ export function trackpadRotation(map: RotatableMap, enabled: () => boolean, twis
     touchEvents.forEach((type) => document.addEventListener(type, onTouch, touchOptions));
   } else {
     element.addEventListener('wheel', onWheel, wheelOptions);
+    map.on('rotate', onRotate);
   }
 
   return () => {
@@ -162,5 +174,6 @@ export function trackpadRotation(map: RotatableMap, enabled: () => boolean, twis
     element.removeEventListener('gestureend', onGestureEnd);
     touchEvents.forEach((type) => document.removeEventListener(type, onTouch, touchOptions));
     element.removeEventListener('wheel', onWheel, wheelOptions);
+    map.off('rotate', onRotate);
   };
 }

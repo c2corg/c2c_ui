@@ -2127,10 +2127,11 @@ function recenterOnDocuments() {
 }
 
 // the extent after a move, and whether the user made it (dragged, zoomed): not the map placing itself on the documents.
-// It is the view, for the page to give it back (initialExtent)
+// It is the view, for the page to give it back (initialExtent); while a geometry is edited, where the page searches (the
+// routes of a new outing): what is seen, the box within a turned or tilted map
 let movedByUser = false;
 function emitMoveEvent() {
-  emit('move', rounded(northUpExtent()), movedByUser);
+  emit('move', rounded(editor ? filterExtent() : northUpExtent()), movedByUser);
 }
 
 // in 3D, the top of the box lowered with the tilt: from the top of the screen at the first, to its middle at the second
@@ -6094,8 +6095,8 @@ onMounted(() => {
     mapZoom.value = created.getZoom();
     emit('zoom', created.getZoom());
     if (is3d.value) {
-      // the page that edits the geometry follows the view (the routes around a new outing)
-      if (editor) emit('move', rounded(filterExtent()), movedByUser);
+      // the page that edits the geometry follows the view
+      if (editor) emitMoveEvent();
       return;
     }
     updateEditMapLink();
