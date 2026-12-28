@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
-import type { IndexHtmlTransformHook, Plugin, ResolvedConfig, Rolldown } from 'vite';
+import { type IndexHtmlTransformHook, normalizePath, type Plugin, type ResolvedConfig, type Rolldown } from 'vite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type CoreDictionary, messageKey } from '../src/js/translations.ts';
@@ -79,7 +79,7 @@ describe('translations plugin', () => {
       ({
         type: 'chunk',
         fileName,
-        moduleIds: modules.map((module) => join(src, module)),
+        moduleIds: modules.map((module) => normalizePath(join(src, module))),
         imports: [],
         dynamicImports: [],
         isEntry: false,
@@ -112,7 +112,7 @@ describe('translations plugin', () => {
     const transform = plugin.transform as (code: string, id: string) => void;
     transform(
       "translatedView('a/AView', () => import('@/views/a/AView.vue'));\ntranslatedView(`b/BView`, f);",
-      join(src, 'js/router.ts')
+      normalizePath(join(src, 'js/router.ts'))
     );
     const emitted: { name: string; source: string }[] = [];
     const context = {
@@ -157,7 +157,10 @@ describe('translations plugin', () => {
   it('fails the build when a view of the router is not in one chunk', () => {
     const { plugin } = setUp(dir, 'build');
     const src = join(dirname(dir), 'src');
-    (plugin.transform as (code: string, id: string) => void)("translatedView('a/Missing', f);", join(src, 'router.ts'));
+    (plugin.transform as (code: string, id: string) => void)(
+      "translatedView('a/Missing', f);",
+      normalizePath(join(src, 'router.ts'))
+    );
     mkdirSync(src);
 
     expect(() =>
