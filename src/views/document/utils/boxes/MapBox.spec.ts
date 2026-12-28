@@ -162,6 +162,14 @@ describe('MapBox', () => {
     await link.trigger('click');
     expect(notice.scrollIntoView).toHaveBeenCalled();
     notice.remove();
+
+    // the notice asks for an area: the page scrolls to the map
+    const container = wrapper.find('.map-container').element;
+    container.scrollIntoView = vi.fn();
+    const showProtectionAreas = vi.fn();
+    Object.assign(wrapper.findComponent({ name: 'LazyMapView' }).vm, { showProtectionAreas });
+    (wrapper.vm as unknown as { showProtectionAreas: (ids: number[]) => void }).showProtectionAreas([1, 2]);
+    expect(container.scrollIntoView).toHaveBeenCalled();
     wrapper.unmount();
   });
 

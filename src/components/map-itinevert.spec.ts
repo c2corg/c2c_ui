@@ -134,6 +134,14 @@ describe('BiodivInformation', () => {
     ).toEqual(['a', 'b & c']);
   });
 
+  it("gives our advice for an area that Biodiv'Sports does not describe", () => {
+    const wrapper = mount(BiodivInformation, {
+      props: { data: { title: 'Zone', kind: 'grouse', description: '', period: months(0) } },
+      global,
+    });
+    expect(wrapper.find('.area-description').text()).toContain('keep to the existing tracks');
+  });
+
   it('shows its contact, cleaned of what could run, and its links', () => {
     const wrapper = mount(BiodivInformation, {
       props: {

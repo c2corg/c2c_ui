@@ -20,6 +20,7 @@ describe('DocumentViewHeader', () => {
           errorHandler: onError,
           globalProperties: {
             $user: { isLogged: false, isModerator: false, id: null },
+            $screen: { isMobile: false },
             $documentUtils: { getDocumentType: () => 'profile', getDocumentTitle: () => 'E2E Tester' },
           } as never,
         },
@@ -41,6 +42,7 @@ describe('DocumentViewHeader', () => {
         config: {
           globalProperties: {
             $user: { isLogged: false, isModerator: false, id: null },
+            $screen: { isMobile: false },
             $filters: { uppercaseFirstLetter: (s: string) => s },
             $dateUtils: {},
             $documentUtils: {
@@ -72,6 +74,7 @@ describe('DocumentViewHeader', () => {
         config: {
           globalProperties: {
             $user: { isLogged: false, isModerator: false, id: null },
+            $screen: { isMobile: false },
             $documentUtils: { getDocumentType: () => 'profile', getDocumentTitle: () => 'Alice' },
           } as never,
         },

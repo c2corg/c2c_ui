@@ -1,7 +1,7 @@
 import { flushPromises, shallowMount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { h, type Component } from 'vue';
+import { defineComponent, h, type Component } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 
 import AssociationQueryItem from './AssociationQueryItem.vue';
@@ -16,12 +16,20 @@ const waypoints = c2c.waypoint as DocumentService;
 const routes = c2c.route as DocumentService;
 const articles = c2c.article as DocumentService;
 
+// a menu always open, with its items
+const OpenMenu = defineComponent({
+  render() {
+    return h('div', this.$slots.default?.());
+  },
+});
+
 const mountItems = async (path: string, stubs: Record<string, boolean | Component> = {}, props = {}) => {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
       { path: '/outings', name: 'outings', component: { render: () => h('div') } },
       { path: '/articles', name: 'articles', component: { render: () => h('div') } },
+      { path: '/waypoints', name: 'waypoints', component: { render: () => h('div') } },
     ],
   });
   await router.push(path);
@@ -105,6 +113,15 @@ describe('QueryItems', () => {
 
     await mountItems('/outings?w=501');
     expect(get).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the public transport filter while it is set, whatever the waypoint types chosen', async () => {
+    const shown = async (path: string) => {
+      const { wrapper } = await mountItems(path, { DropdownButton: OpenMenu });
+      return wrapper.findAllComponents(QueryItem).map((item) => item.props('field').name);
+    };
+    expect(await shown('/waypoints?wtyp=summit&rtp=true')).toContain('public_transport_access');
+    expect(await shown('/waypoints?wtyp=summit')).not.toContain('public_transport_access');
   });
 
   it('adds and removes association filters in the URL', async () => {
