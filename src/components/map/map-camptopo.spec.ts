@@ -73,4 +73,14 @@ describe('map-camptopo', () => {
       ['line-width', undefined],
     ]);
   });
+
+  it('hides its bus stops and stations while the public transport overlay draws them', () => {
+    const visibility = (id: string, transportShown: boolean) =>
+      campTopoLayer({ id: `camptopo:${id}`, type: 'symbol', source: 'planet' } as never, 'base', 'fr', transportShown)
+        .layout?.visibility;
+    expect(visibility('poi-station', true)).toBe('none');
+    expect(visibility('poi-bus', true)).toBe('none');
+    expect(visibility('poi-hut', true)).toBeUndefined();
+    expect(visibility('poi-station', false)).toBeUndefined();
+  });
 });

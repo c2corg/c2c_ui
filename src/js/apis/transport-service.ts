@@ -21,6 +21,62 @@ export type DocumentsStopareas = {
   documentResults: Record<string, boolean>;
 };
 
+type LinkedDocument = { document_id: number; title?: string | null };
+
+/** The waypoints, routes and outings that a stop or a line of the transport map leads to */
+export type LinkedDocuments = {
+  waypoints: (LinkedDocument & { distance: number })[];
+  // all the waypoints, nearest first: the lists of routes and outings filter on them
+  waypoint_ids: number[];
+  routes: LinkedDocument[];
+  outings: (LinkedDocument & { date_end: string })[];
+};
+
+export type StopSchedules = {
+  stop_area: { id: string; name?: string | null; lon: number; lat: number };
+  date: string;
+  lines: {
+    line_id: string | null;
+    route_id: string | null;
+    code: string | null;
+    name: string | null;
+    color: string | null;
+    text_color: string | null;
+    network: string | null;
+    mode: string | null;
+    direction: string | null;
+    departures: string[];
+    on_demand: string[];
+  }[];
+  // the next day with a departure, when there is none on `date`: null unless `search_next` was asked for
+  next_date: string | null;
+  associations: LinkedDocuments;
+};
+
+export type LineSchedules = {
+  line: { line_id: string };
+  date: string;
+  directions: {
+    direction: string | null;
+    stops: { id: string | null; name: string | null; stop_area_id: string | null }[];
+    // the time at each stop, null where the trip does not call
+    trips: { times: (string | null)[]; on_demand: boolean }[];
+  }[];
+  next_date: string | null;
+  associations: LinkedDocuments;
+};
+
+type ScheduleQuery = {
+  lon: number;
+  lat: number;
+  navitia_id: string;
+  region?: string;
+  date: string;
+  lang?: string;
+  // when nothing runs that day, look for the next day of service (one more paid call to Navitia)
+  search_next?: true;
+};
+
 /**
  * The access waypoints whose stops tell whether public transport goes to a document: an access waypoint itself, else
  * the access waypoints associated with it (a route, an outing, another waypoint)
@@ -46,6 +102,16 @@ class TransportService {
   /** Retrieves public transport stops for a given waypoint */
   getStopareas(waypointId: DocumentId) {
     return limit(() => this.http.get<{ stopareas?: Stoparea[] }>(`/waypoints/${waypointId}/stopareas`));
+  }
+
+  /** The planned departures of a stop of the transport map on a day, and the documents it leads to */
+  getStopSchedules(params: ScheduleQuery & { name?: string }) {
+    return this.http.get<StopSchedules>('/transport/stops/schedules', { params }).then((response) => response.data);
+  }
+
+  /** The planned timetable of a line of the transport map on a day, and the documents its stops lead to */
+  getLineSchedules(params: ScheduleQuery & { ref?: string; network?: string }) {
+    return this.http.get<LineSchedules>('/transport/lines/schedules', { params }).then((response) => response.data);
   }
 
   /** Get list of waypoint ids that are accessible in TC for a route */

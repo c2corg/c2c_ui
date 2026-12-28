@@ -160,6 +160,7 @@
           :overlay-scope="listOverlayScope(documentType)"
           :snow-overlays="snowOverlays"
           airspaces-overlay
+          transport-overlay
           sync-url
           @highlight-document="highlightedDocument = $event ?? undefined"
           :show-filter-control="showResults"

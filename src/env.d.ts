@@ -10,6 +10,8 @@ interface UrlsConfiguration {
   // when not given)
   campTopoStyle?: string;
   campTopoTiles?: string;
+  // the server of the tiles of the public transport lines and stops, without which they are not offered
+  transportTiles?: string;
   tracking?: string;
   miniatures?: string;
   recaptchaKey?: string;

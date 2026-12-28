@@ -49,6 +49,8 @@ export interface MapContext {
   snowOverlays(): boolean;
   // whether the map offers the airspaces of openAIP: paragliding, the outings, /map (reactive)
   airspacesOverlay(): boolean;
+  // whether the map offers the public transport lines and stops: the same maps, where their tiles are served (reactive)
+  transportOverlay(): boolean;
   // whether ski routes can be selected on it (reactive)
   skiRoutesSelectable(): boolean;
   // grows with each click without Shift and each sheet opened: what was asked before is no longer wanted

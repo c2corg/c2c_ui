@@ -25,6 +25,7 @@ export function fakeHost() {
   const state = {
     snowOverlays: ref(true),
     airspacesOverlay: ref(true),
+    transportOverlay: ref(true),
     skiRoutesSelectable: true,
     resets: 0,
   };
@@ -36,6 +37,7 @@ export function fakeHost() {
     openBulletin: vi.fn<OverlayHost['openBulletin']>(),
     snowOverlays: () => state.snowOverlays.value,
     airspacesOverlay: () => state.airspacesOverlay.value,
+    transportOverlay: () => state.transportOverlay.value,
     skiRoutesSelectable: () => state.skiRoutesSelectable,
     resetCount: () => state.resets,
     hasDocumentAt: vi.fn<OverlayHost['hasDocumentAt']>(() => false),

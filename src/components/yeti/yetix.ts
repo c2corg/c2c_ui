@@ -136,6 +136,9 @@ const defaultState = () => ({
   // the airspaces of openAIP: vector tiles of the API, nothing in the store but whether they are shown
   showAirspaces: false,
 
+  // the public transport lines and stops: vector tiles, nothing in the store but whether they are shown
+  showTransport: false,
+
   mapZoom: 0,
   editMode: false,
 });
@@ -165,6 +168,7 @@ const SHARED_OVERLAYS = [
   'showRomma',
   'showFlowcapt',
   'showFfvl',
+  'showTransport',
 ] as const;
 
 /**
@@ -251,6 +255,7 @@ export const useYetixStore = defineStore('yetix', () => {
   const ffvl = computed(() => state.ffvl);
   const showFfvl = computed(() => state.showFfvl);
   const showAirspaces = computed(() => state.showAirspaces);
+  const showTransport = computed(() => state.showTransport);
   const mapZoom = computed(() => state.mapZoom);
   const editMode = computed(() => state.editMode);
 
@@ -391,6 +396,10 @@ export const useYetixStore = defineStore('yetix', () => {
   function setShowAirspaces(showAirspaces: boolean, persist = true) {
     state.showAirspaces = showAirspaces;
     if (persist) setOverlaysToLocalStorage({ airspaces: showAirspaces });
+  }
+  // not on Yeti: nothing to store
+  function setShowTransport(showTransport: boolean) {
+    state.showTransport = showTransport;
   }
   function setMapZoom(mapZoom: number) {
     state.mapZoom = mapZoom;
@@ -535,6 +544,7 @@ export const useYetixStore = defineStore('yetix', () => {
     ffvl,
     showFfvl,
     showAirspaces,
+    showTransport,
     mapZoom,
     editMode,
     setTabs,
@@ -574,6 +584,7 @@ export const useYetixStore = defineStore('yetix', () => {
     setFfvl,
     setShowFfvl,
     setShowAirspaces,
+    setShowTransport,
     setMapZoom,
     setEditMode,
     setDefault,
