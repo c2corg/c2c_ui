@@ -94,8 +94,13 @@ const around = placed(props.reached) ? [props.reached] : (props.reached.associat
 const unplaced = ref(false);
 
 // the elevation of the terrain model, unless the user typed one, even the same
-let filled: number | null = null;
 let typed = false;
+let filling = false;
+function fill(value: number | null) {
+  filling = true;
+  document.value.elevation = value;
+  filling = false;
+}
 watch(
   () => document.value.geometry?.geom,
   async (geom) => {
@@ -104,14 +109,14 @@ watch(
       return;
     }
     // the one of the former place
-    document.value.elevation = filled = null;
+    fill(null);
     try {
       const [lon, lat] = toLonLat((JSON.parse(geom) as { coordinates: number[] }).coordinates);
       const { sampleTerrain } = await import('@/components/map/map-3d-terrain');
       const [height] = await sampleTerrain([[lon, lat]], DEM_ZOOM);
       // moved again or typed meanwhile
       if (document.value.geometry?.geom === geom && !typed && height >= 0) {
-        document.value.elevation = filled = Math.round(height);
+        fill(Math.round(height));
       }
     } catch {
       // no terrain model: the user types it
@@ -130,9 +135,9 @@ watch(
   (value) => {
     fields.elevation.error = null;
     // emptied: the terrain model may fill it again
-    typed = Number.isFinite(value) && (typed || value !== filled);
+    typed = !filling && Number.isFinite(value);
   },
-  // at once: a point moved in the same tick must know
+  // at once, while fill() runs
   { flush: 'sync' }
 );
 

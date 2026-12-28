@@ -134,6 +134,14 @@ describe('AccessCreation', () => {
     document.geometry!.geom = '{"type":"Point","coordinates":[636000,5723700]}';
     await flushPromises();
     expect(document.elevation).toBe(0);
+
+    // emptied, then the same typed
+    document.elevation = null;
+    document.elevation = 0;
+    api.sampleTerrain.mockResolvedValue([700]);
+    document.geometry!.geom = geom;
+    await flushPromises();
+    expect(document.elevation).toBe(0);
   });
 
   it('leaves the elevation of the former place out when the terrain does not answer', async () => {
