@@ -35,7 +35,6 @@ const stop: TransportFeature = {
   lines: 'Y02,Y94',
   modes: 'bus',
   navitia_id: 'stop_area:R74:1141485',
-  region: 'fr-se',
   lon: 6.77,
   lat: 46.05,
 };
@@ -48,7 +47,6 @@ const line: TransportFeature = {
   colour: '#afca0b',
   rels: '123,456',
   navitia_id: 'line:R74:Y02',
-  region: 'fr-se',
   lon: 6.5,
   lat: 46.1,
 };
@@ -66,6 +64,7 @@ const stopAnswer = (departures: string[], extra: object = {}) =>
     lines: [
       { route_id: 'r', code: 'Y02', color: 'AFCA0B', mode: 'Coach', direction: 'Annemasse', departures, on_demand: [] },
     ],
+    published: true,
     next_date: null,
     associations: nothingLinked,
     ...extra,
@@ -85,12 +84,8 @@ describe('TransportInformation', () => {
     const card = mountCard(stop);
     await flushPromises();
     expect(getStop).toHaveBeenCalledWith({
-      lon: 6.77,
-      lat: 46.05,
       date: today,
       navitia_id: 'stop_area:R74:1141485',
-      region: 'fr-se',
-      name: 'Gare Routière',
       lang: 'en',
     });
     expect(card.find('h2').text()).toBe('Gare Routière');
@@ -138,8 +133,20 @@ describe('TransportInformation', () => {
     expect(card.find('.transport-next').exists()).toBe(false);
   });
 
+  it('does not take a day without timetable yet for a day without service', async () => {
+    getStop.mockResolvedValue(stopAnswer([], { published: false, lines: [] }));
+    const card = mountCard(stop);
+    await flushPromises();
+    expect(card.find('.transport-message').text()).toBe('Unknown timetable');
+    // nothing to search either
+    expect(card.find('.transport-next').exists()).toBe(false);
+    expect(dayButtons(card)).toHaveLength(2);
+  });
+
   it('shows the timetable of a line, stop by stop, and its trips on demand', async () => {
     getLine.mockResolvedValue({
+      line: { line_id: 'line:R74:Y02', code: 'Y02', name: 'Annemasse - Sixt', network: 'Haute-Savoie', mode: 'Coach' },
+      published: true,
       directions: [
         {
           direction: 'Sixt',
@@ -155,9 +162,9 @@ describe('TransportInformation', () => {
     } as never);
     const card = mountCard(line);
     await flushPromises();
-    expect(getLine).toHaveBeenCalledWith(
-      expect.objectContaining({ navitia_id: 'line:R74:Y02', ref: 'Y02', network: 'Cars Région Haute-Savoie' })
-    );
+    expect(getLine).toHaveBeenCalledWith({ navitia_id: 'line:R74:Y02', date: today, lang: 'en' });
+    // the line of Navitia, as it may not be the one of the map
+    expect(card.findAll('.transport-source').at(-1)!.text()).toContain('Haute-Savoie · Y02 · Annemasse - Sixt');
     expect(
       card.findAll('.transport-trips tbody tr').map((row) => row.findAll('th, td').map((cell) => cell.text()))
     ).toEqual([
@@ -186,8 +193,8 @@ describe('TransportInformation', () => {
   });
 
   it.each([
-    [404, 'This stop is not in the timetables.'],
-    [429, 'Too many requests, please try again in a moment.'],
+    [404, 'Unknown timetable'],
+    [429, 'Too many timetables asked for, please try again later.'],
     [500, 'The timetable is not available right now.'],
   ])('explains a %s answer', async (status, message) => {
     getStop.mockRejectedValue(new HttpError('', '', {} as never, { status } as never));
@@ -196,15 +203,12 @@ describe('TransportInformation', () => {
     expect(card.find('.transport-message').text()).toBe(message);
   });
 
-  it.each([
-    [line, 'This line is not in the timetables.'],
-    [stop, 'This stop is not in the timetables.'],
-  ])('asks nothing for what Navitia does not have', async (feature, message) => {
+  it.each([line, stop])('asks nothing for what Navitia does not have', async (feature) => {
     const card = mountCard({ ...feature, navitia_id: undefined });
     await flushPromises();
     expect(getLine).not.toHaveBeenCalled();
     expect(getStop).not.toHaveBeenCalled();
-    expect(card.find('.transport-schedule').text()).toBe(message);
+    expect(card.find('.transport-schedule').text()).toBe('Unknown timetable');
     expect(dayButtons(card)).toHaveLength(0);
   });
 
@@ -213,11 +217,11 @@ describe('TransportInformation', () => {
     getStop.mockImplementationOnce(() => new Promise((resolve) => (answerFirst = resolve)));
     const card = mountCard(stop);
     await dayButtons(card)[1].trigger('click');
-    await card.setProps({ feature: { ...stop, name: 'Mairie' } });
+    await card.setProps({ feature: { ...stop, navitia_id: 'stop_area:Mairie' } });
     await flushPromises();
     answerFirst(stopAnswer(['23:59']));
     await flushPromises();
-    expect(getStop).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'Mairie', date: today }));
+    expect(getStop).toHaveBeenLastCalledWith(expect.objectContaining({ navitia_id: 'stop_area:Mairie', date: today }));
     expect(times(card)).toEqual(['06:05', '17:00']);
   });
 

@@ -15,14 +15,15 @@
       </div>
     </dl>
 
-    <p v-if="!hasTimetable" class="transport-schedule transport-message">{{ notInTimetables }}</p>
+    <p v-if="!hasTimetable" class="transport-schedule transport-message">{{ unknownTimetable }}</p>
     <section v-else class="transport-schedule">
       <transport-day-navigation v-model="date" />
 
       <p v-if="loading" class="transport-message">{{ $gettext('Loading...') }}</p>
       <p v-else-if="error" class="transport-message has-text-danger" role="alert">{{ error }}</p>
       <template v-else-if="answer">
-        <p v-if="!hasService" class="transport-message">
+        <p v-if="!answer.published" class="transport-message">{{ unknownTimetable }}</p>
+        <p v-else-if="!hasService" class="transport-message">
           {{ $gettext('No service this day.') }}
           <button v-if="answer.next_date" type="button" class="transport-next" @click="date = answer.next_date">
             {{ $gettext('Next service:') }} {{ formatTimetableDay(answer.next_date, $language.current) }}
@@ -102,7 +103,10 @@
         <p v-if="hasOnDemand" class="transport-source">
           {{ $gettext('On-demand trips usually have to be booked beforehand: check with the operator.') }}
         </p>
-        <p class="transport-source">{{ $gettext('Planned timetable, from Navitia.') }}</p>
+        <p class="transport-source">
+          {{ $gettext('Planned timetable, from Navitia.') }}
+          <template v-if="navitiaLine">{{ navitiaLine }}</template>
+        </p>
       </template>
     </section>
 
@@ -233,9 +237,13 @@ const nextSearched = ref(false);
 
 // the tiles give the id of those that Navitia has: nothing is asked for the others
 const hasTimetable = computed(() => !!props.feature.navitia_id);
-const notInTimetables = computed(() =>
-  isLine.value ? $gettext('This line is not in the timetables.') : $gettext('This stop is not in the timetables.')
-);
+// not the same as no service: Navitia does not have the line or the stop, or not that day yet
+const unknownTimetable = computed(() => $gettext('Unknown timetable'));
+// whose timetable it is: to notice a line that is not the one of the map
+const navitiaLine = computed(() => {
+  const line = lineSchedule.value?.line;
+  return line ? [line.network, line.code, line.name].filter(Boolean).join(' · ') : '';
+});
 
 const hasService = computed(
   () =>
@@ -251,9 +259,9 @@ const hasOnDemand = computed(
 function errorMessage(reason: unknown) {
   switch (reason instanceof HttpError ? reason.response?.status : undefined) {
     case 404:
-      return notInTimetables.value;
+      return unknownTimetable.value;
     case 429:
-      return $gettext('Too many requests, please try again in a moment.');
+      return $gettext('Too many timetables asked for, please try again later.');
     default:
       return $gettext('The timetable is not available right now.');
   }
@@ -265,24 +273,21 @@ async function load(searchNext = false) {
   const request = ++lastRequest;
   stopSchedule.value = lineSchedule.value = error.value = null;
   nextSearched.value = searchNext;
-  const { lon, lat, ref: number, network, name, navitia_id: navitiaId, region } = props.feature;
+  const { navitia_id: navitiaId } = props.feature;
   loading.value = !!navitiaId;
   if (!navitiaId) return;
   const query = {
-    lon,
-    lat,
     navitia_id: navitiaId,
-    region,
     date: date.value,
     lang: $language.current,
     ...(searchNext && { search_next: true as const }),
   };
   try {
     if (isLine.value) {
-      const schedule = await transportService.getLineSchedules({ ...query, ref: number, network });
+      const schedule = await transportService.getLineSchedules(query);
       if (request === lastRequest) lineSchedule.value = schedule;
     } else {
-      const schedule = await transportService.getStopSchedules({ ...query, name });
+      const schedule = await transportService.getStopSchedules(query);
       if (request === lastRequest) stopSchedule.value = schedule;
     }
   } catch (reason) {

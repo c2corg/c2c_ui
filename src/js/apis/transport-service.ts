@@ -48,13 +48,21 @@ export type StopSchedules = {
     departures: string[];
     on_demand: string[];
   }[];
+  // false: Navitia has no timetable for that day yet, which is not a day without service
+  published: boolean;
   // the next day with a departure, when there is none on `date`: null unless `search_next` was asked for
   next_date: string | null;
   associations: LinkedDocuments;
 };
 
 export type LineSchedules = {
-  line: { line_id: string };
+  line: {
+    line_id: string;
+    code: string | null;
+    name: string | null;
+    network: string | null;
+    mode: string | null;
+  };
   date: string;
   directions: {
     direction: string | null;
@@ -62,15 +70,13 @@ export type LineSchedules = {
     // the time at each stop, null where the trip does not call
     trips: { times: (string | null)[]; on_demand: boolean }[];
   }[];
+  published: boolean;
   next_date: string | null;
   associations: LinkedDocuments;
 };
 
 type ScheduleQuery = {
-  lon: number;
-  lat: number;
   navitia_id: string;
-  region?: string;
   date: string;
   lang?: string;
   // when nothing runs that day, look for the next day of service (one more paid call to Navitia)
@@ -105,12 +111,12 @@ class TransportService {
   }
 
   /** The planned departures of a stop of the transport map on a day, and the documents it leads to */
-  getStopSchedules(params: ScheduleQuery & { name?: string }) {
+  getStopSchedules(params: ScheduleQuery) {
     return this.http.get<StopSchedules>('/transport/stops/schedules', { params }).then((response) => response.data);
   }
 
   /** The planned timetable of a line of the transport map on a day, and the documents its stops lead to */
-  getLineSchedules(params: ScheduleQuery & { ref?: string; network?: string }) {
+  getLineSchedules(params: ScheduleQuery) {
     return this.http.get<LineSchedules>('/transport/lines/schedules', { params }).then((response) => response.data);
   }
 

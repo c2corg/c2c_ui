@@ -82,9 +82,8 @@ export type TransportFeature = {
   // of a stop
   lines?: string;
   modes?: string;
-  // its id in the timetables of Navitia, and the region to ask them to; without id, it has no timetable
+  // its id in the timetables of Navitia; without id, its timetable is unknown
   navitia_id?: string;
-  region?: string;
 };
 
 export function describeTransportFeature(
