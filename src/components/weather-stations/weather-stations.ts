@@ -55,10 +55,26 @@ export const formatSnowDepth = (cm: number, language?: string | null) => `${form
 
 // a change of the snow depth, with its sign: "+12 cm", "−5 cm", "0 cm"
 export function formatSnowChange(cm: number, language?: string | null) {
-  const rounded = Math.round(cm);
-  const sign = rounded > 0 ? '+' : rounded < 0 ? '\u2212' : '';
-  return `${sign}${formatSnowDepth(Math.abs(rounded), language)}`;
+  return `${signed(cm, language)}\u00a0cm`;
 }
+
+const signed = (value: number, language?: string | null) => {
+  const rounded = Math.round(value);
+  const sign = rounded > 0 ? '+' : rounded < 0 ? '\u2212' : '';
+  return `${sign}${formatNumber(Math.abs(rounded), language)}`;
+};
+
+// the changes over 24 hours and over 7 days in one figure, "+8 / +32 cm", a dash for the one not known
+export const formatSnowChanges = (
+  day: number | null | undefined,
+  week: number | null | undefined,
+  language?: string | null
+) => `${[day, week].map((cm) => (typeof cm === 'number' ? signed(cm, language) : '\u2013')).join(' / ')}\u00a0cm`;
+
+export const formatPrecipitation = (mm: number, language?: string | null) => `${formatNumber(mm, language, 1)}\u00a0mm`;
+
+// when the sum over 24 hours ends: the API says it in `latest`, beside the value in the properties
+export const precipitationTime = ({ latest }: Pick<WeatherStation, 'latest'>) => latest?.precipitation_24h?.time;
 
 export const formatTemperature = (celsius: number, language?: string | null) =>
   `${formatNumber(celsius, language, 1)}\u00a0°C`;
@@ -90,3 +106,9 @@ export const formatShortDay = (time: string, language?: string | null) =>
 // a day of the axis of a chart: "Fri 18", or "18" where the room lacks
 export const formatDay = (time: number, language: string | null | undefined, short: boolean) =>
   inParis(time, language, short ? { day: 'numeric' } : { weekday: 'short', day: 'numeric' });
+
+// the hash of the link to one station on the page of the snow stations: #station=meteofrance:06073005
+const STATION_HASH = '#station=';
+export const stationHash = (id: string) => `${STATION_HASH}${id}`;
+export const stationOfHash = (hash: string) =>
+  hash.startsWith(STATION_HASH) ? hash.slice(STATION_HASH.length) : undefined;

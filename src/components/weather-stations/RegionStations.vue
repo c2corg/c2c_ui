@@ -12,7 +12,7 @@
       </button>
     </p>
     <template v-else-if="massifs.length">
-      <weather-station-table :massifs="massifs" />
+      <weather-station-table :massifs="massifs" station-links />
       <div class="buttons mt-2">
         <button
           v-if="hiddenStations"
