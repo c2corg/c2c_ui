@@ -7,15 +7,29 @@
     <strong v-translate>Sensitive areas</strong>
     <template v-if="areas.length">
       <p>{{ intro }}</p>
-      <!-- one area: unfolded when the document is in it or almost, a line when it is only close -->
-      <component :is="folded ? 'details' : 'div'" v-for="area of sortedAreas" :key="area.id" class="protection-area">
+      <!-- how to behave all along: the regulations of all the areas, each once -->
+      <protection-area-rules v-if="several && allRules.length" :rules="allRules" :places="rulePlaces" />
+      <p v-if="several && unlistedAreas" class="protection-area-unlisted">
+        {{ $gettext('Read also the rules in the text of: %{areas}', { areas: unlistedAreas }) }}
+      </p>
+      <!-- one area: unfolded when the document is in it or almost, a line when it is only close; the areas set by law are
+           unfolded from the start -->
+      <component
+        :is="folded ? 'details' : 'div'"
+        v-for="area of sortedAreas"
+        :key="area.id"
+        class="protection-area"
+        :open="folded && isRegulated(area) ? true : undefined"
+      >
         <component :is="folded ? 'summary' : 'p'" class="protection-area-header">
-          <strong>{{ area.title }}</strong>
-          <span v-if="relationLabel(area)" class="protection-area-relation">· {{ relationLabel(area) }}</span>
-          <span v-if="periodLabel(area.period)" class="protection-area-period">
-            ·
-            <strong v-if="inForce(area.period)" :title="inForceTitle">{{ periodLabel(area.period) }}</strong>
-            <template v-else>{{ periodLabel(area.period) }}</template>
+          <span class="protection-area-name">
+            <strong>{{ area.title }}</strong>
+            <span v-if="periodLabel(area.period)" class="protection-area-period">
+              ·
+              <strong v-if="inForce(area.period)" :title="inForceTitle">{{ periodLabel(area.period) }}</strong>
+              <template v-else>{{ periodLabel(area.period) }}</template>
+            </span>
+            <span v-if="relationLabel(area)" class="protection-area-relation"> · {{ relationLabel(area) }}</span>
           </span>
           <!-- not heard by the page: the map closes its card at a click outside it -->
           <button type="button" class="protection-area-show" @click.stop="$emit('show-on-map', area.ids)">
@@ -24,13 +38,12 @@
           </button>
         </component>
         <p class="protection-area-status">
-          <span
-            v-if="isRegulatedArea(area.kind, area.rules)"
-            :title="$gettext('Rules set by law: they must be followed')"
-            v-translate
+          <span v-if="isRegulated(area)" :title="$gettext('Rules set by law: they must be followed')" v-translate
             >Regulated area</span
           >
-          <span v-else :title="$gettext('Advice to protect wildlife')" v-translate>Recommended area</span>
+          <span v-else :title="$gettext('Advice to protect wildlife')" v-translate
+            >Area agreed with the local stakeholders</span
+          >
         </p>
         <!-- all there is to know once a line is unfolded; an area unfolded from the start only begins a long text -->
         <p v-for="(paragraph, i) of shownText(area)" :key="i" class="protection-area-description">
@@ -45,31 +58,7 @@
         >
           Learn more
         </button>
-        <!-- the signs side by side, and under them what one means: the one that matters most to the practice, then the
-             one under the pointer or tapped -->
-        <template v-if="area.rules.length">
-          <ul class="protection-area-rules">
-            <li v-for="rule of area.rules" :key="rule.code">
-              <button
-                type="button"
-                class="protection-area-rule"
-                :class="{ 'is-active': rule === activeRule(area) }"
-                :aria-label="biodivRuleName(rule)"
-                :aria-pressed="rule === activeRule(area)"
-                @mouseenter="activeCodes.set(area.id, rule.code)"
-                @focus="activeCodes.set(area.id, rule.code)"
-                @click="activeCodes.set(area.id, rule.code)"
-              >
-                <img v-if="rulePictogram(rule)" :src="rulePictogram(rule)!" alt="" loading="lazy" />
-                <span v-else class="protection-area-rule-fallback"><fa-icon :icon="ruleFallbackIcon(rule)" /></span>
-              </button>
-            </li>
-          </ul>
-          <p class="protection-area-rule-tip" aria-live="polite">
-            <strong>{{ biodivRuleName(activeRule(area)) }}</strong>
-            <template v-if="ruleTip(activeRule(area), $gettext)"> · {{ ruleTip(activeRule(area), $gettext) }}</template>
-          </p>
-        </template>
+        <protection-area-rules v-if="area.rules.length" :rules="area.rules" />
         <p class="protection-area-source">
           {{ $gettext(biodivKindOf(area.kind).label) }}
           <template v-if="area.infoUrl">
@@ -91,16 +80,10 @@
 <script setup lang="ts">
 import { computed, reactive, type PropType } from 'vue';
 
-import {
-  areaText,
-  isRegulatedArea,
-  ruleFallbackIcon,
-  rulePictogram,
-  ruleTip,
-  sortRules,
-  textExcerpt,
-} from '@/components/map/biodiv-advice';
-import { biodivKindOf, biodivRuleName, type BiodivRule } from '@/components/map/biodiv-areas';
+import ProtectionAreaRules from './ProtectionAreaRules.vue';
+
+import { areaText, isRegulatedArea, sortRules, textExcerpt } from '@/components/map/biodiv-advice';
+import { biodivKindOf, type BiodivRule } from '@/components/map/biodiv-areas';
 import type { CrossedArea } from '@/components/map/protection-crossing';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 
@@ -179,6 +162,7 @@ const shownAreas = computed(() => {
   return [...areas.values()];
 });
 
+const isRegulated = (area: ShownArea) => isRegulatedArea(area.kind, area.rules);
 const several = computed(() => shownAreas.value.length > 1);
 // a line per area, unfolded on demand: several areas, or one the document is only close to
 const folded = computed(
@@ -188,18 +172,14 @@ const folded = computed(
 const wholeTexts = reactive(new Set<number>());
 // (never that of a regulated area without its regulations: its text is the only place that tells them, often at its end)
 const isShortened = (area: ShownArea) =>
-  !folded.value &&
+  (!folded.value || isRegulated(area)) &&
   !wholeTexts.has(area.id) &&
-  (!!area.rules.length || !isRegulatedArea(area.kind, area.rules)) &&
+  (!!area.rules.length || !isRegulated(area)) &&
   !!textExcerpt(areaText(area, $gettext));
 const shownText = (area: ShownArea) => {
   const text = areaText(area, $gettext);
   return (isShortened(area) && textExcerpt(text)) || text;
 };
-// the code of the sign whose meaning is shown, by the id of the area
-const activeCodes = reactive(new Map<number, string>());
-const activeRule = (area: ShownArea): BiodivRule =>
-  area.rules.find(({ code }) => code === activeCodes.get(area.id)) ?? area.rules[0]!;
 // a route or an outing without a track
 const unknownRelation = computed(() => !isPlace.value && shownAreas.value.some((area) => area.distance === null));
 
@@ -297,7 +277,7 @@ const sortedAreas = computed(() =>
       (a, b) =>
         closeness(a.area) - closeness(b.area) ||
         Number(inForce(b.area.period)) - Number(inForce(a.area.period)) ||
-        Number(isRegulatedArea(b.area.kind, b.area.rules)) - Number(isRegulatedArea(a.area.kind, a.area.rules)) ||
+        Number(isRegulated(b.area)) - Number(isRegulated(a.area)) ||
         a.index - b.index
     )
     .map(({ area }) => area)
@@ -340,6 +320,36 @@ const inForceTitle = computed(() => (props.dateStart ? $gettext('in force that m
 
 // does the area apply then?
 const inForce = (period: boolean[] | null) => months.value.some((month) => period?.[month]);
+
+// the areas whose regulations are summed up: for an outing, not those out of their period on its days; for a route or a
+// place, all of them (the page is read for another day)
+const summedAreas = computed(() =>
+  sortedAreas.value.filter(({ period }) => !props.dateStart || !period?.some(Boolean) || inForce(period))
+);
+const allRules = computed(() => {
+  const rules = new Map<string, BiodivRule>();
+  for (const rule of summedAreas.value.flatMap((area) => area.rules)) {
+    if (!rules.has(rule.code)) rules.set(rule.code, rule);
+  }
+  return sortRules([...rules.values()], props.activities);
+});
+// those set by law whose regulations Biodiv'Sports does not list: only their text tells them (no dogs in a reserve, where
+// the signs of the next area allow them on a lead)
+const unlistedAreas = computed(() =>
+  summedAreas.value
+    .filter((area) => isRegulated(area) && !area.rules.length)
+    .map(({ title }) => title)
+    .join(', ')
+);
+// where each one applies: "Réserve du Vercors (January to September), APPB des falaises"
+const rulePlaces = computed(() => {
+  const places: Record<string, string[]> = {};
+  for (const { title, period, rules } of summedAreas.value) {
+    const label = periodLabel(period);
+    for (const { code } of rules) (places[code] ??= []).push(label ? `${title} (${label})` : title);
+  }
+  return Object.fromEntries(Object.entries(places).map(([code, names]) => [code, names.join(', ')]));
+});
 </script>
 
 <style scoped>
@@ -375,6 +385,15 @@ const inForce = (period: boolean[] | null) => months.value.some((month) => perio
   flex-wrap: wrap;
   gap: 0.375rem;
   align-items: center;
+}
+
+/* the name, the period and how close it is; the link at the other end of the line, under them on a phone */
+.protection-area-name {
+  flex: 1 1 15rem;
+}
+
+.protection-area-show {
+  margin-left: auto;
 }
 
 /* folded, a line: the marker of the details before the name */
@@ -436,6 +455,7 @@ details.protection-area[open] > summary.protection-area-header {
 .protection-area-period,
 .protection-area-relation,
 .protection-area-no-track,
+.protection-area-unlisted,
 .protection-area-source {
   font-size: 0.875rem;
 }
@@ -449,54 +469,5 @@ details.protection-area[open] > summary.protection-area-header {
 .protection-area-description {
   margin: 0.375rem 0;
   overflow-wrap: anywhere; /* the address of a decree, longer than the line of a phone */
-}
-
-/* the signs of the regulations, as the parks have them (a yellow sign on a green square) */
-.protection-area-rules {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin: 0.5rem 0;
-}
-
-.protection-area-rule {
-  display: block;
-  width: 2.5rem;
-  height: 2.5rem;
-  padding: 0;
-  border: 0;
-  border-radius: 4px;
-  background: none;
-  cursor: help;
-}
-
-.protection-area-rule img,
-.protection-area-rule .protection-area-rule-fallback {
-  display: flex;
-  width: 100%;
-  height: 100%;
-  border-radius: 4px;
-  font-size: 1.25rem;
-}
-
-.protection-area-rule:focus-visible,
-.protection-area-rule.is-active {
-  outline: 2px solid var(--c2c-primary);
-  outline-offset: 2px;
-}
-
-/* room for two lines: the page does not move from a sign to the next */
-.protection-area-rule-tip {
-  min-height: 3em;
-  font-size: 0.875rem;
-}
-
-/* the colours of the pictograms of Biodiv'Sports */
-.protection-area-rule-fallback {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgb(0, 113, 60);
-  color: rgb(255, 221, 0);
 }
 </style>

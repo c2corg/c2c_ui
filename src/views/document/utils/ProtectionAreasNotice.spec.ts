@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 
+import ProtectionAreaRules from './ProtectionAreaRules.vue';
 import ProtectionAreasNotice from './ProtectionAreasNotice.vue';
 
 import type { CrossedArea } from '@/components/map/protection-crossing';
@@ -47,7 +48,7 @@ describe('ProtectionAreasNotice', () => {
       'Pour ne pas le déranger : restez sur les traces.',
     ]);
     // advice, not a law: no rules and a species area
-    expect(wrapper.find('.protection-area-status').text()).toBe('Recommended area');
+    expect(wrapper.find('.protection-area-status').text()).toBe('Area agreed with the local stakeholders');
     expect(wrapper.find('.protection-area-source').text().replace(/\s+/g, ' ')).toBe(
       'Grouse and ptarmigan · Official information'
     );
@@ -128,7 +129,7 @@ describe('ProtectionAreasNotice', () => {
     expect(rules[1]!.find('.protection-area-rule-fallback').exists()).toBe(true);
   });
 
-  it('counts several areas, then shows one folded line each, those in force first', () => {
+  it('counts several areas, then shows a line each, those in force first, those set by law unfolded', () => {
     const leash = { code: 'DOGS-LEASH', name: 'Chiens en laisse', pictogram: 'https://x/DOGS-LEASH.svg' };
     const fire = { code: 'FIRE-FORBIDDEN', name: 'Feu interdit', pictogram: 'https://x/FIRE.svg' };
     const summer = Array.from({ length: 12 }, (_, month) => month === (new Date().getMonth() + 6) % 12);
@@ -138,16 +139,52 @@ describe('ProtectionAreasNotice', () => {
       area({ id: 3, title: 'En vigueur', rules: [leash], period: Array(12).fill(true) }),
     ]);
     expect(wrapper.find('p').text()).toBe('3 areas concerned by this route: 3 crossed');
-    // one folded line each: in force this month, then set by law, then the others
+    // one line each: in force this month, then set by law, then the others
     const lines = wrapper.findAll('details.protection-area');
     expect(lines.map((line) => line.find('summary strong').text())).toEqual(['En vigueur', 'Réserve', 'Hors saison']);
-    expect(lines.every((line) => line.attributes('open') === undefined)).toBe(true);
-    // its signs only once unfolded
+    expect(lines.map((line) => line.attributes('open') !== undefined)).toEqual([true, true, false]);
+    // its signs only in its text
     expect(lines[1]!.find('summary img').exists()).toBe(false);
     expect(lines[1]!.findAll('.protection-area-rule img')).toHaveLength(2);
     // a line unfolded shows it all: no second fold
     expect(lines[0]!.find('details').exists()).toBe(false);
     expect(lines[0]!.find('.protection-area-description').text()).toContain('Zone de tranquillité');
+  });
+
+  it('sums up the regulations of all the areas, each once, with where it applies', async () => {
+    const rule = (code: string) => ({ code, name: code, pictogram: `https://x/${code}.svg` });
+    const only = (...on: number[]) => Array.from({ length: 12 }, (_, month) => on.includes(month));
+    const areas = [
+      area({ id: 1, title: 'A', kind: 'nature-reserve', period: null, rules: [rule('DOGS-LEASH')] }),
+      area({ id: 2, title: 'B', period: only(7), rules: [rule('FIRE-FORBIDDEN'), rule('DOGS-LEASH')] }),
+      area({ id: 3, title: 'C', period: only(1), rules: [rule('CHASE-FORBIDDEN')] }),
+    ];
+    const sum = (props: Record<string, unknown>) => mountNotice(areas, props).findComponent(ProtectionAreaRules);
+    const codes = (props: Record<string, unknown>) =>
+      sum(props)
+        .findAll('.protection-area-rule')
+        .map((sign) => sign.attributes('aria-label'));
+    expect(codes({}).sort()).toEqual(['CHASE-FORBIDDEN', 'DOGS-LEASH', 'FIRE-FORBIDDEN']);
+    // an outing in August: not those of an area in force in February
+    const outing = { documentType: 'o', dateStart: '2020-08-01', dateEnd: '2020-08-01' };
+    expect(codes(outing).sort()).toEqual(['DOGS-LEASH', 'FIRE-FORBIDDEN']);
+    const summed = sum(outing);
+    await summed.find('[aria-label="DOGS-LEASH"]').trigger('mouseenter');
+    const places = summed.find('.protection-area-rule-places').text();
+    expect(places).toContain('A');
+    expect(places).toContain('B (month 7 to month 7)');
+
+    // a reserve without listed regulations: its text tells them
+    expect(mountNotice(areas).find('.protection-area-unlisted').exists()).toBe(false);
+    const reserve = area({ id: 4, title: 'D', kind: 'nature-reserve' });
+    expect(
+      mountNotice([...areas, reserve])
+        .find('.protection-area-unlisted')
+        .text()
+    ).toBe('Read also the rules in the text of: D');
+
+    // one area: its own signs are enough
+    expect(mountNotice([areas[1]!]).findAllComponents(ProtectionAreaRules)).toHaveLength(1);
   });
 
   it('shows one line for one area cut in several polygons', () => {
