@@ -52,6 +52,29 @@ export function describeAccess(access: Access, $gettext: Gettext): string {
   return details.join(' · ');
 }
 
+type Ngettext = (msgid: string, plural: string, n: number, params?: MessageParams) => string;
+
+/** How many of the tracks of the outings start or end near an access */
+export function describeTracks(access: Access, $ngettext: Ngettext): string {
+  const n = access.outings ?? 0;
+  const total = access.outings_with_track;
+  if (!total) {
+    // an older API does not tell among how many
+    return $ngettext(
+      'The track of %{n} outing starts or ends nearby',
+      'The tracks of %{n} outings start or end nearby',
+      n
+    );
+  }
+  // the API reads the last ones only
+  return $ngettext(
+    '%{n} of the %{total} latest tracks starts or ends nearby',
+    '%{n} of the %{total} latest tracks start or end nearby',
+    n,
+    { total }
+  );
+}
+
 const CLIMBING_SITES = ['climbing_outdoor', 'climbing_indoor', 'waterfall'];
 
 /** What is reached from the accesses: a route, a hut or a climbing site; null for the others */

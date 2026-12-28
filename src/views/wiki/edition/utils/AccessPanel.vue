@@ -45,13 +45,7 @@
             <p class="details">{{ describeAccess(row, $gettext) }}</p>
             <p v-if="row.outings" class="details from-tracks">
               <fa-icon icon="route" class="mr-1" />
-              <span>{{
-                $ngettext(
-                  'The track of %{n} outing starts or ends nearby',
-                  'The tracks of %{n} outings start or end nearby',
-                  row.outings
-                )
-              }}</span>
+              <span>{{ describeTracks(row, $ngettext) }}</span>
             </p>
             <p v-if="row.access_of" class="details access-of">
               {{
@@ -173,6 +167,7 @@ import {
   type Access,
   type AccessSuggestions,
   describeAccess,
+  describeTracks,
   type Reached,
   reachedKind,
 } from '@/js/composables/access-suggestions';
