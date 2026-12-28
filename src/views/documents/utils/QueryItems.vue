@@ -205,11 +205,13 @@ const categorizedFields = computed(() => {
       if (field !== undefined && field.url) {
         addCategory = true;
 
-        if (route.query[field.url] !== undefined) {
+        const active = route.query[field.url] !== undefined;
+        if (active) {
           temp.activeCount += 1;
         }
 
-        if (fieldIsVisible(field)) {
+        // set before a type was chosen: still shown, to be able to remove it
+        if (fieldIsVisible(field) || (active && field.visibleWithoutType)) {
           temp.fields.push(field);
         }
       }

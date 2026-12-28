@@ -176,3 +176,33 @@ export const descriptionParagraphs = (html: string | null | undefined): string[]
     .split(/<br ?\/?>/)
     .map((paragraph) => (utils.decodeHtmlEntities(paragraph) ?? '').trim())
     .filter(Boolean);
+
+/** What to do in an area: the text of Biodiv'Sports, more precise than our advice, which only stands in for it. */
+export function areaText(
+  area: { description?: string | null; kind: string; aerial?: boolean },
+  $gettext: Gettext
+): string[] {
+  const paragraphs = descriptionParagraphs(area.description);
+  return paragraphs.length ? paragraphs : [areaAdvice(area, $gettext)];
+}
+
+// a text longer than this is shortened, to about EXCERPT_LENGTH: never to hide a line or two
+const LONG_TEXT = 450;
+const EXCERPT_LENGTH = 300;
+
+/** The start of a long text, cut between two words; null for a text short enough to be shown whole. */
+export function textExcerpt(paragraphs: string[]): string[] | null {
+  if (paragraphs.reduce((length, paragraph) => length + paragraph.length, 0) <= LONG_TEXT) return null;
+  const excerpt: string[] = [];
+  let room = EXCERPT_LENGTH;
+  for (const paragraph of paragraphs) {
+    if (paragraph.length > room) {
+      const start = paragraph.slice(0, room).replace(/\s+\S*$/, '');
+      if (start) excerpt.push(`${start}…`);
+      break;
+    }
+    excerpt.push(paragraph);
+    room -= paragraph.length;
+  }
+  return excerpt;
+}

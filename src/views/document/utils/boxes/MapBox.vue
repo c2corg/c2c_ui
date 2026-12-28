@@ -13,6 +13,7 @@
          and the elevation profile in fullscreen (if the elevation profile exists) -->
     <div id="fullscreen-map-container" :class="{ 'full-window': fullWindow }">
       <div
+        ref="mapContainer"
         class="map-container"
         :class="{
           'with-elevation-profile': showElevationProfile && elevationProfileHasData && !elevationProfileHidden,
@@ -104,6 +105,7 @@ import { GPX_MIME, writeGpx } from '@/js/geo/formats/gpx';
 import { KML_MIME, writeKml } from '@/js/geo/formats/kml';
 import type { ExportedFeature } from '@/js/geo/formats/xml';
 import { documentProperty, useDocumentType } from '@/js/properties';
+import { prefersReducedMotion } from '@/js/reduced-motion';
 import utils from '@/js/utils';
 import { hasWinterActivity } from '@/js/winter-activities';
 import { TABLET_BREAKPOINT } from '@/stores/screen';
@@ -125,6 +127,14 @@ function onProtectionArea() {
 }
 const scrollToProtectionAreas = () =>
   document.getElementById('sensitive-areas')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+// "Show on the map" of the notice: the page scrolls to the map, which shows the area
+const mapContainer = useTemplateRef<HTMLElement>('mapContainer');
+function showProtectionAreas(ids: number[]) {
+  mapContainer.value?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
+  mapInstance.value?.showProtectionAreas(ids);
+}
+defineExpose({ showProtectionAreas });
 
 // the 3D view for routes, outings and waypoints: around their waypoints (an outing: those of its routes) or their point
 // when they have no track
@@ -293,6 +303,7 @@ onBeforeUnmount(() => {
 }
 
 .map-container {
+  scroll-margin-top: calc(var(--c2c-header-height) + 0.5rem);
   margin-top: 1rem;
   margin-bottom: 1rem;
   background: beige;

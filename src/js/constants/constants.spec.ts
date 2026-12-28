@@ -65,17 +65,17 @@ describe('the categories of the filters', () => {
 });
 
 describe('public_transport_access', () => {
-  it('is a checkbox filter of the routes list, not an attribute of the documents', () => {
-    expect(constants.objectDefinitions.route.fields.public_transport_access).toMatchObject({
-      parent: 'query',
-      url: 'rtp',
-      queryMode: 'checkbox',
-      label: 'Accessible by public transport',
-      defaultUrlQuery: 'false',
-    });
-    for (const type of ['outing', 'waypoint']) {
-      expect(constants.objectDefinitions[type].fields.public_transport_access).toBeUndefined();
+  it('is a checkbox filter of the routes and waypoints lists, not an attribute of the documents', () => {
+    for (const type of ['route', 'waypoint']) {
+      expect(constants.objectDefinitions[type].fields.public_transport_access).toMatchObject({
+        parent: 'query',
+        url: 'rtp',
+        queryMode: 'checkbox',
+        label: 'Accessible by public transport',
+        defaultUrlQuery: 'false',
+      });
     }
+    expect(constants.objectDefinitions.outing.fields.public_transport_access).toBeUndefined();
     expect(constants.categorizedFieldsDefault.General).toContain('public_transport_access');
     expect(routeField('public_transport_access').getError({ type: 'r' }, {})).toBeNull();
   });

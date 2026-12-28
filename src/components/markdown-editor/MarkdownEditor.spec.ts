@@ -698,30 +698,111 @@ describe('MarkdownEditor, Missing links', () => {
     vi.unstubAllGlobals();
   });
 
-  it('opens the card when the tap which focused the text gives its caret late, focus and click in any order', async () => {
-    vi.useFakeTimers();
-    for (const clickFirst of [false, true]) {
+  describe('the names to link, on a touch screen', () => {
+    beforeEach(() => {
+      vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('pointer: coarse'), media: query }));
+      // the underlined words
+      vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([
+        { left: 100, right: 200, top: 50, bottom: 70 },
+      ] as unknown as DOMRectList);
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    });
+
+    // true when left to the browser: it focuses the text (its keyboard opens) and clicks
+    async function touch(wrapper: ReturnType<typeof mountWithSuggestions>['wrapper'], x: number, y: number, moved = 0) {
+      const area = wrapper.get('textarea').element;
+      const event = (type: string, name: string, clientY: number) =>
+        Object.assign(new Event(type, { bubbles: true, cancelable: true }), { [name]: [{ clientX: x, clientY }] });
+      area.dispatchEvent(event('touchstart', 'touches', y));
+      const left = area.dispatchEvent(event('touchend', 'changedTouches', y + moved));
+      await nextTick();
+      return left;
+    }
+
+    it('open their bar on a tap and are linked, the keyboard staying closed', async () => {
       const { wrapper } = mountWithSuggestions();
-      const textarea = wrapper.get('textarea');
-      const area = textarea.element as HTMLTextAreaElement;
-      area.setSelectionRange(0, 0);
-      await textarea.trigger('pointerdown');
-      // the click comes with the caret where it was, the phone puts it under the finger after the first look
-      const events = clickFirst ? ['click', 'focus'] : ['focus', 'click'];
-      for (const event of events) {
-        if (event === 'focus') {
-          area.focus();
+      const area = wrapper.get('textarea').element as HTMLTextAreaElement;
+      const focused = vi.spyOn(area, 'focus');
+      expect(await touch(wrapper, 150, 60)).toBe(false);
+      expect(wrapper.get('.link-card').classes()).toContain('is-bar');
+
+      await wrapper.get('.link-card button.is-primary').trigger('click');
+      expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual([
+        'Depuis le [[waypoints/104115|refuge des Écrins]], rejoindre le glacier.',
+      ]);
+      expect(focused).not.toHaveBeenCalled();
+      expect(document.activeElement).not.toBe(area);
+      wrapper.unmount();
+    });
+
+    it('are changed in the link dialog, the keyboard staying closed', async () => {
+      const { wrapper } = mountWithSuggestions();
+      await touch(wrapper, 150, 60);
+      await wrapper.get('.link-card').findAll('button')[1]!.trigger('click');
+      wrapper.getComponent(LinkHelperStub).vm.$emit('replace', 10, 27, '[[waypoints/1|refuge]]');
+      await nextTick();
+      expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual([
+        'Depuis le [[waypoints/1|refuge]], rejoindre le glacier.',
+      ]);
+      expect(document.activeElement).not.toBe(wrapper.get('textarea').element);
+      wrapper.unmount();
+    });
+
+    it.each([
+      ['on a touch screen, the keyboard staying closed', 'coarse', false],
+      ['with a mouse, the focus going back to the text', 'fine', true],
+    ])('are linked and changed from the panel %s', async (_, pointer, focused) => {
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: query.includes(`pointer: ${pointer}`),
+        media: query,
+      }));
+      for (const action of ['link', 'change']) {
+        const { wrapper } = mountWithSuggestions();
+        const area = wrapper.get('textarea').element as HTMLTextAreaElement;
+        await button(wrapper).trigger('click');
+        await wrapper.findAll('.suggestion button')[action === 'link' ? 0 : 1]!.trigger('click');
+        if (action === 'change') {
+          wrapper.getComponent(LinkHelperStub).vm.$emit('replace', 10, 27, '[[waypoints/104115|refuge des Écrins]]');
+          await nextTick();
         }
-        await textarea.trigger(event);
+        expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual([
+          'Depuis le [[waypoints/104115|refuge des Écrins]], rejoindre le glacier.',
+        ]);
+        expect(document.activeElement === area).toBe(focused);
+        wrapper.unmount();
       }
-      expect(wrapper.find('.link-card').exists()).toBe(false);
-      await vi.advanceTimersByTimeAsync(150);
-      area.setSelectionRange(15, 15);
-      await vi.advanceTimersByTimeAsync(300);
+    });
+
+    it('close on a tap a keyboard already open', async () => {
+      const { wrapper } = mountWithSuggestions();
+      const area = wrapper.get('textarea').element as HTMLTextAreaElement;
+      area.focus();
+      await touch(wrapper, 150, 60);
+      expect(document.activeElement).not.toBe(area);
       expect(wrapper.find('.link-card').exists()).toBe(true);
       wrapper.unmount();
-    }
-    vi.useRealTimers();
+    });
+
+    it('are edited on a second tap, their bar closed', async () => {
+      const { wrapper } = mountWithSuggestions();
+      await touch(wrapper, 150, 60);
+      expect(await touch(wrapper, 150, 60)).toBe(true);
+      await clickAt(wrapper, 15);
+      expect(wrapper.find('.link-card').exists()).toBe(false);
+      wrapper.unmount();
+    });
+
+    it('leave a tap elsewhere and a scroll to the browser', async () => {
+      const { wrapper } = mountWithSuggestions();
+      expect(await touch(wrapper, 20, 60)).toBe(true);
+      expect(await touch(wrapper, 150, 60, 40)).toBe(true);
+      expect(wrapper.find('.link-card').exists()).toBe(false);
+      wrapper.unmount();
+    });
   });
 
   it('uses the bar of a phone on a touch screen in landscape too', async () => {
@@ -895,11 +976,68 @@ describe('MarkdownEditor, [[ autocomplete', () => {
     expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual([
       'Retour par le [[waypoints/37323|Aiguille du Midi]] puis',
     ]);
-    expect(area(wrapper).selectionStart).toBe(50);
+    // the title selected, to correct it
+    expect([area(wrapper).selectionStart, area(wrapper).selectionEnd]).toEqual([32, 48]);
     expect(wrapper.find('[role="listbox"]').exists()).toBe(false);
     await nextTick();
     expect(wrapper.find('[aria-live]').text()).toBe('Linked to Aiguille du Midi.');
     wrapper.unmount();
+  });
+
+  // Tab in the text: whether it was handled (else it leaves the field)
+  function tab(wrapper: Wrapper, options: KeyboardEventInit = {}) {
+    const event = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true, bubbles: true, ...options });
+    area(wrapper).dispatchEvent(event);
+    return event.defaultPrevented;
+  }
+
+  it('goes after the ]] on Tab, once the title of the link is corrected or not', async () => {
+    const wrapper = mountAutocomplete();
+    await type(wrapper, 'Voir [[midi puis', 11);
+    // picked with Tab too
+    expect(tab(wrapper)).toBe(true);
+    expect([area(wrapper).selectionStart, area(wrapper).selectionEnd]).toEqual([23, 39]);
+    await type(wrapper, 'Voir [[waypoints/37323|le Midi]] puis', 30);
+    expect(tab(wrapper, { shiftKey: true })).toBe(false);
+    expect(tab(wrapper)).toBe(true);
+    expect([area(wrapper).selectionStart, area(wrapper).selectionEnd]).toEqual([32, 32]);
+    expect(area(wrapper).value).toBe('Voir [[waypoints/37323|le Midi]] puis');
+    // the next one leaves the text
+    expect(tab(wrapper)).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('leaves Tab alone in the title of a link once the caret or the focus left it', async () => {
+    const wrapper = mountAutocomplete({ text: '[[waypoints/37323|Aiguille du Midi]]' });
+    area(wrapper).focus();
+    area(wrapper).setSelectionRange(20, 20);
+    expect(tab(wrapper)).toBe(false);
+
+    await type(wrapper, '[[midi');
+    await key(wrapper, 'Enter');
+    area(wrapper).setSelectionRange(2, 2);
+    await wrapper.get('textarea').trigger('click');
+    area(wrapper).setSelectionRange(20, 20);
+    expect(tab(wrapper)).toBe(false);
+
+    await type(wrapper, '[[midi');
+    await key(wrapper, 'Enter');
+    area(wrapper).blur();
+    area(wrapper).focus();
+    area(wrapper).setSelectionRange(20, 20);
+    expect(tab(wrapper)).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('puts the caret after the link on a phone', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('max-width'), media: query }));
+    const wrapper = mountAutocomplete();
+    await type(wrapper, '[[midi');
+    await wrapper.get('[role="option"]').trigger('click');
+    expect([area(wrapper).selectionStart, area(wrapper).selectionEnd]).toEqual([36, 36]);
+    expect(tab(wrapper)).toBe(false);
+    wrapper.unmount();
+    vi.unstubAllGlobals();
   });
 
   it('writes the title of a route without its prefix when the words typed are all in it', async () => {

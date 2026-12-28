@@ -35,6 +35,7 @@
         </div>
 
         <map-box
+          ref="mapBox"
           v-if="document.geometry?.geom"
           :document="document"
           @has-protection-area="hasProtectionArea = true"
@@ -66,6 +67,7 @@
             :areas="crossedAreas"
             :activities="[document.event_activity]"
             :swiss="!crossedAreas.length"
+            @show-on-map="mapBox?.showProtectionAreas($event)"
           />
           <div style="clear: both" />
 
@@ -86,7 +88,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, useTemplateRef } from 'vue';
 
 import DocumentPrintLicense from './utils/DocumentPrintLicense.vue';
 import DocumentViewHeader from './utils/DocumentViewHeader.vue';
@@ -114,4 +116,6 @@ const { promise, documentType, fields, document, version } = useDocumentView<Xre
 // the sensitive areas the map found where the document is
 const hasProtectionArea = ref(false);
 const crossedAreas = ref<CrossedArea[]>([]);
+// its map, which shows an area of the notice
+const mapBox = useTemplateRef<InstanceType<typeof MapBox>>('mapBox');
 </script>
