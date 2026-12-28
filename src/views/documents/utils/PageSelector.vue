@@ -27,7 +27,7 @@
     >
       <fa-icon icon="chevron-right" />
     </component>
-    <span class="limit-selector">
+    <span v-if="!hideLimit" class="limit-selector">
       <dropdown-button class="ml-1 mr-1" ref="limitSelector">
         <template #button>
           <span class="button is-small">
@@ -65,6 +65,11 @@ const props = defineProps({
   documents: {
     type: Object as PropType<{ total: number } | null>,
     default: null,
+  },
+  // without the choice of the number of documents per page
+  hideLimit: {
+    type: Boolean,
+    default: false,
   },
 });
 

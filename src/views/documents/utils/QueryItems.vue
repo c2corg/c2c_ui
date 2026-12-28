@@ -1,5 +1,83 @@
 <template>
-  <div class="query-items">
+  <!-- on a phone: one line of buttons, each opens its filters in a sheet -->
+  <div v-if="inSheets" class="query-items">
+    <div class="phone-filters">
+      <button
+        v-for="category of categorizedFields"
+        :key="category.name"
+        type="button"
+        class="button phone-filter"
+        aria-haspopup="dialog"
+        @click="sheet = category.name"
+      >
+        {{ $filters.uppercaseFirstLetter($gettext(category.name)) }}
+        <span v-if="category.activeCount" class="phone-filter-count">{{ category.activeCount }}</span>
+      </button>
+      <button
+        v-if="associations.length"
+        type="button"
+        class="button phone-filter"
+        aria-haspopup="dialog"
+        :aria-label="$gettext('Multi-criteria search')"
+        @click="sheet = MULTI_SEARCH"
+      >
+        <fa-icon icon="search" />
+        <span v-if="tags.length" class="phone-filter-count">{{ tags.length }}</span>
+      </button>
+      <button
+        v-if="isSortable"
+        type="button"
+        class="button phone-filter"
+        :class="{ 'is-sorted': $route.query.sort }"
+        aria-haspopup="dialog"
+        :aria-label="$gettext('Sort by')"
+        @click="sheet = SORT"
+      >
+        <fa-icon :icon="['miscs', 'sort']" />
+      </button>
+    </div>
+    <slot name="map-filter" />
+
+    <bottom-sheet :open="sheet !== null" :title="sheetTitle" @close="sheet = null">
+      <template v-if="sheetCategory">
+        <load-user-preferences-button v-if="sheetCategory.name === 'General'" class="mb-4" />
+        <!-- the filters depend on the activities, or on the type of the waypoints: chosen here too -->
+        <template v-else-if="typeField && (sheetCategory.name === 'ratings' || !sheetCategory.fields.length)">
+          <p v-if="!sheetCategory.fields.length" class="mb-3">
+            {{
+              documentType === 'waypoint'
+                ? $gettext('Select a waypoint type to see its filters')
+                : $gettext('Select an activity to see its filters')
+            }}
+          </p>
+          <query-item :field="typeField" class="sheet-item" />
+        </template>
+        <query-item
+          v-for="field of sheetCategory.fields"
+          :key="field.name"
+          :field="field"
+          class="sheet-item"
+          :class="{ 'is-filtering': $route.query[field.url!] !== undefined }"
+        />
+      </template>
+      <template v-else-if="sheet === MULTI_SEARCH">
+        <association-query-item class="sheet-search mb-4" :document-types="associations" @add="addTag" />
+        <query-tags :documents="tags" @remove="removeTag" />
+      </template>
+      <query-sort-options v-else-if="sheet === SORT" />
+
+      <template #footer>
+        <button type="button" class="button" :disabled="!sheetIsFiltering" @click="resetSheet">
+          {{ $gettext('Reset') }}
+        </button>
+        <button type="button" class="button is-primary" @click="sheet = null">
+          {{ $gettext('Show results') }}<template v-if="total !== undefined"> ({{ total }})</template>
+        </button>
+      </template>
+    </bottom-sheet>
+  </div>
+
+  <div v-else class="query-items">
     <div class="query-items-filters">
       <query-item
         v-if="fields.title"
@@ -63,10 +141,7 @@
         </div>
       </dropdown-button>
 
-      <query-sort-dropdown
-        v-if="['waypoint', 'route', 'image', 'outing'].includes(documentType)"
-        class="query-item-component"
-      />
+      <query-sort-dropdown v-if="isSortable" class="query-item-component" />
 
       <!-- the page can put a control on this line, after the filters (the map's switch on a phone, DocumentsView.vue) -->
       <slot name="map-filter" />
@@ -115,8 +190,10 @@ import LoadUserPreferencesButton from './LoadUserPreferencesButton.vue';
 import PrintButton from './PrintButton.vue';
 import QueryItem from './QueryItem.vue';
 import QuerySortDropdown from './QuerySortDropdown.vue';
+import QuerySortOptions from './QuerySortOptions.vue';
 import QueryTags from './QueryTags.vue';
 
+import BottomSheet from '@/components/bottom-sheet/BottomSheet.vue';
 import { withoutDisplaySettings } from '@/components/map/map-url-keys';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
@@ -124,6 +201,8 @@ import { useGlobalProperties } from '@/js/composables/global-properties';
 import { useUrlFilters } from '@/js/composables/url-filters';
 import constants from '@/js/constants';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
+import { uppercaseFirstLetter } from '@/js/vue-plugins/filters';
+import { useAppSettingsStore } from '@/stores/app-settings';
 
 // the fields of each document type, per category
 const fieldsByCategory: Record<string, Record<string, string[]>> = {
@@ -141,7 +220,7 @@ const fieldsByCategory: Record<string, Record<string, string[]>> = {
 
 const categoryIcon: Record<string, string | string[]> = {
   General: 'filter',
-  MultiSearch: 'filter',
+  MultiSearch: 'search',
   Terrain: ['waypoint', 'summit'],
   ratings: 'tachometer-alt',
 };
@@ -149,7 +228,7 @@ const categoryIcon: Record<string, string | string[]> = {
 // a longer menu has two columns, else it goes under the bottom of the window, where the list does not scroll
 const WIDE_MENU_FIELDS = 6;
 
-defineProps({
+const props = defineProps({
   listMode: {
     type: Boolean,
     default: false,
@@ -157,6 +236,16 @@ defineProps({
   showPrintButton: {
     type: Boolean,
     default: true,
+  },
+  // on a phone, the filters open in sheets from the bottom of the screen
+  sheetsOnPhone: {
+    type: Boolean,
+    default: false,
+  },
+  // the number of results, once known
+  total: {
+    type: Number,
+    default: undefined,
   },
 });
 
@@ -167,7 +256,7 @@ const moreMenu = useTemplateRef<{ isActive: boolean }>('moreMenu');
 
 const route = useRoute();
 const router = useRouter();
-const { $documentUtils } = useGlobalProperties();
+const { $documentUtils, $gettext } = useGlobalProperties();
 const { documentType, fields, fieldIsVisible } = useUrlFilters();
 
 const tags = ref<CachedDocument[]>([]);
@@ -222,6 +311,42 @@ const categorizedFields = computed(() => {
 
   return result;
 });
+
+const isSortable = computed(() => ['waypoint', 'route', 'image', 'outing'].includes(documentType.value));
+
+// --- the sheets of the phone: a category of filters, the multi-criteria search or the sort
+
+const MULTI_SEARCH = 'MultiSearch';
+const SORT = 'Sort';
+
+const appSettings = useAppSettingsStore();
+const inSheets = computed(() => props.sheetsOnPhone && appSettings.isMobileShell);
+const sheet = ref<string | null>(null);
+// a phone turned on its side, or a list of another type: the sheet is not there any more
+watch([inSheets, documentType], () => (sheet.value = null));
+
+const sheetCategory = computed(() => categorizedFields.value.find((category) => category.name === sheet.value));
+const sheetTitle = computed(() => {
+  if (sheet.value === MULTI_SEARCH) return $gettext('Multi-criteria search');
+  if (sheet.value === SORT) return $gettext('Sort by');
+  return sheet.value ? uppercaseFirstLetter($gettext(sheet.value)) : '';
+});
+// the field most filters depend on
+const typeField = computed(() => fields.value[documentType.value === 'waypoint' ? 'waypoint_type' : 'activities']);
+
+// what the sheet sets in the URL
+const sheetKeys = computed<string[]>(() => {
+  if (sheet.value === MULTI_SEARCH) return associations.value.map((type) => constants.objectDefinitions[type].letter);
+  if (sheet.value === SORT) return ['sort'];
+  return (sheetCategory.value?.fields ?? []).map((field) => field.url!);
+});
+const sheetIsFiltering = computed(() => sheetKeys.value.some((key) => route.query[key] !== undefined));
+
+function resetSheet() {
+  const query: LocationQueryRaw = { ...route.query, offset: undefined };
+  for (const key of sheetKeys.value) query[key] = undefined;
+  router.push({ query });
+}
 
 function getUrlValue(documentType: string) {
   const key = constants.objectDefinitions[documentType].letter;
@@ -321,6 +446,51 @@ watch(() => JSON.stringify([route.path, withoutDisplaySettings(route.query), rou
 
 <style scoped>
 @import '@/assets/css/media.css';
+
+/* one line, that scrolls where the names are long */
+.phone-filters {
+  display: flex;
+  gap: 0.35rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.phone-filter {
+  flex: none;
+  height: 2.25rem;
+  padding: 0 0.65rem;
+  font-size: 0.9rem;
+
+  &.is-sorted {
+    border-color: var(--c2c-color-base-c2c);
+  }
+}
+
+.phone-filter-count {
+  min-width: 1.25rem;
+  margin-left: 0.35rem;
+  padding: 0 0.3rem;
+  border-radius: 0.625rem;
+  background: var(--c2c-link);
+  color: white;
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+}
+
+.sheet-item {
+  margin-bottom: 1.25rem;
+  /* the round handles of the sliders go over their ends */
+  padding: 0 0.5rem;
+
+  &.is-filtering :deep(:is(.label, .query-label)) {
+    color: var(--c2c-link-text);
+    font-weight: 700;
+  }
+}
+
+.sheet-search {
+  width: 100%;
+}
 
 .query-items-filters {
   font-size: 0;

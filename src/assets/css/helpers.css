@@ -66,6 +66,36 @@
   pointer-events: none;
 }
 
+/* the handle of a bottom sheet (sheet-drag.ts): the bar, and the room around it */
+.sheet-handle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  width: 100%;
+  height: 1.1rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: ns-resize;
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0.4rem;
+    left: 50%;
+    width: 2.5rem;
+    height: 4px;
+    transform: translateX(-50%);
+    border-radius: 2px;
+    background: var(--c2c-grey-lighter);
+  }
+
+  &:hover::before {
+    background: var(--c2c-grey);
+  }
+}
+
 .is-disabled {
   cursor: not-allowed;
   opacity: 0.5;

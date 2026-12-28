@@ -413,20 +413,33 @@
           'ol-control-use-map-as-filter--call': callCard,
         }"
       >
-        <input
-          id="filter-documents-with-map"
-          class="switch is-rtl is-rounded is-info is-small"
-          type="checkbox"
-          v-model="filterDocumentsWithMap"
-          @change="automaticBbox = false"
-        />
-        <label
-          for="filter-documents-with-map"
-          :title="filterDocumentsWithMap ? $gettext('Map filter on') : $gettext('Map filter off')"
+        <!-- on a phone, the map shown always filters the results: in their list, the filter is only told, and removed -->
+        <button
+          v-if="filterTeleportTarget && filterDocumentsWithMap"
+          type="button"
+          class="button is-small map-extent-label"
+          :title="$gettext('Remove the filter')"
+          @click="removeFilter"
         >
-          <!-- the map was moved while the results were not filtered by it: a click on the switch syncs them -->
-          <span v-translate>Filter on map extent</span>
-        </label>
+          {{ $gettext('Map area') }}
+          <fa-icon icon="xmark" class="ml-2" />
+        </button>
+        <template v-else-if="!filterTeleportTarget">
+          <input
+            id="filter-documents-with-map"
+            class="switch is-rtl is-rounded is-info is-small"
+            type="checkbox"
+            v-model="filterDocumentsWithMap"
+            @change="automaticBbox = false"
+          />
+          <label
+            for="filter-documents-with-map"
+            :title="filterDocumentsWithMap ? $gettext('Map filter on') : $gettext('Map filter off')"
+          >
+            <!-- the map was moved while the results were not filtered by it: a click on the switch syncs them -->
+            <span v-translate>Filter on map extent</span>
+          </label>
+        </template>
       </div>
     </teleport>
 
@@ -1552,7 +1565,7 @@ const mapCollapsed = ref(false);
 // the observer of the map has reported a size at least once (until then, the size of the container is not known)
 let mapObserved = false;
 const mapIsHidden = () => mapCollapsed.value || (mapObserved && map!.getContainer().clientHeight === 0);
-// on a phone the one switch lives in the filter row of the page (filterControlTarget), on a wider layout in the map
+// on a phone, the filter is told in the page (filterControlTarget), on a wider layout the map has its switch
 const filterTeleportTarget = computed(() => props.filterControlTarget);
 // the extent the filter last took from the map, kept while the map is collapsed
 let lastFramedExtent: number[] | null = null;
@@ -1565,13 +1578,17 @@ const callToAction = computed(
   () => filterControlShown.value && mapMovedAway.value && !filterDocumentsWithMap.value && !mapCollapsed.value
 );
 // the call is a card (bigger text, on a plain box) only where its text fits beside the map's controls: on a narrower map
-// (a split screen) the switch stays small, with the same text. On a phone the switch sits in the page, not on the map
+// (a split screen) the switch stays small, with the same text
 // measured in the browser: the text of the card, with its border and padding, is 328px wide, beside the 42px of the
 // controls on its left and the 8px of its margin: 380px of map fit all of it, without an ellipsis
 const CALL_CARD_MIN_MAP_WIDTH = 380;
 const callCard = computed(
-  () => callToAction.value && (!!props.filterControlTarget || mapSize.value.width >= CALL_CARD_MIN_MAP_WIDTH)
+  () => callToAction.value && !props.filterControlTarget && mapSize.value.width >= CALL_CARD_MIN_MAP_WIDTH
 );
+function removeFilter() {
+  automaticBbox = false;
+  filterDocumentsWithMap.value = false;
+}
 const recenterPropositions = ref<{ data?: { features: PhotonFeature[] } | null } | null>(null);
 const showRecenterOnPropositions = ref(false);
 const editMapLink = ref<string | null>(null);
@@ -6738,7 +6755,7 @@ button.ol-control-layer-switcher-close {
   }
 }
 
-/* on a phone, the switch sits in the filter row of the page (DocumentsView.vue): in the flow, plain, no card. Declared after
+/* on a phone, the filter is told under the filters of the page (DocumentsView.vue): in the flow, plain, no card. Declared after
    the base rule, with a higher specificity: the base one would keep its white background. The call keeps its card */
 .ol-control-use-map-as-filter.ol-control-use-map-as-filter--in-page {
   position: static;
@@ -6747,6 +6764,10 @@ button.ol-control-layer-switcher-close {
   height: auto;
   padding: 0;
   background: none;
+}
+
+.map-extent-label {
+  margin-top: 0.4rem;
 }
 
 /* the map moved while its filter was off: the switch asks for a click, in a bigger text on a plain card */

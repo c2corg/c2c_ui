@@ -32,7 +32,17 @@
         <logo-ctc />
       </router-link>
 
-      <h1 class="top-bar-title">{{ title }}</h1>
+      <!-- a list: its title leads to the lists of the other types -->
+      <document-type-switch v-if="isDocumentList" class="top-bar-switch">
+        <template #default="{ title: listTitle }">
+          <h1>
+            <button type="button" class="top-bar-title" aria-haspopup="true">
+              {{ listTitle }}&nbsp;<fa-icon icon="angle-down" aria-hidden="true" />
+            </button>
+          </h1>
+        </template>
+      </document-type-switch>
+      <h1 v-else class="top-bar-title">{{ title }}</h1>
 
       <div class="top-bar-actions">
         <!-- the help article of the site, as the side menu has it -->
@@ -98,6 +108,8 @@ import forum from '@/js/apis/forum';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { useHomeLogoClick } from '@/js/composables/home-page';
 import { ADDABLE_TYPES, HELP_ROUTE } from '@/js/composables/main-menu';
+import constants from '@/js/constants';
+import DocumentTypeSwitch from '@/views/documents/utils/DocumentTypeSwitch.vue';
 
 defineOptions({ name: 'MobileTopBar' });
 
@@ -123,6 +135,11 @@ const onLogoClick = useHomeLogoClick();
 
 const routeName = computed(() => String(route.name ?? ''));
 const showBack = computed(() => !TAB_ROUTES.has(routeName.value));
+
+// the lists of documents (DocumentsView.vue): "routes", "outings"...
+const isDocumentList = computed(
+  () => routeName.value.endsWith('s') && routeName.value.slice(0, -1) in constants.objectDefinitions
+);
 
 const title = computed(() => {
   const titles: Record<string, string> = {
@@ -304,6 +321,26 @@ watch(picked, (document) => {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+/* the title as a button, centred in the room the other buttons leave */
+.top-bar-switch {
+  flex: 1;
+  justify-content: center;
+  min-width: 0;
+
+  :deep(.dropdown-trigger) {
+    min-width: 0;
+  }
+
+  .top-bar-title {
+    max-width: 100%;
+    margin: 0;
+    padding: 0.5rem 0.25rem;
+    border: 0;
+    background: none;
+    font-family: inherit;
+  }
 }
 
 .top-bar-actions {

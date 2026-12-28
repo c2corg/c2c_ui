@@ -6,6 +6,7 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 import MobileTopBar from './MobileTopBar.vue';
 
 import JoinUsLink from '@/components/generics/links/JoinUsLink.vue';
+import DocumentTypeSwitch from '@/views/documents/utils/DocumentTypeSwitch.vue';
 
 const page = { render: () => h('div') };
 
@@ -16,7 +17,11 @@ const mountBar = async (
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
-      ...['home', 'me', 'conditions', 'metaskirando'].map((name) => ({ path: `/${name}`, name, component: page })),
+      ...['home', 'me', 'conditions', 'metaskirando', 'outings', 'routes'].map((name) => ({
+        path: `/${name}`,
+        name,
+        component: page,
+      })),
       { path: '/articles/:id', name: 'article', component: page },
     ],
   });
@@ -61,6 +66,13 @@ describe('MobileTopBar', () => {
     const wrapper = await mountBar(visitor, path);
 
     expect(wrapper.find('.top-bar-title').text()).toBe(title);
+  });
+
+  it('switches between the lists by the title of a list, not of another page', async () => {
+    const title = async (path: string) => (await mountBar(visitor, path)).findComponent(DocumentTypeSwitch);
+
+    expect((await title('/outings')).exists()).toBe(true);
+    expect((await title('/conditions')).exists()).toBe(false);
   });
 
   it('makes a link of the whole "Join us" button', async () => {

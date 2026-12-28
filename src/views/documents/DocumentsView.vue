@@ -2,31 +2,22 @@
   <div class="section documents-view">
     <html-header :title="getDocumentTypeTitle(documentType)" />
     <div class="search-infos">
-      <div class="header-section">
+      <!-- on a phone, the title of the list is in the top bar (MobileTopBar.vue) -->
+      <div class="header-section" :class="{ 'is-phone': appSettings.isMobileShell }">
         <span>
-          <dropdown-button class="header-item">
-            <template #button>
-              <span>
-                <span class="title is-3 is-ellipsed">
-                  {{ $filters.uppercaseFirstLetter(getDocumentTypeTitle(documentType)) }}
+          <template v-if="!appSettings.isMobileShell">
+            <document-type-switch class="header-item">
+              <template #default="{ title }">
+                <span>
+                  <span class="title is-3 is-ellipsed">{{ title }}</span>
+                  <fa-icon icon="angle-down" aria-hidden="true" />
                 </span>
-                <fa-icon icon="angle-down" aria-hidden="true" />
-              </span>
-            </template>
-            <router-link
-              v-for="type of documentTypes"
-              :key="type"
-              class="dropdown-item is-size-6"
-              :class="{ 'is-active': type === documentType }"
-              :to="{ name: type + 's', query: queryWithoutOffsetAndSort }"
-            >
-              <icon-document :document-type="type" />
-              <span>&nbsp;{{ $filters.uppercaseFirstLetter(getDocumentTypeTitle(type)) }}</span>
-            </router-link>
-          </dropdown-button>
-          &nbsp;
-          <br class="is-hidden-tablet" />
-          <page-selector :key="documentType" :documents="documents" />
+              </template>
+            </document-type-switch>
+            &nbsp;
+            <br class="is-hidden-tablet" />
+          </template>
+          <page-selector :key="documentType" :documents="documents" :hide-limit="appSettings.isMobileShell" />
         </span>
         <span class="is-pulled-right is-flex header-right" v-if="documentType != 'profile'">
           <span @click="setListMode(!listMode)" class="header-item is-size-3 has-cursor-pointer is-hidden-mobile">
@@ -62,11 +53,18 @@
           </template>
 
           <near-me-button v-if="documentAreGeoLocalized" class="header-item" />
+          <print-button v-if="appSettings.isMobileShell" display="icon" class="header-item" />
         </span>
       </div>
 
-      <!-- the map is hidden in the list of a phone: its filter on the extent is shown on the line of the filters (C2cMap) -->
-      <query-items class="filter-section" :list-mode="listMode" @documents-load="onQueryDocumentsLoad">
+      <!-- the map is hidden in the list of a phone: its filter on the extent, when on, is told and removed here (C2cMap) -->
+      <query-items
+        class="filter-section"
+        :list-mode="listMode"
+        :total="documents?.total"
+        sheets-on-phone
+        @documents-load="onQueryDocumentsLoad"
+      >
         <template #map-filter>
           <div v-if="documentAreGeoLocalized" id="map-filter-slot" class="map-filter-slot" />
         </template>
@@ -171,6 +169,14 @@
           show-recenter-on
           show3d
         />
+        <button
+          v-if="$screen.isMobile && !showResults && documents"
+          type="button"
+          class="button is-primary is-rounded map-results-button"
+          @click="setDisplayMode('both')"
+        >
+          {{ $gettext('Show results') }} ({{ documents.total }})
+        </button>
       </div>
     </div>
   </div>
@@ -181,10 +187,12 @@ import { computed, defineAsyncComponent, nextTick, ref, useTemplateRef, watch } 
 import { useRoute, useRouter } from 'vue-router';
 
 import DisplayModeSwitch from './utils/DisplayModeSwitch.vue';
+import DocumentTypeSwitch from './utils/DocumentTypeSwitch.vue';
 import ImageCards from './utils/ImageCards.vue';
 import NearMeButton from './utils/NearMeButton.vue';
 import PageNavigation from './utils/PageNavigation.vue';
 import PageSelector from './utils/PageSelector.vue';
+import PrintButton from './utils/PrintButton.vue';
 import QueryItems from './utils/QueryItems.vue';
 import { normalizedPageQuery } from './utils/page-query';
 import { MAX_RESULTS_WIDTH, MIN_RESULTS_WIDTH, useResultsSplitter } from './utils/results-splitter';
@@ -205,6 +213,7 @@ import bus from '@/js/event-bus';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 import { getPreferences } from '@/js/vue-plugins/local-storage';
 import { hasWinterActivity } from '@/js/winter-activities';
+import { useAppSettingsStore } from '@/stores/app-settings';
 
 // lazy (ag-grid is big): an async component, as Vue 3 no longer takes a plain function returning the import
 const DocumentsTable = defineAsyncComponent(() => import('@/components/datatable/DocumentsTable.vue'));
@@ -212,10 +221,9 @@ const DocumentsTable = defineAsyncComponent(() => import('@/components/datatable
 // stored under the component name, as before: existing preferences are kept
 const preferences = getPreferences('DocumentsView');
 
-const documentTypes = ['route', 'waypoint', 'outing', 'image', 'book', 'area'];
-
 const route = useRoute();
 const router = useRouter();
+const appSettings = useAppSettingsStore();
 const { $gettext, $screen } = useGlobalProperties();
 
 // the map component: OpenLayers needs an explicit resize when its container changes
@@ -263,14 +271,6 @@ const showSkeletons = computed(
 );
 const documentType = computed(() => String(route.name).slice(0, -1));
 const documentAreGeoLocalized = computed(() => constants.objectDefinitions[documentType.value].geoLocalized === true);
-
-const queryWithoutOffsetAndSort = computed(() => {
-  const result = Object.assign({}, route.query);
-  delete result.offset;
-  delete result.sort;
-
-  return result;
-});
 
 // the search filters: the query of the page, but for how it is shown (the view, the settings of the map)
 const searchQuery = computed(() => withoutDisplaySettings(route.query));
@@ -425,6 +425,37 @@ watch(() => [route.query.offset, route.query.limit], scrollResultsToTop);
   align-items: center;
 }
 
+/* one line, its buttons for a finger */
+.header-section.is-phone {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  .header-item:not(:first-child) {
+    margin-left: 0.35rem;
+  }
+
+  :deep(.button) {
+    height: 2.25rem;
+    min-width: 2.25rem;
+    font-size: 0.9rem;
+  }
+}
+
+/* over the map, under what opens on it */
+.map-results-button {
+  position: absolute;
+  bottom: 1rem;
+  left: 50%;
+  z-index: 1;
+  transform: translateX(-50%);
+  box-shadow: var(--c2c-floating-shadow);
+}
+
+.map-container:has(.map-document-sheet) .map-results-button {
+  display: none;
+}
+
 .header-item:not(:first-child) {
   margin-bottom: 0;
   margin-left: 0.75rem;
@@ -484,6 +515,7 @@ watch(() => [route.query.offset, route.query.limit], scrollResultsToTop);
   }
 
   .map-container {
+    position: relative;
     padding: 0;
   }
 
