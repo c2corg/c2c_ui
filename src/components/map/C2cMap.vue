@@ -919,6 +919,7 @@ import {
   storeMapSettings,
   withMapUrl,
 } from './map-url-state';
+import { isWholeOutingTrack } from './outing-track';
 import { dotGlyph, lineGlyph } from './overlay-glyphs';
 import type { Waypoint as CameraWaypoint } from './panorama-peaks';
 import {
@@ -1977,10 +1978,17 @@ function editExtent(): Extent {
   return positions.reduce<Extent>((acc, [x, y]) => extend(acc, [x, y, x, y]), EMPTY);
 }
 
-// the documents, their waypoints and the geometry edited, not their images nor the waypoints of the overlay
+// the page of an outing whose track covers it all: the map fits the track, in 2D and in 3D, and leaves out the waypoints
+// of its routes. Not in the editor, where the track is being drawn
+const fitsTrackOnly = computed(
+  () => props.documents?.length === 1 && !props.edit && isWholeOutingTrack(props.documents[0])
+);
+
+// the documents, their waypoints (see fitsTrackOnly) and the geometry edited, not their images nor the waypoints of the
+// overlay
 function shownExtent(): Extent {
   const extent = features
-    .filter((feature) => feature.group !== 'images' && feature.group !== 'nearby')
+    .filter(({ group }) => group === 'documents' || (group === 'waypoints' && !fitsTrackOnly.value))
     .map((feature) => geometryExtent(feature.geometry))
     .reduce(extend, editExtent());
   return isFiniteExtent(extent) ? extentFromLonLat(extent) : EMPTY;
@@ -5157,7 +5165,7 @@ function open3d() {
   documents3dVersion++;
   // a list of documents (search results) can be anywhere: the 3D view tilts the view of the map, it does not fit them.
   // Nor while editing
-  bounds3d = isList.value || editor ? getExtent('EPSG:4326') : bounds3dOf(markers, lines);
+  bounds3d = isList.value || editor ? getExtent('EPSG:4326') : bounds3dOf(fitsTrackOnly.value ? [] : markers, lines);
   const country = baseLayers.find((layer) => layer.title === base.value)?.country ?? documentsCountry();
   // the same layer in 3D when it has one there, else the orthophoto of its country
   base3d.value = (
