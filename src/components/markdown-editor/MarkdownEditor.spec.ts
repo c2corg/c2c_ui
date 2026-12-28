@@ -895,11 +895,68 @@ describe('MarkdownEditor, [[ autocomplete', () => {
     expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual([
       'Retour par le [[waypoints/37323|Aiguille du Midi]] puis',
     ]);
-    expect(area(wrapper).selectionStart).toBe(50);
+    // the title selected, to correct it
+    expect([area(wrapper).selectionStart, area(wrapper).selectionEnd]).toEqual([32, 48]);
     expect(wrapper.find('[role="listbox"]').exists()).toBe(false);
     await nextTick();
     expect(wrapper.find('[aria-live]').text()).toBe('Linked to Aiguille du Midi.');
     wrapper.unmount();
+  });
+
+  // Tab in the text: whether it was handled (else it leaves the field)
+  function tab(wrapper: Wrapper, options: KeyboardEventInit = {}) {
+    const event = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true, bubbles: true, ...options });
+    area(wrapper).dispatchEvent(event);
+    return event.defaultPrevented;
+  }
+
+  it('goes after the ]] on Tab, once the title of the link is corrected or not', async () => {
+    const wrapper = mountAutocomplete();
+    await type(wrapper, 'Voir [[midi puis', 11);
+    // picked with Tab too
+    expect(tab(wrapper)).toBe(true);
+    expect([area(wrapper).selectionStart, area(wrapper).selectionEnd]).toEqual([23, 39]);
+    await type(wrapper, 'Voir [[waypoints/37323|le Midi]] puis', 30);
+    expect(tab(wrapper, { shiftKey: true })).toBe(false);
+    expect(tab(wrapper)).toBe(true);
+    expect([area(wrapper).selectionStart, area(wrapper).selectionEnd]).toEqual([32, 32]);
+    expect(area(wrapper).value).toBe('Voir [[waypoints/37323|le Midi]] puis');
+    // the next one leaves the text
+    expect(tab(wrapper)).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('leaves Tab alone in the title of a link once the caret or the focus left it', async () => {
+    const wrapper = mountAutocomplete({ text: '[[waypoints/37323|Aiguille du Midi]]' });
+    area(wrapper).focus();
+    area(wrapper).setSelectionRange(20, 20);
+    expect(tab(wrapper)).toBe(false);
+
+    await type(wrapper, '[[midi');
+    await key(wrapper, 'Enter');
+    area(wrapper).setSelectionRange(2, 2);
+    await wrapper.get('textarea').trigger('click');
+    area(wrapper).setSelectionRange(20, 20);
+    expect(tab(wrapper)).toBe(false);
+
+    await type(wrapper, '[[midi');
+    await key(wrapper, 'Enter');
+    area(wrapper).blur();
+    area(wrapper).focus();
+    area(wrapper).setSelectionRange(20, 20);
+    expect(tab(wrapper)).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('puts the caret after the link on a phone', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('max-width'), media: query }));
+    const wrapper = mountAutocomplete();
+    await type(wrapper, '[[midi');
+    await wrapper.get('[role="option"]').trigger('click');
+    expect([area(wrapper).selectionStart, area(wrapper).selectionEnd]).toEqual([36, 36]);
+    expect(tab(wrapper)).toBe(false);
+    wrapper.unmount();
+    vi.unstubAllGlobals();
   });
 
   it('writes the title of a route without its prefix when the words typed are all in it', async () => {

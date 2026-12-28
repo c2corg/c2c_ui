@@ -1,6 +1,7 @@
 // The autocomplete of `[[` in a text field of the editor (MarkdownEditor.vue): typing `[[` opens a list of documents
 // at the caret, the documents associated in the editor first (no call), then the site search in the language edited;
 // picking one writes [[type/id|title]] (without the prefix of a route when the words typed are all in its title). docs/link-suggestions.md of v6_api, step 4.
+// On a desktop, the title written is then selected, to correct it; Tab goes after the ]] (labelledLinkEnd).
 //
 // It opens on typing only (not on a caret moved back into an unfinished `[[`), or on Ctrl+Space. `]`, `|`, a link
 // written by hand (`routes/123`), a newline, a query too long, the caret leaving it, Esc, and a space typed after no
@@ -47,6 +48,20 @@ export function queryAt(text: string, caret: number): { start: number; query: st
     return null;
   }
   return { start, query };
+}
+
+/**
+ * The end of the link starting with `opening` ([[type/id|) whose label holds the whole selection; null when the
+ * selection is not in the label of such a link
+ */
+export function labelledLinkEnd(text: string, opening: string, from: number, to: number): number | null {
+  const label = from - opening.length;
+  const start = label < 0 ? -1 : text.lastIndexOf(opening, label);
+  if (start < 0) {
+    return null;
+  }
+  const close = text.indexOf(']]', start);
+  return close < to || text.slice(start, close).includes('\n') ? null : close + 2;
 }
 
 /**

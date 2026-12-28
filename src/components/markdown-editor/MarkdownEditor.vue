@@ -348,7 +348,13 @@ import { activities, smileys, toCharacter } from './emojis';
 import type { PendingDocumentLink } from './link-helper';
 import Selection from './selection';
 import { mirrorStyle, overlayParts } from './underline-overlay';
-import { caretBox, titleMatches, useWikilinkAutocomplete, type SelectedWords } from './wikilink-autocomplete';
+import {
+  caretBox,
+  labelledLinkEnd,
+  titleMatches,
+  useWikilinkAutocomplete,
+  type SelectedWords,
+} from './wikilink-autocomplete';
 
 import c2c from '@/js/apis/c2c';
 import { useGlobalProperties } from '@/js/composables/global-properties';
@@ -983,7 +989,7 @@ function keepTheKeyboard(event: MouseEvent) {
 
 // Alt+Enter in underlined words opens their card, its Link button focused; any other key closes it
 function onTextareaKeydown(event: KeyboardEvent) {
-  if (onListKeydown(event)) {
+  if (onListKeydown(event) || onLabelKeydown(event)) {
     return;
   }
   if (event.key === 'Enter' && event.altKey && showUnderlines.value) {
@@ -1102,6 +1108,7 @@ const listStyle = ref<Record<string, string>>({});
 // typed: opens or follows the list; pasted, the caret only moved
 function onTextareaInput(event: Event) {
   onInput();
+  followLabel();
   const pasted = (event as InputEvent).inputType?.startsWith('insertFromPaste') ?? false;
   listFollows(pasted ? 'moved' : 'typed');
 }
@@ -1128,6 +1135,7 @@ function listFollows(how: 'typed' | 'moved' | 'forced') {
 
 // a click, an arrow: the list closes when the caret leaves the [[ being typed
 function caretMoved() {
+  followLabel();
   if (listSelected.value) {
     // the text changed, the focus in the search field: back to the text
     closeListToText();
@@ -1151,6 +1159,10 @@ function onTextareaBlur(event: FocusEvent) {
     return;
   }
   focus.value = false;
+  // another window keeps the text active: the label is still being corrected on the way back
+  if (document.activeElement !== textarea.value) {
+    labelOpening = null;
+  }
   // a press on the list keeps the focus in the text: this is leaving the text
   closeList();
 }
@@ -1249,7 +1261,41 @@ function pickedLabel(document: C2cDocument, query: string): string {
   return title && query.trim() && titleMatches(title, query) ? title : listTitle(document);
 }
 
-// the [[ and the words typed become [[type/id|title]] (a ]] already after them too), the caret after it
+// the label of the link just written from a [[, being corrected: what is before it in the text ([[type/id|), until the
+// caret leaves the label
+let labelOpening: string | null = null;
+
+function labelEnd(): number | null {
+  const area = textarea.value;
+  return area && labelOpening
+    ? labelledLinkEnd(area.value, labelOpening, area.selectionStart, area.selectionEnd)
+    : null;
+}
+
+function followLabel() {
+  if (labelEnd() === null) {
+    labelOpening = null;
+  }
+}
+
+// Tab in this label: the caret after the ]], once. True when handled
+function onLabelKeydown(event: KeyboardEvent): boolean {
+  const modified = event.shiftKey || event.ctrlKey || event.altKey || event.metaKey;
+  if (event.key !== 'Tab' || modified || event.isComposing || event.keyCode === 229) {
+    return false;
+  }
+  const end = labelEnd();
+  labelOpening = null;
+  if (end === null) {
+    return false;
+  }
+  event.preventDefault();
+  textarea.value!.setSelectionRange(end, end);
+  return true;
+}
+
+// the [[ and the words typed become [[type/id|title]] (a ]] already after them too), the title selected to correct it;
+// with an on-screen keyboard (no Tab), the caret after the link
 function pickFromList(document: C2cDocument) {
   const area = textarea.value;
   if (!area || !listOpen.value) {
@@ -1272,7 +1318,13 @@ function pickFromList(document: C2cDocument) {
   const title = listTitle(document);
   const label = pickedLabel(document, listQuery.value);
   closeList();
-  replaceText(start, end, wikiLinkFor({ document_id: document.document_id!, document_type: document.type }, label));
+  const written = wikiLinkFor({ document_id: document.document_id!, document_type: document.type }, label);
+  replaceText(start, end, written);
+  const labelAt = written.indexOf('|') + 1;
+  if (!isPhone.value && labelAt) {
+    labelOpening = written.slice(0, labelAt);
+    area.setSelectionRange(start + labelAt, start + written.length - 2);
+  }
   announce($gettext('Linked to %{title}.', { title }));
 }
 
