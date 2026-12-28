@@ -1777,8 +1777,6 @@
     "Recent outings": "Sortides recents",
     "Recenter on your current position": "Centra-ho a la teva ubicació actual",
     "Recenter on...": "Centra a...",
-    "Recommended": "Recomanada",
-    "Recommended area": "Zona recomanada",
     "Recommended period:": "Període recomanat:",
     "Recorded by your activity tracker on %{date}": "Enregistrat pel vostre rastrejador d'activitat el %{date}",
     "Recorded today by your activity tracker": "Enregistrat avui pel vostre rastrejador d'activitat",
@@ -1791,7 +1789,6 @@
     "Refresh": "Actualitza",
     "Region": "Regió",
     "Register": "Inscriviu-vos",
-    "Regulated": "Regulada",
     "Regulated area": "Zona regulada",
     "Regulations": "Reglamentació",
     "Remember me": "Recorda'm",
@@ -2402,10 +2399,6 @@
       "API message": "Aquesta fusió es va fer fa massa temps"
     },
     "This needs a network: try again once online.": "Cal connexió de xarxa: torneu-ho a provar quan estigueu en línia.",
-    "This outing crosses %{n} sensitive area": [
-      "Aquesta sortida travessa %{n} zona sensible",
-      "Aquesta sortida travessa %{n} zones sensibles"
-    ],
     "This outing crosses a sensitive area:": "Aquesta sortida travessa una zona sensible:",
     "This outing has no GPS track.": "Aquesta sortida no té traça GPS.",
     "This outing has other participants: unlink them first": {
@@ -2419,19 +2412,11 @@
     "This password reset link is no longer valid": "Aquest enllaç per restablir la contrasenya ja no és vàlid",
     "This photo is already on this page": "Aquesta foto ja és en aquesta pàgina",
     "This picture depicts a book cover. It is the property of its editor and/or author. It is presented here only for illustration purposes.": "Aquesta imatge mostra la coberta d'un llibre. És propietat de l'editor i/o de l'autor i no es presenta sinó amb la finalitat d'il·lustrar.",
-    "This place is in %{n} sensitive area": [
-      "Aquest lloc es troba en %{n} zona sensible",
-      "Aquest lloc es troba en %{n} zones sensibles"
-    ],
     "This place is in a sensitive area:": "Aquest lloc es troba en una zona sensible:",
     "This profile is only available to authenticated users.": "Aquest perfil només és visible pels usuaris registrats.",
     "This route cannot be deleted because it is the only route associated to some outings.": {
       "API message": "Aquest itinerari no es pot suprimir perquè és l'únic itinerari associat a algunes sortides."
     },
-    "This route crosses %{n} sensitive area": [
-      "Aquest itinerari travessa %{n} zona sensible",
-      "Aquest itinerari travessa %{n} zones sensibles"
-    ],
     "This route crosses a sensitive area:": "Aquest itinerari travessa una zona sensible:",
     "This route guide has an estimated theoretical duration of %{duration}.": "Aquesta ressenya d'itinerari té una durada teòrica estimada de %{duration}.",
     "This route has no description.": "Aquest itinerari no té descripció.",
@@ -2452,10 +2437,6 @@
     "This waypoint cannot be deleted because it is the only waypoint associated to some routes.": {
       "API message": "Aquest punt de pas no es pot suprimir perquè és l'únic punt de pas associat a alguns itineraris."
     },
-    "This waypoint is in %{n} sensitive area": [
-      "Aquest punt de pas es troba en %{n} zona sensible",
-      "Aquest punt de pas es troba en %{n} zones sensibles"
-    ],
     "This waypoint is in a sensitive area:": "Aquest punt de pas es troba en una zona sensible:",
     "This waypoint is not an access.": "Aquest punt de pas no és un accés.",
     "This waypoint is partially accessible by public transport.": "Aquest punt de pas és parcialment accessible amb transport públic.",
@@ -2959,6 +2940,7 @@
     "climbing_rating_min": "Dificultat mínima en escalada",
     "climbing_styles": "Estils d'escalada",
     "close": {
+      "sensitive area": "tanca",
       "video": "tanca"
     },
     "closed": {

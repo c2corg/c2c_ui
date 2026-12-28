@@ -22,7 +22,6 @@
     "%{day} (forecast): fresh snow %{min} to %{max} cm, rain %{rain} mm": "%{day} (previsión): nieve reciente de %{min} a %{max} cm, lluvia %{rain} mm",
     "%{day}: fresh snow %{min} to %{max} cm, rain %{rain} mm": "%{day}: nieve reciente de %{min} a %{max} cm, lluvia %{rain} mm",
     "%{depth} cm at %{elevation} m": "%{depth} cm a %{elevation} m",
-    "%{distance} away": "a %{distance}",
     "%{distance} km away": "a %{distance} km",
     "%{elevation}: %{north} (north), %{south} (south)": "%{elevation}: %{north} (norte), %{south} (sur)",
     "%{first}-%{last} of %{total}": {
@@ -48,10 +47,45 @@
       "%{n} espacios aéreos aquí",
       "%{n} espacios aéreos aquí"
     ],
+    "%{n} area concerned by this outing:": [
+      "%{n} zona afectada por esta salida:",
+      "%{n} zonas afectadas por esta salida:",
+      "%{n} zonas afectadas por esta salida:"
+    ],
+    "%{n} area concerned by this place:": [
+      "%{n} zona afectada por este lugar:",
+      "%{n} zonas afectadas por este lugar:",
+      "%{n} zonas afectadas por este lugar:"
+    ],
+    "%{n} area concerned by this route:": [
+      "%{n} zona afectada por esta ruta:",
+      "%{n} zonas afectadas por esta ruta:",
+      "%{n} zonas afectadas por esta ruta:"
+    ],
+    "%{n} area concerned by this waypoint:": [
+      "%{n} zona afectada por este punto de ruta:",
+      "%{n} zonas afectadas por este punto de ruta:",
+      "%{n} zonas afectadas por este punto de ruta:"
+    ],
+    "%{n} at this very place": [
+      "%{n} en este mismo lugar",
+      "%{n} en este mismo lugar",
+      "%{n} en este mismo lugar"
+    ],
+    "%{n} close": [
+      "%{n} cerca",
+      "%{n} cerca",
+      "%{n} cerca"
+    ],
     "%{n} copy": [
       "%{n} copia",
       "%{n} de copias",
       "%{n} copias"
+    ],
+    "%{n} crossed": [
+      "%{n} atravesada",
+      "%{n} atravesadas",
+      "%{n} atravesadas"
     ],
     "%{n} day": [
       "%{n} día",
@@ -154,11 +188,6 @@
       "%{n} accesos más"
     ],
     "%{n} more…": "%{n} más…",
-    "%{n} nearby": [
-      "%{n} cerca",
-      "%{n} cerca",
-      "%{n} cerca"
-    ],
     "%{n} not saved": [
       "%{n} sin guardar",
       "%{n} sin guardar",
@@ -243,6 +272,11 @@
       "%{n} traza",
       "%{n} de trazas",
       "%{n} trazas"
+    ],
+    "%{n} very close": [
+      "%{n} muy cerca",
+      "%{n} muy cerca",
+      "%{n} muy cerca"
     ],
     "%{n} waypoint": [
       "%{n} punto de ruta",
@@ -402,6 +436,7 @@
     "Advertisement cookies": "Cookies publicitarias",
     "Advice to protect wildlife": "Consejos para proteger la fauna",
     "After %{date}: %{trend}": "Después del %{date}: %{trend}",
+    "Agreed area": "Zona concertada",
     "Air sports or recreational activity": "Actividad aérea deportiva o recreativa",
     "Airspace": "Espacio aéreo",
     "Airspaces": "Espacios aéreos",
@@ -463,6 +498,7 @@
     "Are you sure you want to delete this locale?": "¿Seguro que quieres eliminar esta versión lingüística?",
     "Are you sure you want to merge?": "¿Estás seguro de que quieres fusionar?",
     "Are you sure you want to revert to this version of the document?": "¿Seguro que quieres volver a esta versión del documento?",
+    "Area agreed with the local stakeholders": "Zona acordada con los actores locales",
     "Area not covered": "Zona no cubierta",
     "Area too large": "Área demasiado grande",
     "Area too large (current zoom: %{zoom}, needed: %{minimum})": "Área demasiado grande (zoom actual: %{zoom}, necesario: %{minimum})",
@@ -612,6 +648,7 @@
     "Click a point to select it": "Haz clic en un punto para seleccionarlo",
     "Click a word to extend the link to it, its first or last word to take it out.": "Haz clic en una palabra para extender el enlace hasta ella, en su primera o última palabra para quitarla.",
     "Click a word to extend the link to it; click its first or last word to take it out.": "Haz clic en una palabra para extender el enlace hasta ella; haz clic en su primera o última palabra para quitarla.",
+    "Click on each area to learn more about its features and its rules or recommendations": "Haz clic en cada zona para saber más sobre sus características y sus reglas o recomendaciones",
     "Click on the map to get weather forecasts": "Haz clic en el mapa para obtener previsiones meteorológicas",
     "Click on the map to place the point": "Haz clic en el mapa para colocar el punto",
     "Click or drag to add a point on the track": "Haz clic o arrastra para añadir un punto en la traza",
@@ -1835,8 +1872,6 @@
     "Recent outings": "Salidas recientes",
     "Recenter on your current position": "Centrar en mi posición actual",
     "Recenter on...": "Centrar en...",
-    "Recommended": "Recomendada",
-    "Recommended area": "Zona recomendada",
     "Recommended period:": "Período recomendado:",
     "Recorded by your activity tracker on %{date}": "Registrado por tu rastreador de actividad el %{date}",
     "Recorded today by your activity tracker": "Registrado hoy por tu rastreador de actividad",
@@ -1849,7 +1884,6 @@
     "Refresh": "Actualizar",
     "Region": "Región",
     "Register": "Inscribirse",
-    "Regulated": "Regulada",
     "Regulated area": "Zona regulada",
     "Regulations": "Reglamentación",
     "Remember me": "Recordarme",
@@ -2476,11 +2510,6 @@
       "API message": "Esta fusión se hizo hace demasiado tiempo"
     },
     "This needs a network: try again once online.": "Se necesita red: vuelve a intentarlo cuando haya conexión.",
-    "This outing crosses %{n} sensitive area": [
-      "Esta salida atraviesa %{n} zona sensible",
-      "Esta salida atraviesa %{n} zonas sensibles",
-      "Esta salida atraviesa %{n} zonas sensibles"
-    ],
     "This outing crosses a sensitive area:": "Esta salida atraviesa una zona sensible:",
     "This outing has no GPS track.": "Esta salida no tiene traza GPS.",
     "This outing has other participants: unlink them first": {
@@ -2489,47 +2518,22 @@
     "This outing is no longer waiting: it was published or removed meanwhile.": "Esta salida ya no está en espera: mientras tanto se ha publicado o eliminado.",
     "This outing is no longer waiting: it was published or removed meanwhile. Your changes are not saved: copy them before leaving the page.": "Esta salida ya no está en espera: mientras tanto se ha publicado o eliminado. Tus cambios no se han guardado; cópialos antes de salir de la página.",
     "This outing may be published already: a send of it got no answer. Your changes are kept in the draft: check on Camptocamp, then decide from My drafts.": "Puede que esta salida ya esté publicada: un envío no obtuvo respuesta. Tus cambios se conservan en el borrador: compruébalo en Camptocamp y luego decide desde Mis borradores.",
-    "This outing passes close to %{n} sensitive area": [
-      "Esta salida pasa cerca de %{n} zona sensible",
-      "Esta salida pasa cerca de %{n} zonas sensibles",
-      "Esta salida pasa cerca de %{n} zonas sensibles"
-    ],
     "This outing passes close to a sensitive area:": "Esta salida pasa cerca de una zona sensible:",
     "This page is reserved to the moderators.": "Esta página está reservada a los moderadores.",
     "This password appears in data breaches: better choose another one.": "Esta contraseña aparece en filtraciones de datos: mejor elige otra.",
     "This password reset link is no longer valid": "Este enlace para restablecer contraseña ya no es válido",
     "This photo is already on this page": "Esta foto ya está en esta página",
     "This picture depicts a book cover. It is the property of its editor and/or author. It is presented here only for illustration purposes.": "Esta imagen representa la portada de un libro. Es propiedad de su editor y/o autor. Se presenta aquí solo con fines ilustrativos.",
-    "This place is close to %{n} sensitive area": [
-      "Este lugar está cerca de %{n} zona sensible",
-      "Este lugar está cerca de %{n} zonas sensibles",
-      "Este lugar está cerca de %{n} zonas sensibles"
-    ],
     "This place is close to a sensitive area:": "Este lugar está cerca de una zona sensible:",
-    "This place is in %{n} sensitive area": [
-      "Este lugar está en %{n} zona sensible",
-      "Este lugar está en %{n} zonas sensibles",
-      "Este lugar está en %{n} zonas sensibles"
-    ],
     "This place is in a sensitive area:": "Este lugar está en una zona sensible:",
     "This profile is only available to authenticated users.": "Este perfil sólo está disponible para los usuarios autentificados.",
     "This route cannot be deleted because it is the only route associated to some outings.": {
       "API message": "Esta ruta no se puede eliminar porque es la única ruta asociada a algunas salidas."
     },
-    "This route crosses %{n} sensitive area": [
-      "Esta ruta atraviesa %{n} zona sensible",
-      "Esta ruta atraviesa %{n} zonas sensibles",
-      "Esta ruta atraviesa %{n} zonas sensibles"
-    ],
     "This route crosses a sensitive area:": "Esta ruta atraviesa una zona sensible:",
     "This route guide has an estimated theoretical duration of %{duration}.": "Esta guía de ruta tiene una duración teórica estimada de %{duration}.",
     "This route has no description.": "Esta ruta no tiene descripción.",
     "This route is partially accessible by public transport.": "Esta ruta es parcialmente accesible en transporte público.",
-    "This route passes close to %{n} sensitive area": [
-      "Esta ruta pasa cerca de %{n} zona sensible",
-      "Esta ruta pasa cerca de %{n} zonas sensibles",
-      "Esta ruta pasa cerca de %{n} zonas sensibles"
-    ],
     "This route passes close to a sensitive area:": "Esta ruta pasa cerca de una zona sensible:",
     "This search has expired, please search again.": "Esta búsqueda ha caducado, vuelve a buscar.",
     "This site cannot be checked automatically: it refuses the link checker.": "Este sitio no se puede verificar automáticamente: rechaza el verificador de enlaces.",
@@ -2547,17 +2551,7 @@
     "This waypoint cannot be deleted because it is the only waypoint associated to some routes.": {
       "API message": "Este punto de ruta no se puede eliminar porque es el único punto de ruta asociado a algunas rutas."
     },
-    "This waypoint is close to %{n} sensitive area": [
-      "Este punto de ruta está cerca de %{n} zona sensible",
-      "Este punto de ruta está cerca de %{n} zonas sensibles",
-      "Este punto de ruta está cerca de %{n} zonas sensibles"
-    ],
     "This waypoint is close to a sensitive area:": "Este punto de ruta está cerca de una zona sensible:",
-    "This waypoint is in %{n} sensitive area": [
-      "Este punto de ruta está en %{n} zona sensible",
-      "Este punto de ruta está en %{n} zonas sensibles",
-      "Este punto de ruta está en %{n} zonas sensibles"
-    ],
     "This waypoint is in a sensitive area:": "Este punto de ruta está en una zona sensible:",
     "This waypoint is not an access.": "Este punto de ruta no es un acceso.",
     "This waypoint is partially accessible by public transport.": "Este punto de ruta es parcialmente accesible en transporte público.",
@@ -2731,6 +2725,7 @@
     "Weather forecast (meteoblue)": "Previsión meteorológica (meteoblue)",
     "Weather station": "Estación meteorológica",
     "Weather stations": "Estaciones meteorológicas",
+    "Weather stations: snow depth, wind, temperature and precipitation": "Estaciones meteorológicas: altura de nieve, viento, temperatura y precipitaciones",
     "Web address": "Dirección web",
     "Website": "Sitio web",
     "Website of %{service}": "Sitio web de %{service}",
@@ -3058,6 +3053,7 @@
     "climbing_rating_min": "Cotación mínima",
     "climbing_styles": "Estilos de escalada",
     "close": {
+      "sensitive area": "cerca",
       "video": "cerrar"
     },
     "closed": {
@@ -3121,9 +3117,6 @@
     },
     "critical_situation": {
       "event_types": "situación crítica"
-    },
-    "crossed": {
-      "sensitive area": "atravesada"
     },
     "crowded": {
       "frequentation_types": "bastante frecuentado"
@@ -3423,7 +3416,6 @@
     "length": "Longitud",
     "length_total": "Longitud total",
     "less": "menos",
-    "less than %{distance} away": "a menos de %{distance}",
     "level_1": {
       "avalanche_levels": "1"
     },
@@ -4022,6 +4014,9 @@
     "updated by the FFVL on %{date}": "actualizado por la FFVL el %{date}",
     "users": "usuarios",
     "varies": "varía",
+    "very close": {
+      "sensitive area": "muy cerca"
+    },
     "very_dangerous": {
       "children_proof_types": "muy peligroso"
     },
