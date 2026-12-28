@@ -621,7 +621,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 :deep(.elevation-profile-chart) {
-  height: 300px; /* default height on page */
+  height: 150px; /* on the page, under the map (#5450) */
 
   /* a horizontal drag moves the cursor, a vertical one scrolls the page, the panel or the sheet. On the container: the
      browsers do not read it on the shapes of an SVG, and a drag then scrolls (and cancels the pointer) */

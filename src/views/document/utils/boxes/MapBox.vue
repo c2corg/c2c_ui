@@ -1,5 +1,5 @@
 <template>
-  <div class="box no-print">
+  <div class="box no-print map-box" :class="{ 'is-edge-to-edge': !hasProfile }">
     <div v-if="document.areas && document.areas.length" class="has-text-centered">
       <icon-area />
       <span>&nbsp;</span>
@@ -153,6 +153,9 @@ const fullWindow = computed(() => pinnedSide.value === 'window');
 
 const showElevationProfile = computed(() => documentType.value === 'outing');
 
+// the profile under the map (with its statistics button): the box keeps its frame on phones then
+const hasProfile = computed(() => showElevationProfile.value && elevationProfileHasData.value);
+
 const showStatisticsLink = computed(() => documentType.value === 'outing' && !!props.document.geometry?.geom_detail);
 
 const showDownloadTraceButtons = computed(
@@ -274,6 +277,8 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+@import '@/assets/css/media.css';
+
 .protection-areas-link {
   margin: 0.5rem 0;
 }
@@ -292,8 +297,33 @@ onBeforeUnmount(() => {
   margin-bottom: 1rem;
   background: beige;
 
+  /* follows the width of the map column: a percentage padding is one of the width of the box, where the map (absolute,
+     filling it) is sized. Not aspect-ratio, whose min/max-height Safari does not pass on to the map */
   &.fill-parent {
-    height: 275px;
+    position: relative; /* the map (absolute) fills the box, not the window */
+    height: auto;
+    padding-top: 275px;
+    padding-top: clamp(275px, 62%, 50vh);
+
+    > * {
+      position: absolute;
+      inset: 0;
+    }
+  }
+}
+
+/* phones, without an elevation profile: the map from edge to edge, out of the box, a little higher */
+@media screen and (--c2c-mobile) {
+  .map-box.is-edge-to-edge {
+    margin-inline: -0.75rem; /* the padding of the column (.columns cancels that of the section) */
+    padding: 0.5rem 0 0;
+    box-shadow: none;
+    background: none;
+
+    .map-container.fill-parent {
+      margin-top: 0.5rem;
+      padding-top: clamp(275px, 80vw, 60vh);
+    }
   }
 }
 
@@ -346,6 +376,7 @@ html[data-shell='desktop'] {
   height: 100%;
   max-height: 100%;
   margin: 0;
+  padding-top: 0;
 
   &.with-elevation-profile {
     height: 70%;

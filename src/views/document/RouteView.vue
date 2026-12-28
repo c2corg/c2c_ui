@@ -8,7 +8,7 @@
     ></masked-document-version-info>
     <document-view-header v-if="document" :document="document" :version="version" />
     <div v-if="document" class="columns is-block-print">
-      <div class="column is-3 no-print">
+      <div class="column is-3 no-print" :class="{ 'is-wide-map': hasWideMap(document.activities) }">
         <map-box
           :document="document"
           @has-protection-area="hasProtectionArea = true"
@@ -223,6 +223,7 @@ import { getGearArticles } from './utils/gear-articles';
 import type { CrossedArea } from '@/components/map/protection-crossing';
 import type { Route } from '@/js/apis/c2c/schemas';
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import { hasWideMap } from '@/js/wide-map-activities';
 import { useSimilarTopos } from '@/views/portals/metaskirando/use-other-sites';
 
 const historyWorthActivities = [
