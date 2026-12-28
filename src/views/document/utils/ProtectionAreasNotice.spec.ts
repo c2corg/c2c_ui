@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import ProtectionAreasNotice from './ProtectionAreasNotice.vue';
 
@@ -14,6 +14,8 @@ const area = (overrides: Partial<CrossedArea> = {}): CrossedArea => ({
   description: 'Zone de tranquillité&nbsp;hivernale<br />Pour ne pas le <b>déranger</b> : restez sur les traces.',
   period: Array.from({ length: 12 }, (_, month) => month < 4 || month === 11),
   rules: [],
+  crossed: 500,
+  distance: 0,
   ...overrides,
 });
 
@@ -31,34 +33,64 @@ const mountNotice = (areas: CrossedArea[], props: Record<string, unknown> = {}) 
             month: (month: number) => `month ${month}`,
             hasSinglePeriod: () => true,
           },
+          $language: { current: 'en' },
         } as never,
       },
     },
   });
 
 describe('ProtectionAreasNotice', () => {
-  it('says what to do in plain words, and folds the official description and its link', () => {
+  it("shows the text of Biodiv'Sports and its link at once, without our advice, which says the same", () => {
     const wrapper = mountNotice([area()]);
-    expect(wrapper.find('.protection-area-advice').text()).toContain('keep to the existing tracks');
-    // advice, not a law: no rules and a species area
-    expect(wrapper.find('.protection-area-header .tag').text()).toBe('Recommended');
-    // the name is no link any more: the official page is under "Learn more"
-    expect(wrapper.find('.protection-area-header a').exists()).toBe(false);
-    const more = wrapper.find('details.protection-area-more');
-    expect(more.findAll('p').map((p) => p.text().replace(/\s+/g, ' '))).toEqual([
+    expect(wrapper.findAll('.protection-area-description').map((p) => p.text().replace(/\s+/g, ' '))).toEqual([
       'Zone de tranquillité hivernale',
       'Pour ne pas le déranger : restez sur les traces.',
-      'Grouse and ptarmigan · Official information',
     ]);
-    expect(more.find('a').attributes('href')).toBe('https://biodiv-sports.fr/static/static_pages/?id=2');
+    // advice, not a law: no rules and a species area
+    expect(wrapper.find('.protection-area-header .tag').text()).toBe('Recommended');
+    expect(wrapper.find('.protection-area-source').text().replace(/\s+/g, ' ')).toBe(
+      'Grouse and ptarmigan · Official information'
+    );
+    expect(wrapper.find('.protection-area-source a').attributes('href')).toBe(
+      'https://biodiv-sports.fr/static/static_pages/?id=2'
+    );
+    expect(wrapper.find('details').exists()).toBe(false);
+  });
+
+  it('only begins a long text of an area unfolded from the start, until asked for the rest', async () => {
+    const description = `Une réserve.<br />${'mot '.repeat(200)}fin.`;
+    const wrapper = mountNotice([area({ description })]);
+    const texts = () => wrapper.findAll('.protection-area-description').map((p) => p.text());
+    expect(texts()[0]).toBe('Une réserve.');
+    expect(texts()[1]).toMatch(/mot…$/);
+    expect(texts().join('').length).toBeLessThan(310);
+    await wrapper.find('.protection-area-more').trigger('click');
+    expect(texts()[1]).toMatch(/fin\.$/);
+    expect(wrapper.find('.protection-area-more').exists()).toBe(false);
+
+    // a reserve whose rules are only in its text: whole; with its rules listed: shortened
+    const reserve = (rules: CrossedArea['rules']) =>
+      mountNotice([area({ kind: 'nature-reserve', description, rules })]).find('.protection-area-more');
+    expect(reserve([]).exists()).toBe(false);
+    expect(reserve([{ code: 'DOGS-LEASH', name: 'Chiens en laisse' }]).exists()).toBe(true);
+
+    // a line that the user unfolds: whole at once
+    const lines = mountNotice([area({ description }), area({ id: 2, title: 'Aigle royal' })]);
+    expect(lines.findAll('.protection-area-description')[1]!.text()).toMatch(/fin\.$/);
+    expect(lines.find('.protection-area-more').exists()).toBe(false);
+  });
+
+  it("gives our advice for an area that Biodiv'Sports does not describe", () => {
+    const wrapper = mountNotice([area({ description: null })]);
+    expect(wrapper.find('.protection-area-description').text()).toContain('keep to the existing tracks');
   });
 
   it('gives a pilot advice for the air, not the paths, on an area for flights', () => {
-    const wrapper = mountNotice([area({ kind: 'birds-of-prey', aerial: true })]);
-    expect(wrapper.find('.protection-area-advice').text()).toContain('fly over the area above the height it sets');
+    const wrapper = mountNotice([area({ kind: 'birds-of-prey', aerial: true, description: null })]);
+    expect(wrapper.find('.protection-area-description').text()).toContain('fly over the area above the height it sets');
   });
 
-  it('shows the pictograms of the rules with their meaning, and marks the area as regulated', async () => {
+  it('shows the pictograms of the rules with their names, and marks the area as regulated', () => {
     const wrapper = mountNotice(
       [
         area({
@@ -76,19 +108,16 @@ describe('ProtectionAreasNotice', () => {
       { activities: ['hiking'] }
     );
     expect(wrapper.find('.protection-area-header .tag').text()).toBe('Regulated');
-    const rules = wrapper.findAll('.protection-area-rule');
+    const rules = wrapper.findAll('.protection-area-rules li');
     expect(rules[0]!.find('img').attributes('src')).toContain('DOGS-LEASH_111.svg');
-    // its meaning under the signs, once pointed at or tapped
-    expect(wrapper.find('.protection-area-rule-tip').text()).toBe('Point at or tap a sign to see what it means.');
-    await rules[0]!.trigger('click');
-    expect(wrapper.find('.protection-area-rule-tip').text()).toContain('even a friendly dog frightens wildlife');
-    expect(rules[0]!.attributes('aria-label')).toBe('Chiens autorisés, tenus en laisse');
+    expect(rules[0]!.text()).toBe('Chiens autorisés, tenus en laisse');
+    expect(rules[0]!.attributes('title')).toContain('even a friendly dog frightens wildlife');
     // no pictogram: a sign drawn as the pictograms are, a plane for the flights
     expect(rules[1]!.find('img').exists()).toBe(false);
     expect(rules[1]!.find('.protection-area-rule-fallback').exists()).toBe(true);
   });
 
-  it('sums several areas up: their signs once, then one folded line each, those in force first', async () => {
+  it('counts several areas, then shows one folded line each, those in force first', () => {
     const leash = { code: 'DOGS-LEASH', name: 'Chiens en laisse', pictogram: 'https://x/DOGS-LEASH.svg' };
     const fire = { code: 'FIRE-FORBIDDEN', name: 'Feu interdit', pictogram: 'https://x/FIRE.svg' };
     const summer = Array.from({ length: 12 }, (_, month) => month === (new Date().getMonth() + 6) % 12);
@@ -97,22 +126,15 @@ describe('ProtectionAreasNotice', () => {
       area({ id: 2, title: 'Réserve', kind: 'nature-reserve', rules: [leash, fire], period: null }),
       area({ id: 3, title: 'En vigueur', rules: [leash], period: Array(12).fill(true) }),
     ]);
-    expect(wrapper.find('p').text()).toBe('This route crosses 3 sensitive areas · 2 regulated · 1 in force this month');
-    // the signs of all the areas, each once
-    const signs = wrapper.findAll(':scope > .protection-area-rules .protection-area-rule');
-    expect(signs.map((sign) => sign.attributes('aria-label'))).toEqual(['Chiens en laisse', 'Feu interdit']);
-    await signs[0]!.trigger('click');
-    expect(wrapper.find(':scope > .protection-area-rule-tip').text().replace(/\s+/g, ' ')).toContain(
-      'Chiens en laisse · 2 areas · Dogs on a lead'
-    );
+    expect(wrapper.find('p').text()).toBe('This route crosses 3 sensitive areas');
     // one folded line each: in force this month, then set by law, then the others
     const lines = wrapper.findAll('details.protection-area');
     expect(lines.map((line) => line.find('summary strong').text())).toEqual(['En vigueur', 'Réserve', 'Hors saison']);
     expect(lines.every((line) => line.attributes('open') === undefined)).toBe(true);
     expect(lines[1]!.findAll('.protection-area-mini-rules img')).toHaveLength(2);
-    // a line unfolded shows it all: no second fold for the description
+    // a line unfolded shows it all: no second fold
     expect(lines[0]!.find('details').exists()).toBe(false);
-    expect(lines[0]!.find('.protection-area-more').text()).toContain('Zone de tranquillité');
+    expect(lines[0]!.find('.protection-area-description').text()).toContain('Zone de tranquillité');
   });
 
   it('shows one line for one area cut in several polygons', () => {
@@ -125,7 +147,7 @@ describe('ProtectionAreasNotice', () => {
     const lines = wrapper.findAll('details.protection-area');
     expect(lines.map((line) => line.find('summary strong').text())).toEqual(['Tétras-lyre - hiver', 'Aigle royal']);
     // the description of the polygon that has one
-    expect(lines[0]!.find('.protection-area-more').text()).toContain('Zone de tranquillité');
+    expect(lines[0]!.find('.protection-area-description').text()).toContain('Zone de tranquillité');
   });
 
   it('puts the signs that matter most to the practice first', () => {
@@ -133,8 +155,8 @@ describe('ProtectionAreasNotice', () => {
     const rules = ['PICKING-FORBIDDEN', 'DOGS-LEASH', 'CLIMBING-REGULATED', 'SKI-TOURING-FORBIDDEN'].map(rule);
     const labels = (activities: string[]) =>
       mountNotice([area({ rules })], { activities })
-        .findAll('.protection-area-rule')
-        .map((sign) => sign.attributes('aria-label'));
+        .findAll('.protection-area-rules li')
+        .map((rule) => rule.text());
     expect(labels(['skitouring'])).toEqual([
       'SKI-TOURING-FORBIDDEN',
       'DOGS-LEASH',
@@ -153,6 +175,69 @@ describe('ProtectionAreasNotice', () => {
     const wrapper = mountNotice([area()]);
     expect(wrapper.find('details.protection-area').exists()).toBe(false);
     expect(wrapper.find('p').text()).toBe('This route crosses a sensitive area:');
+  });
+
+  it('tells the areas crossed from those nearby, with their distance, crossed first', () => {
+    const wrapper = mountNotice(
+      [
+        area({ id: 1, title: 'Beside', crossed: 0, distance: 56 }),
+        area({ id: 2, title: 'Clipped', crossed: 12, distance: 0 }),
+        area({ id: 3, title: 'Long', crossed: 34798, period: null }),
+        area({ id: 4, title: 'Short', crossed: 176, period: null }),
+      ],
+      { documentType: 'o' }
+    );
+    expect(wrapper.find('p').text()).toBe('This outing crosses 2 sensitive areas · 2 nearby');
+    const lines = wrapper.findAll('details.protection-area');
+    expect(
+      lines.map((line) => [line.find('summary strong').text(), line.find('.protection-area-relation').text()])
+    ).toEqual([
+      ['Long', '· crossed'],
+      ['Short', '· crossed'],
+      ['Beside', '· 60 m away'],
+      ['Clipped', '· less than 20 m away'],
+    ]);
+    expect(wrapper.find('.protection-area-no-track').exists()).toBe(false);
+  });
+
+  it('unfolds the only area when it is less than 20 m away, not farther', () => {
+    const along = mountNotice([area({ crossed: 0, distance: 1 })], { documentType: 'o' });
+    expect(along.find('p').text()).toBe('This outing passes close to a sensitive area:');
+    expect(along.find('details.protection-area').exists()).toBe(false);
+
+    const farther = mountNotice([area({ crossed: 0, distance: 60 })], { documentType: 'o' });
+    expect(farther.find('details.protection-area').attributes('open')).toBeUndefined();
+    expect(farther.find('summary.protection-area-header').text()).toContain('60 m away');
+  });
+
+  it('without a track, says that the area is close, unfolded, and that the passage is not known', () => {
+    const wrapper = mountNotice([area({ crossed: null, distance: null })]);
+    expect(wrapper.find('p').text()).toBe('This route passes close to a sensitive area:');
+    expect(wrapper.find('details.protection-area').exists()).toBe(false);
+    expect(wrapper.find('.protection-area-relation').exists()).toBe(false);
+    expect(wrapper.find('.protection-area-no-track').exists()).toBe(true);
+  });
+
+  it('marks the areas in force in the months of the outing, not in the current one', () => {
+    const only = (...on: number[]) => Array.from({ length: 12 }, (_, month) => on.includes(month));
+    const tags = (dates: Record<string, string>, period: boolean[]) =>
+      mountNotice([area({ period })], { documentType: 'o', ...dates })
+        .findAll('.tag.is-warning')
+        .map((tag) => tag.text());
+    expect(tags({ dateStart: '2020-08-01', dateEnd: '2020-08-01' }, only(7))).toEqual(['in force that month']);
+    expect(tags({ dateStart: '2020-08-01', dateEnd: '2020-08-01' }, only(6, 8))).toEqual([]);
+    // over the new year
+    expect(tags({ dateStart: '2020-12-31', dateEnd: '2021-01-02' }, only(0))).toEqual(['in force that month']);
+  });
+
+  it('asks the map to show an area, with all its parts', async () => {
+    const wrapper = mountNotice([area({ id: 1 }), area({ id: 2 }), area({ id: 3, title: 'Aigle royal' })]);
+    // the page does not hear the click: the map closes its card at a click outside it
+    const heard = vi.fn();
+    wrapper.element.addEventListener('click', heard);
+    await wrapper.find('.protection-area-show').trigger('click');
+    expect(heard).not.toHaveBeenCalled();
+    expect(wrapper.emitted('show-on-map')).toEqual([[[1, 2]]]);
   });
 
   it('speaks of the document: an outing crosses the areas, an image or an incident is in them', () => {

@@ -10,6 +10,7 @@
     <div v-if="document" class="columns is-block-print">
       <div class="column is-3 no-print" :class="{ 'is-wide-map': hasWideMap(document.activities) }">
         <map-box
+          ref="mapBox"
           :document="document"
           @has-protection-area="hasProtectionArea = true"
           @protection-areas-crossed="crossedAreas = $event"
@@ -125,6 +126,7 @@
                 :areas="crossedAreas"
                 :activities="document.activities"
                 :swiss="!crossedAreas.length"
+                @show-on-map="mapBox?.showProtectionAreas($event)"
               />
             </template>
           </markdown-section>
@@ -275,6 +277,8 @@ watch(
 const hasProtectionArea = ref(false);
 // the Biodiv'Sports areas that the route crosses, as its map tells them
 const crossedAreas = ref<CrossedArea[]>([]);
+// its map, which shows an area of the notice
+const mapBox = useTemplateRef<InstanceType<typeof MapBox>>('mapBox');
 
 // '1, 2 days', '10+ days': the plural form is the one of the last number
 const durationsText = computed(() => {
