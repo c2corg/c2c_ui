@@ -11,9 +11,10 @@
     <environment-banner />
     <side-menu :kept-open="sideMenuKeptOpen" class="side-menu no-print" />
     <navigation class="navigation no-print" :large-ad="largeTopAd" />
-    <!-- the room under the navigation is left by this wrapper, not by the ad: ad blockers hide the elements named as
-         ads (.ad, .ad-slot...), which then put the top of the page under the navigation -->
-    <div v-if="topAd && !largeTopAd" class="top-bar-room">
+    <!-- the room under the navigation is left by #app, not by the ad nor by this wrapper: ad blockers hide the elements
+         named as ads (.ad, .ad-slot...), and DuckDuckGo their empty parents too, which then put the top of the page
+         under the navigation -->
+    <div v-if="topAd && !largeTopAd" class="top-ad-band">
       <dfm-ad-small />
     </div>
     <site-notice class="no-print site-notice" />
@@ -332,15 +333,15 @@ button.dropdown-item {
   }
 }
 
-/* without the ad under the navigation, which leaves its room (.top-bar-room below), the page leaves it */
+/* without the ad under the navigation, the page leaves the room of the navigation; with it, #app does (below) */
 .no-top-ad .page-content,
 .nav-dfm .page-content {
   padding-top: var(--c2c-header-height);
 }
 
 @media screen {
-  .top-bar-room {
-    padding-top: var(--c2c-navbar-height);
+  #app:not(.no-top-ad, .nav-dfm) {
+    padding-top: var(--c2c-header-height);
   }
 }
 
@@ -362,7 +363,7 @@ button.dropdown-item {
 @media screen {
   html[data-shell='desktop'] {
     .page-content,
-    .top-bar-room {
+    .top-ad-band {
       margin-left: var(--c2c-sidemenu-width);
     }
 
