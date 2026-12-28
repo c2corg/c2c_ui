@@ -1,7 +1,7 @@
 import { flushPromises, shallowMount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { h } from 'vue';
+import { h, type Component } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 
 import AssociationQueryItem from './AssociationQueryItem.vue';
@@ -16,7 +16,7 @@ const waypoints = c2c.waypoint as DocumentService;
 const routes = c2c.route as DocumentService;
 const articles = c2c.article as DocumentService;
 
-const mountItems = async (path: string, stubs: Record<string, unknown> = {}, props = {}) => {
+const mountItems = async (path: string, stubs: Record<string, boolean | Component> = {}, props = {}) => {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
