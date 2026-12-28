@@ -39,7 +39,7 @@ describe('has_track', () => {
     }
     expect(constants.objectDefinitions.waypoint.fields.has_track).toBeUndefined();
     expect(routeField('has_track').nullable).toBeFalsy();
-    expect(constants.categorizedFieldsDefault.Miscs).toContain('has_track');
+    expect(constants.categorizedFieldsDefault.General).toContain('has_track');
   });
 
   it('has no "no info" choice, and no error in a document', () => {
@@ -55,6 +55,15 @@ describe('has_track', () => {
   });
 });
 
+describe('the categories of the filters', () => {
+  it('has each field once, the durations with the general ones', () => {
+    const names = Object.values(constants.categorizedFieldsDefault).flat();
+
+    expect(names).toEqual([...new Set(names)]);
+    expect(constants.categorizedFieldsDefault.General).toContain('durations');
+  });
+});
+
 describe('public_transport_access', () => {
   it('is a checkbox filter of the routes list, not an attribute of the documents', () => {
     expect(constants.objectDefinitions.route.fields.public_transport_access).toMatchObject({
@@ -67,7 +76,7 @@ describe('public_transport_access', () => {
     for (const type of ['outing', 'waypoint']) {
       expect(constants.objectDefinitions[type].fields.public_transport_access).toBeUndefined();
     }
-    expect(constants.categorizedFieldsDefault.Miscs).toContain('public_transport_access');
+    expect(constants.categorizedFieldsDefault.General).toContain('public_transport_access');
     expect(routeField('public_transport_access').getError({ type: 'r' }, {})).toBeNull();
   });
 });

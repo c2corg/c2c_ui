@@ -69,7 +69,6 @@ import QueryItem from '@/views/documents/utils/QueryItem.vue';
 const CATEGORY_ICON: Record<string, string | string[]> = {
   General: 'filter',
   MultiSearch: 'filter',
-  Miscs: 'database',
   Terrain: ['waypoint', 'summit'],
   ratings: 'tachometer-alt',
 };
