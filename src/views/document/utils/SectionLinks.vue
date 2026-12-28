@@ -7,8 +7,8 @@
     :aria-label="$gettext('Sections of the page')"
   >
     <button
-      v-for="{ label, element } of sections"
-      :key="label"
+      v-for="({ label, element }, i) of sections"
+      :key="i"
       type="button"
       class="button is-small is-rounded"
       @click="scrollTo(element)"
