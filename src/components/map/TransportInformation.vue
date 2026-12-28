@@ -257,11 +257,20 @@ const hasOnDemand = computed(
 );
 
 function errorMessage(reason: unknown) {
-  switch (reason instanceof HttpError ? reason.response?.status : undefined) {
+  const response = reason instanceof HttpError ? reason.response : undefined;
+  const code = (response?.data as { errors?: { description?: string }[] } | undefined)?.errors?.[0]?.description;
+  // the timetables are paid per call: a limit per visitor, and one for the whole site
+  if (code === 'too_many_timetables') {
+    return $gettext('You have looked up a lot of timetables and reached the daily limit. Please try again tomorrow.');
+  }
+  if (code === 'daily_budget_reached' || code === 'navitia_budget_exceeded') {
+    return $gettext('Camptocamp has reached its daily limit of timetables. Please try again tomorrow.');
+  }
+  switch (response?.status) {
     case 404:
       return unknownTimetable.value;
     case 429:
-      return $gettext('Too many timetables asked for, please try again later.');
+      return $gettext('Too many requests, please try again in a moment.');
     default:
       return $gettext('The timetable is not available right now.');
   }

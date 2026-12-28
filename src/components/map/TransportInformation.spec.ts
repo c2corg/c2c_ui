@@ -194,13 +194,26 @@ describe('TransportInformation', () => {
 
   it.each([
     [404, 'Unknown timetable'],
-    [429, 'Too many timetables asked for, please try again later.'],
+    [429, 'Too many requests, please try again in a moment.'],
     [500, 'The timetable is not available right now.'],
   ])('explains a %s answer', async (status, message) => {
     getStop.mockRejectedValue(new HttpError('', '', {} as never, { status } as never));
     const card = mountCard(stop);
     await flushPromises();
     expect(card.find('.transport-message').text()).toBe(message);
+  });
+
+  it.each([
+    [429, 'too_many_timetables', 'You have looked up a lot of timetables'],
+    [429, 'daily_budget_reached', 'Camptocamp has reached its daily limit'],
+    [503, 'navitia_budget_exceeded', 'Camptocamp has reached its daily limit'],
+  ])('tells whose daily limit is reached (%s %s)', async (status, description, message) => {
+    const data = { status: 'error', errors: [{ location: 'body', name: 'navitia', description }] };
+    getStop.mockRejectedValue(new HttpError('', '', {} as never, { status, data } as never));
+    const card = mountCard(stop);
+    await flushPromises();
+    expect(card.find('.transport-message').text()).toContain(message);
+    expect(card.find('.transport-message').text()).toContain('try again tomorrow');
   });
 
   it.each([line, stop])('asks nothing for what Navitia does not have', async (feature) => {
