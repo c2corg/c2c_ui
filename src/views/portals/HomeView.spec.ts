@@ -31,16 +31,12 @@ describe('HomeView', () => {
     setActivePinia(createPinia());
   });
 
-  it('first shows the introduction to the visitors, not to the users', () => {
-    expect(bannerShown(mountHome(false))).toBe(true);
-    expect(bannerShown(mountHome(true))).toBe(false);
-  });
+  it.each([false, true])('shows the introduction until it is folded (signed in: %s)', async (isLogged) => {
+    const wrapper = mountHome(isLogged);
+    expect(bannerShown(wrapper)).toBe(true);
 
-  it('remembers the introduction folded', async () => {
-    const wrapper = mountHome(false);
     await wrapper.find('.accordion-icon').trigger('click');
-
     expect(bannerShown(wrapper)).toBe(false);
-    expect(bannerShown(mountHome(false))).toBe(false);
+    expect(bannerShown(mountHome(isLogged))).toBe(false);
   });
 });
