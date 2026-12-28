@@ -444,7 +444,6 @@
     "Authentication to public transport data service error.": "Error d'autenticació amb el servei de dades de transport públic.",
     "Author": "Autor",
     "Automatic snow stations": "Estacions automàtiques de neu",
-    "Automatic snow stations: snow depth, wind and temperature": "Estacions automàtiques de neu: gruix de neu, vent i temperatura",
     "Avalanche bulletin": "Butlletí d'allaus",
     "Avalanche bulletins": "Butlletins d'allaus",
     "Avalanche danger and snow by region": "Perill d'allaus i neu per regió",
@@ -1330,7 +1329,6 @@
     "Minutes: a number from 0 to 59.999": "Minuts: un nombre de 0 a 59,999",
     "Minutes: a whole number from 0 to 59": "Minuts: un nombre enter de 0 a 59",
     "Misc data about the waypoint": "Dades diverses sobre el punt de pas",
-    "Miscs": "Varis",
     "Missing accesses": "Accessos que falten",
     "Missing altitude": "Falta l'altitud",
     "Missing captcha": {
@@ -2037,7 +2035,6 @@
     "Snow depth over 7 days: lowest %{min} (%{minTime}), highest %{max} (%{maxTime}).": "Gruix de neu en 7 dies: mínim %{min} (%{minTime}), màxim %{max} (%{maxTime}).",
     "Snow depth, north side": "Gruix de neu, vessant nord",
     "Snow depth, south side": "Gruix de neu, vessant sud",
-    "Snow depth, temperature and wind of the mountain weather stations over the last 7 days.": "Gruix de neu, temperatura i vent de les estacions meteorològiques de muntanya en els darrers 7 dies.",
     "Snow figures": "Dades de neu",
     "Snow figures are published for France (new snow, depth, snow line) and Switzerland (new snow) only.": {
       "lower limit of the snow cover": "Les dades de neu només es publiquen per a França (neu nova, gruix, límit de la neu) i Suïssa (neu nova)."

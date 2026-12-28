@@ -14,6 +14,7 @@
     },
     "%{association} is a non profit organization, where volunteers manage the camptocamp.org website": "%{association} je neprofitna organizacija, v kateri prostovoljci upravljajo spletno stran camptocamp.org",
     "%{contests} are in memory of %{sophie}, who represents both all the friends who have died in the mountains (see also %{tribute}) and all those who keep Camptocamp alive.": "%{contests} so v spomin na %{sophie}, ki predstavlja hkrati vse prijatelje, preminule v gorah (glej tudi %{tribute}), in vse, ki ohranjajo Camptocamp pri življenju.",
+    "%{distance} away": "oddaljeno %{distance}",
     "%{first}-%{last} of %{total}": {
       "1-30 of 200 results": "%{first}-%{last} od %{total}"
     },
@@ -130,6 +131,12 @@
       "%{n} metra",
       "%{n} metri",
       "%{n} metrov"
+    ],
+    "%{n} nearby": [
+      "%{n} v bližini",
+      "%{n} v bližini",
+      "%{n} v bližini",
+      "%{n} v bližini"
     ],
     "%{n} not saved": [
       "%{n} neshranjena",
@@ -1054,6 +1061,7 @@
     "Main navigation": "Glavna navigacija",
     "Make profile page public": "Naj bo moj profil javen",
     "Make sure your starting point is close enough to a train station": "Poskrbite, da bo vaša izhodiščna točka dovolj blizu železniške postaje",
+    "Map area": "Območje zemljevida",
     "Map filter off": "Filter onemogočen",
     "Map filter on": "Filter omogočen",
     "Map of routes accessible by bike-train": "Zemljevid smeri, dostopnih s kolesom-na-vlaku",
@@ -1081,7 +1089,6 @@
     "Meteo": "Vremenska",
     "Methods": "Metode",
     "Misc data about the waypoint": "Razni podatki o točki",
-    "Miscs": "Razno",
     "Missing altitude": "Manjka višina",
     "Missing captcha": {
       "API message": "Manjka captcha"
@@ -1511,6 +1518,7 @@
     "Search in my favourites": "Išči med mojimi priljubljenimi",
     "Search near me": "Išči v moji bližini",
     "Searching…": "Iskanje…",
+    "Sections of the page": "Razdelki strani",
     "See all my drafts": "Poglej vse moje osnutke",
     "See from here": "Poglej od tu",
     "See from my position": "Poglej z mojega položaja",
@@ -1526,7 +1534,9 @@
     "See the latest version": "Oglejte si najnovejšo različico",
     "See the surroundings with the camera": "Oglejte si okolico s kamero",
     "Seems fine! :)": "K izračunu!",
+    "Select a waypoint type to see its filters": "Izberite vrsto točke za prikaz njenih filtrov",
     "Select an activity to load geographical data into document.": "Izberite dejavnost za pridobitev GPS sledi in jo vključite v dokument.",
+    "Select an activity to see its filters": "Izberite dejavnost za prikaz njenih filtrov",
     "Select option": "Izberite možnost",
     "Select the points in a rectangle": "Izberi točke v pravokotniku",
     "Send reset email": "Pošlji e-pošto za ponastavitev",
@@ -1774,17 +1784,38 @@
     "This outing is no longer waiting: it was published or removed meanwhile.": "Ta Vzpon ni več na čakanju: medtem je bil objavljen ali odstranjen.",
     "This outing is no longer waiting: it was published or removed meanwhile. Your changes are not saved: copy them before leaving the page.": "Ta Vzpon ni več na čakanju: medtem je bil objavljen ali odstranjen. Tvoje spremembe niso shranjene: kopiraj jih preden zapustiš stran.",
     "This outing may be published already: a send of it got no answer. Your changes are kept in the draft: check on Camptocamp, then decide from My drafts.": "Ta vzpon je morda že objavljen; poskus objave je ostal brez odziva. Vaše spremembe so shranjene v osnutku: preverite na Camptocampu in se nato odločite v razdelku »Moji osnutki«.",
+    "This outing passes close to %{n} sensitive area": [
+      "Ta vzpon poteka v bližini %{n} občutljivega območja",
+      "Ta vzpon poteka v bližini %{n} občutljivih območij",
+      "Ta vzpon poteka v bližini %{n} občutljivih območij",
+      "Ta vzpon poteka v bližini %{n} občutljivih območij"
+    ],
+    "This outing passes close to a sensitive area:": "Ta vzpon poteka v bližini občutljivega območja:",
     "This page is reserved to the moderators.": "Ta stran je namenjena moderatorjem.",
     "This password appears in data breaches: better choose another one.": "To geslo se pojavlja v primerih kršitve varnostih podatkov: raje izberite drugega.",
     "This password reset link is no longer valid": "Ta povezava za ponastavitev gesla ni več veljavna",
     "This photo is already on this page": "Ta fotografija je že na tej strani",
     "This picture depicts a book cover. It is the property of its editor and/or author. It is presented here only for illustration purposes.": "Ta slika prikazuje platnico knjige. Je last založnika in/ali avtorja. Tukaj je predstavljena samo za ilustracijo.",
+    "This place is close to %{n} sensitive area": [
+      "Ta kraj je v bližini %{n} občutljivega območja",
+      "Ta kraj je v bližini %{n} občutljivih območij",
+      "Ta kraj je v bližini %{n} občutljivih območij",
+      "Ta kraj je v bližini %{n} občutljivih območij"
+    ],
+    "This place is close to a sensitive area:": "Ta kraj je v bližini občutljivega območja:",
     "This profile is only available to authenticated users.": "Ta profil je na voljo samo vpisanim uporabnikom.",
     "This route cannot be deleted because it is the only route associated to some outings.": {
       "API message": "Te smeri ni mogoče izbrisati, saj je edina smer, povezana z nekaterimi vzponi."
     },
     "This route guide has an estimated theoretical duration of %{duration}.": "Ocenjeno teoretično trajanje te smeri je %{duration}.",
     "This route is partially accessible by public transport.": "Ta smer je delno dostopna z javnim prevozom.",
+    "This route passes close to %{n} sensitive area": [
+      "Ta smer poteka v bližini %{n} občutljivega območja",
+      "Ta smer poteka v bližini %{n} občutljivih območij",
+      "Ta smer poteka v bližini %{n} občutljivih območij",
+      "Ta smer poteka v bližini %{n} občutljivih območij"
+    ],
+    "This route passes close to a sensitive area:": "Ta smer poteka v bližini občutljivega območja:",
     "This search has expired, please search again.": "To iskanje je poteklo; prosimo, poiščite znova.",
     "This site is maintained by local actors. Support them to help keep it open!": "To plezališče vzdržujejo lokalni akterji. Podprite jih in pomagajte ohraniti njegovo delovanje!",
     "This tool allows you to search for routes or access points accessible by public transport in mainland France.": "To orodje vam omogoča iskanje smeri ali izhodišč, do katerih je mogoče priti z javnim prevozom v Franciji.",
@@ -1800,6 +1831,13 @@
     "This waypoint cannot be deleted because it is the only waypoint associated to some routes.": {
       "API message": "Te točke ni mogoče izbrisati, saj je edina točka, povezana z nekaterimi smermi."
     },
+    "This waypoint is close to %{n} sensitive area": [
+      "Ta točka je v bližini %{n} občutljivega območja",
+      "Ta točka je v bližini %{n} občutljivih območij",
+      "Ta točka je v bližini %{n} občutljivih območij",
+      "Ta točka je v bližini %{n} občutljivih območij"
+    ],
+    "This waypoint is close to a sensitive area:": "Ta točka je v bližini občutljivega območja:",
     "This waypoint is partially accessible by public transport.": "Do te točke je delno mogoče dostopati z javnim prevozom.",
     "Time": "Ura",
     "Title changed from the image viewer": "Naslov spremenjen v pregledovalniku slik",
@@ -1936,6 +1974,7 @@
     "Without a network, Save keeps the outing as a draft on the phone. With one, Save without publishing does the same, even with fields left to fill in.": "Če ni povezave z omrežjem, funkcija »Shrani« shrani vzpon v telefon kot osnutek. Če je povezava na voljo, funkcija »Shrani brez objave« stori enako, tudi če so nekatera polja še neizpolnjena.",
     "Without a network, open it from Favourites: it opens as with one.": "Če nimate omrežja, ga odprite prek Priljubljenih: odpre se tako, kot da bi bilo omrežje na voljo.",
     "Without a reason": "Brez razloga",
+    "Without a track, the exact passage is not known.": "Brez sledi natančen potek ni znan.",
     "Without c2c account": "Udeleženci brez računa c2c",
     "Words": "Besede",
     "Words such as &quot;the car park&quot; naming the only access point associated with the text.": "Besede, kot je &quot;parkirišče&quot;, ki imenujejo edino izhodišče, povezano z besedilom.",
@@ -2271,6 +2310,9 @@
     "critical_situation": {
       "event_types": "zapletena situacija brez nesreč"
     },
+    "crossed": {
+      "sensitive area": "prečkano"
+    },
     "crowded": {
       "frequentation_types": "precej obljudeno"
     },
@@ -2520,6 +2562,7 @@
     "impossible": {
       "glacier_ratings": "neprehoden - prehod nemogoč"
     },
+    "in force that month": "v veljavi ta mesec",
     "including dominant slopes": "vključno s pobočji nad mano",
     "increase_impact": "Elementi, ki so poslabšali posledice dogodka",
     "incremental": "inkrementalni",
@@ -2560,6 +2603,7 @@
     "length": "Dolžina",
     "length_total": "Celotna dolžina",
     "less": "manj",
+    "less than %{distance} away": "oddaljeno manj kot %{distance}",
     "level_1": {
       "avalanche_levels": "1 - majhna"
     },

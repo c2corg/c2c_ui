@@ -651,7 +651,6 @@
     "Merging a source document with a target document transfers all associations of the source document to the target document, and sets up a redirection from the source to the target document.": "合并源文档与目标文档，将会把源文档所有相关资料转移到目标文档，并建立一个从源文档到目标文档的重定向。",
     "Methods": "方法",
     "Misc data about the waypoint": "关于路点的其他数据",
-    "Miscs": "杂项",
     "Missing altitude": "缺少海拔",
     "Missing captcha": {
       "API message": "缺少验证码"

@@ -617,7 +617,6 @@
     "Merging a source document with a target document transfers all associations of the source document to the target document, and sets up a redirection from the source to the target document.": "A forrásdokumentumnak egy céldokumentummal való összeolvasztása a forrásdokumentum valamennyi társítását átviszi a céldokumentumra, és beállít egy átirányítást a forrásról a céldokumentumra ",
     "Methods": "Módszerek",
     "Misc data about the waypoint": "Az útvonalra vonatkozó egyéb adatok",
-    "Miscs": "Ez meg az",
     "Missing altitude": "Hiányzó magasság",
     "Missing captcha": {
       "API message": "Hiányzó captcha"
