@@ -2238,7 +2238,7 @@ describe('C2cMap', () => {
   });
 
   describe('the filter control, where the map is hidden', () => {
-    it('is shown in the place the page gives it, with the state of the filter', async () => {
+    it('is told in the place the page gives it while the map filters, and removed there', async () => {
       const slot = document.createElement('div');
       slot.id = 'map-filter-slot';
       document.body.appendChild(slot);
@@ -2249,19 +2249,24 @@ describe('C2cMap', () => {
       map.fire('moveend');
       await flushPromises();
 
-      const checkbox = slot.querySelector('#filter-documents-with-map') as HTMLInputElement;
-      expect(checkbox).not.toBeNull();
+      const label = () => slot.querySelector<HTMLElement>('.map-extent-label');
+      expect(label()).toBeNull();
       expect(wrapper.find('#filter-documents-with-map').exists()).toBe(false);
+      // the map alone, then its results
       await wrapper.setProps({ forceFilter: true });
+      await wrapper.setProps({ forceFilter: false });
       await flushPromises();
-      expect(checkbox.checked).toBe(true);
+      expect(label()).not.toBeNull();
+      label()!.click();
+      await flushPromises();
+      expect(label()).toBeNull();
       wrapper.unmount();
       slot.remove();
     });
 
     it('is shown in a place of the same page, rendered with the map (a client-side navigation to a list)', async () => {
       // the page renders its place and the map in one pass: the map mounts before the place is in the document, which
-      // the teleport must wait for (else the switch is lost, and the page stays on its loading state)
+      // the teleport must wait for (else the control is lost, and the page stays on its loading state)
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       const Page = defineComponent({
         setup: () => () =>
@@ -2276,7 +2281,7 @@ describe('C2cMap', () => {
         map.fire('moveend');
         await flushPromises();
 
-        expect(document.querySelector('#map-filter-slot #filter-documents-with-map')).not.toBeNull();
+        expect(document.querySelector('#map-filter-slot .ol-control-use-map-as-filter')).not.toBeNull();
         expect(warn.mock.calls.flat().join(' ')).not.toContain('Failed to locate Teleport target');
         wrapper.unmount();
       } finally {
