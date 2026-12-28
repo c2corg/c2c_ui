@@ -3054,6 +3054,43 @@ describe('C2cMap', () => {
       wrapper.unmount();
     });
 
+    it('are shown one by one for the notice of the page: the view, the outline and the card, gone with the card', async () => {
+      fetchData.mockResolvedValue({ data: { results: [area(1), area(2)] } } as never);
+      const { wrapper, map } = await mountMap({ checkProtectionAreas: true, documents: [route] });
+      await moveTo(map, viewAround(6.8, 45.9, 3000));
+      const shown = () => (map.data['protection-shown'] as FeatureCollection | undefined)?.features ?? [];
+      const vm = wrapper.vm as unknown as { showProtectionAreas: (ids: number[]) => void };
+      vm.showProtectionAreas([99]);
+      expect(shown()).toHaveLength(0);
+
+      vm.showProtectionAreas([2]);
+      await flushPromises();
+      // the layer was hidden
+      expect(map.layout['protection-fill'].visibility).toBe('visible');
+      const [west, south] = map.cameras.at(-1)!.bounds as number[];
+      expect(west).toBeCloseTo(6.799);
+      expect(south).toBeCloseTo(45.899);
+      expect(shown()).toHaveLength(1);
+      expect(wrapper.find('.protection-sheet').text()).toContain('area 2');
+
+      // too large for the zoom of the areas: where the document is
+      map.cameraForBounds = () => ({ center: [0, 0], zoom: 8 });
+      vm.showProtectionAreas([1]);
+      await flushPromises();
+      const camera = map.cameras.at(-1) as { center: number[]; zoom: number };
+      expect(camera.zoom).toBe(12);
+      expect(camera.center[0]).toBeCloseTo(6.8);
+      expect(shown()).toHaveLength(1);
+
+      vi.mocked(respecterCestProtegerService.identify).mockResolvedValue({ data: { results: [] } } as never);
+      map.rendered = [];
+      map.fire('click', { point: { x: 10, y: 10 }, lngLat: { lng: 7, lat: 46 }, originalEvent: {} });
+      await flushPromises();
+      expect(wrapper.find('.protection-sheet').exists()).toBe(false);
+      expect(shown()).toHaveLength(0);
+      wrapper.unmount();
+    });
+
     it('hidden, are loaded once to tell the page about those of its view', async () => {
       fetchData.mockResolvedValue({ data: { results: [area(1)] } } as never);
       const { wrapper, map } = await mountMap({ checkProtectionAreas: true });

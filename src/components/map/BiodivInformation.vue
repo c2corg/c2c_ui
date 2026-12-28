@@ -47,9 +47,9 @@
         </ul>
       </details>
 
-      <!-- content formatting done with DOM parser to decode html entities -->
-      <div v-if="descriptionParagraphs.length" class="area-description">
-        <p v-for="(descPar, i) of descriptionParagraphs" :key="i">{{ descPar }}</p>
+      <!-- the text of Biodiv'Sports, or our advice, as in the notice of the pages (ProtectionAreasNotice.vue) -->
+      <div class="area-description">
+        <p v-for="(paragraph, i) of text" :key="i">{{ paragraph }}</p>
       </div>
       <!-- eslint-disable-next-line vue/no-v-html -- a fragment of Biodiv'Sports, sanitized -->
       <p v-if="contact" class="area-contact" v-html="contact"></p>
@@ -68,6 +68,7 @@
 import { computed } from 'vue';
 
 import DocumentSheet from './DocumentSheet.vue';
+import { areaText } from './biodiv-advice';
 import {
   biodivKindOf,
   biodivRuleName,
@@ -79,7 +80,6 @@ import {
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { sanitizeHtml } from '@/js/sanitize-html';
-import utils from '@/js/utils';
 
 const props = defineProps({
   data: {
@@ -91,16 +91,12 @@ defineEmits<{ close: [] }>();
 
 const { $dateUtils, $gettext } = useGlobalProperties();
 
-// keep line breaks for better readability, and decode html entities
-const descriptionParagraphs = computed(() =>
-  ((props.data.description as string | undefined) ?? '')
-    .split(/<br ?\/?>/)
-    .map((paragraph) => utils.decodeHtmlEntities(paragraph))
-);
-
 // its kind (nature reserve, grouse...), and its status, in its colour on the map
 const kind = computed(() => biodivKindOf(props.data.kind as string | undefined));
 const status = computed(() => biodivStatusOf(props.data));
+const text = computed(() =>
+  areaText({ description: props.data.description as string | null, kind: props.data.kind as string }, $gettext)
+);
 
 // whether the area concerns flying (Biodiv'Sports practice "Aerial"), and its regulations, those about flying first
 const aerial = computed(() => isAerialArea(props.data.practices as number[] | undefined));
