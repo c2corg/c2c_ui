@@ -93,13 +93,14 @@ const around = placed(props.reached) ? [props.reached] : (props.reached.associat
 // told once the user asked to create it
 const unplaced = ref(false);
 
-// the elevation of the terrain model, unless the user typed one
+// the elevation of the terrain model, unless the user typed one, even the same
 let filled: number | null = null;
+let typed = false;
 watch(
   () => document.value.geometry?.geom,
   async (geom) => {
     unplaced.value = false;
-    if (!geom || (document.value.elevation ?? null) !== filled) {
+    if (!geom || typed) {
       return;
     }
     // the one of the former place
@@ -109,7 +110,7 @@ watch(
       const { sampleTerrain } = await import('@/components/map/map-3d-terrain');
       const [height] = await sampleTerrain([[lon, lat]], DEM_ZOOM);
       // moved again or typed meanwhile
-      if (document.value.geometry?.geom === geom && (document.value.elevation ?? null) === null && height > 0) {
+      if (document.value.geometry?.geom === geom && !typed && height >= 0) {
         document.value.elevation = filled = Math.round(height);
       }
     } catch {
@@ -126,10 +127,17 @@ watch(
 );
 watch(
   () => document.value.elevation,
-  () => (fields.elevation.error = null)
+  (value) => {
+    fields.elevation.error = null;
+    // emptied: the terrain model may fill it again
+    typed = Number.isFinite(value) && (typed || value !== filled);
+  },
+  // at once: a point moved in the same tick must know
+  { flush: 'sync' }
 );
 
-const saving = ref(false);
+// the panel must not close the form meanwhile: the access would be published without being linked
+const saving = defineModel<boolean>('saving', { default: false });
 
 function isValid() {
   for (const field of Object.values(fields)) {
@@ -148,10 +156,13 @@ function create() {
     return;
   }
   saving.value = true;
-  (c2c.waypoint as DocumentService).create(document.value).then(
+  // what is published, whatever is changed in the form meanwhile
+  const sent = JSON.parse(JSON.stringify(document.value)) as C2cDocument;
+  (c2c.waypoint as DocumentService).create(sent).then(
     ({ data }) => {
+      saving.value = false;
       // as the search gives the waypoints
-      const { type, waypoint_type, elevation, public_transportation_rating, geometry, locales } = document.value;
+      const { type, waypoint_type, elevation, public_transportation_rating, geometry, locales } = sent;
       const shown = { type, waypoint_type, elevation, public_transportation_rating, geometry, locales, areas: [] };
       emit('created', { ...shown, document_id: data.document_id });
     },

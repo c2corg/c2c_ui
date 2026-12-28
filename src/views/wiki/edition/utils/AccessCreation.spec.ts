@@ -76,6 +76,22 @@ describe('AccessCreation', () => {
     });
   });
 
+  it('gives the access as it was published, not as changed meanwhile', async () => {
+    let answer!: (value: unknown) => void;
+    api.create.mockReturnValue(new ApiData(new Promise((resolve) => (answer = resolve)) as never));
+    const { wrapper, document, create } = await open(track);
+    document.locales![0].title = 'Parcheggio';
+    await create();
+    expect(wrapper.emitted('update:saving')).toEqual([[true]]);
+
+    document.locales![0].title = 'Altro';
+    answer({ data: { document_id: 9 } });
+    await flushPromises();
+
+    expect((wrapper.emitted('created')![0][0] as C2cDocument).locales![0].title).toBe('Parcheggio');
+    expect(wrapper.emitted('update:saving')).toEqual([[true], [false]]);
+  });
+
   it('asks for the place, the name and the elevation, without marking the fields of the form around', async () => {
     const { wrapper, document, field, create } = await open();
     // the point of a route without track is not the one of its access
@@ -104,10 +120,20 @@ describe('AccessCreation', () => {
     await flushPromises();
     expect(document.elevation).toBe(900);
 
+    // typed back to the one of the terrain: the user's own all the same
     document.elevation = 950;
+    await flushPromises();
+    document.elevation = 900;
+    api.sampleTerrain.mockResolvedValue([0]);
     document.geometry!.geom = geom;
     await flushPromises();
-    expect(document.elevation).toBe(950);
+    expect(document.elevation).toBe(900);
+
+    // emptied: filled again, by the sea
+    document.elevation = null;
+    document.geometry!.geom = '{"type":"Point","coordinates":[636000,5723700]}';
+    await flushPromises();
+    expect(document.elevation).toBe(0);
   });
 
   it('leaves the elevation of the former place out when the terrain does not answer', async () => {

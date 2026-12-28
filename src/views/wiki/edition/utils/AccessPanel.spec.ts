@@ -206,6 +206,13 @@ describe('the accesses suggested in the route form', () => {
     // one map at a time
     expect(wrapper.find('.map-stub').exists()).toBe(false);
 
+    // closed while it saves, the access would be published but not linked
+    form().vm.$emit('update:saving', true);
+    await nextTick();
+    await wrapper.find('.create-access').trigger('click');
+    expect(form().exists()).toBe(true);
+    form().vm.$emit('update:saving', false);
+
     form().vm.$emit('created', { ...waypoint(200, 'access'), geometry: { geom } });
     await nextTick();
     expect(form().exists()).toBe(false);

@@ -112,6 +112,7 @@
           type="button"
           class="button is-small create-access"
           :aria-expanded="creating"
+          :disabled="savingCreation"
           @click="creating = !creating"
         >
           <fa-icon icon="plus" class="mr-1" />
@@ -134,7 +135,13 @@
         </p>
       </div>
 
-      <access-creation v-if="creating" :reached="document" @created="onCreated" @cancel="creating = false" />
+      <access-creation
+        v-if="creating"
+        v-model:saving="savingCreation"
+        :reached="document"
+        @created="onCreated"
+        @cancel="creating = false"
+      />
 
       <div v-if="mapShown && rows.length && !creating" class="map">
         <lazy-map-view ref="map" :documents="mapDocuments" @loaded="loadedMap = map" />
@@ -251,6 +258,7 @@ function onPicked(waypoint: C2cDocument | null) {
 
 // one that is not on the site yet: its map takes the place of the one of the list
 const creating = ref(false);
+const savingCreation = ref(false);
 
 function onCreated(created: C2cDocument) {
   creating.value = false;
