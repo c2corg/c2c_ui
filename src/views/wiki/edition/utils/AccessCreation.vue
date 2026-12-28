@@ -18,7 +18,7 @@
     </p>
     <map-input-row :document="document" :documents="around" />
 
-    <div class="columns">
+    <div class="columns" @input="typing = true" @change="onElevationTyped">
       <form-field class="is-6" :document="document" :field="fields.elevation" />
     </div>
 
@@ -95,6 +95,12 @@ const unplaced = ref(false);
 
 // the elevation of the terrain model, unless the user typed one, even the same
 let typed = false;
+// its field gives the number once left only
+let typing = false;
+function onElevationTyped() {
+  typing = false;
+  typed = Number.isFinite(document.value.elevation);
+}
 let filling = false;
 function fill(value: number | null) {
   filling = true;
@@ -105,7 +111,7 @@ watch(
   () => document.value.geometry?.geom,
   async (geom) => {
     unplaced.value = false;
-    if (!geom || typed) {
+    if (!geom || typed || typing) {
       return;
     }
     // the one of the former place
@@ -115,7 +121,7 @@ watch(
       const { sampleTerrain } = await import('@/components/map/map-3d-terrain');
       const [height] = await sampleTerrain([[lon, lat]], DEM_ZOOM);
       // moved again or typed meanwhile
-      if (document.value.geometry?.geom === geom && !typed && height >= 0) {
+      if (document.value.geometry?.geom === geom && !typed && !typing && height >= 0) {
         fill(Math.round(height));
       }
     } catch {

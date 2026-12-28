@@ -165,7 +165,7 @@ export function showAccessPanel(section: { expand(): void } | null) {
 <script setup lang="ts">
 // Where people start from: the accesses to link, in the form of a route, a hut or a climbing site without any
 // (access-suggestions.ts)
-import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue';
 
 import AccessCreation from './AccessCreation.vue';
 
@@ -257,8 +257,19 @@ function onPicked(waypoint: C2cDocument | null) {
 }
 
 // one that is not on the site yet: its map takes the place of the one of the list
-const creating = ref(false);
-const savingCreation = ref(false);
+const creating = computed({
+  get: () => props.access.creating.value,
+  set: (open) => (props.access.creating.value = open),
+});
+const savingCreation = computed({
+  get: () => props.access.savingCreation.value,
+  set: (saving) => (props.access.savingCreation.value = saving),
+});
+// the document left meanwhile: its form tells nothing more
+onBeforeUnmount(() => {
+  creating.value = false;
+  savingCreation.value = false;
+});
 
 function onCreated(created: C2cDocument) {
   creating.value = false;

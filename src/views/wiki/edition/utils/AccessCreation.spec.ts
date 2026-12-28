@@ -144,6 +144,26 @@ describe('AccessCreation', () => {
     expect(document.elevation).toBe(0);
   });
 
+  it('keeps the elevation being typed when the terrain answers', async () => {
+    let answer!: (heights: number[]) => void;
+    api.sampleTerrain.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const { wrapper, document } = await open(track);
+    const elevation = wrapper.findAllComponents({ name: 'FormField' }).at(-1)!;
+
+    // the field gives its number once left
+    await elevation.trigger('input');
+    answer([812]);
+    await flushPromises();
+    expect(document.elevation).toBeNull();
+
+    document.elevation = 950;
+    await elevation.trigger('change');
+    api.sampleTerrain.mockResolvedValue([700]);
+    document.geometry!.geom = geom;
+    await flushPromises();
+    expect(document.elevation).toBe(950);
+  });
+
   it('leaves the elevation of the former place out when the terrain does not answer', async () => {
     const { document } = await open(track);
     api.sampleTerrain.mockRejectedValue(new Error('network'));

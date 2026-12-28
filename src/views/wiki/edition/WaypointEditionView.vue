@@ -1,5 +1,11 @@
 <template>
-  <edition-container class="edition-container" :mode="mode" :document="document" :is-loading="saving" @save="save">
+  <edition-container
+    class="edition-container"
+    :mode="mode"
+    :document="document"
+    :is-loading="saving || access.savingCreation.value"
+    @save="access.savingCreation.value || save($event)"
+  >
     <!-- shown once loaded, as the container is -->
     <template v-if="document">
       <form-section

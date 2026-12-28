@@ -32,6 +32,10 @@ export type AccessSuggestions = {
   linked: Ref<Access[]>;
   link(access: Access | C2cDocument): void;
   unlink(access: Access): void;
+  /** Whether the form of a new access is open: the panel stays, whatever the document becomes */
+  creating: Ref<boolean>;
+  /** Whether that access is being created: the document is saved after it, not to miss its link */
+  savingCreation: Ref<boolean>;
   retry(): void;
 };
 
@@ -168,7 +172,11 @@ export function useAccessSuggestions(document: Ref<C2cDocument | undefined>): Ac
     },
     { immediate: true }
   );
-  const shown = computed(() => !!document.value && wasMissing.value && needsAccess(document.value));
+  const creating = ref(false);
+  const savingCreation = ref(false);
+  const shown = computed(
+    () => !!document.value && (creating.value || (wasMissing.value && needsAccess(document.value)))
+  );
 
   // without the accesses: linking one does not change the list under the pointer
   const request = computed<AccessSuggestionsRequest | null>(() => {
@@ -259,6 +267,8 @@ export function useAccessSuggestions(document: Ref<C2cDocument | undefined>): Ac
     status,
     suggestions,
     linked,
+    creating,
+    savingCreation,
     link: (access) =>
       $documentUtils.addAssociation(document.value!, 'type' in access ? access : toWaypoint(access as Access)),
     unlink: (access) => {
