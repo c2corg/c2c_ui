@@ -1645,7 +1645,7 @@ function handleQuote() {
       gap: 0.25rem 0.75rem;
       align-items: center;
       justify-content: space-between;
-      padding: 0.5rem 0.75rem calc(0.5rem + env(safe-area-inset-bottom));
+      padding: 0.5rem 0.75rem calc(0.5rem + var(--c2c-safe-area-bottom));
       border-width: 1px 0 0;
       border-radius: 0;
       box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.18);

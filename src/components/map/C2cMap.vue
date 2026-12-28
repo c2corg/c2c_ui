@@ -7083,7 +7083,7 @@ button.ol-control-layer-switcher-close {
   position: fixed;
   bottom: var(--c2c-bottom-bar-height);
   /* the tab bar of a phone has the safe area already */
-  --sheet-padding-bottom: calc(max(0px, env(safe-area-inset-bottom) - var(--c2c-bottom-bar-height)) + 0.9rem);
+  --sheet-padding-bottom: calc(max(0px, var(--c2c-safe-area-bottom) - var(--c2c-bottom-bar-height)) + 0.9rem);
 }
 
 /* the name of a highlighted document, on its right, as the labels of the map before (black with a 3px white halo),

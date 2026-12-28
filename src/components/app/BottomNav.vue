@@ -167,7 +167,7 @@ const isActive = (tab: Tab) => !menu.isOpen && tab.match.includes(String(route.n
   border-top: 1px solid var(--app-border);
   /* a 6 px floor where the safe area is 0 (Android), plus the home indicator of iPhones; 66 px in all, as the beta
      testers kept tapping Safari's address bar under a lower bar */
-  padding-bottom: calc(6px + env(safe-area-inset-bottom));
+  padding-bottom: calc(6px + var(--c2c-safe-area-bottom));
   padding-top: 4px;
   box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.06);
 }

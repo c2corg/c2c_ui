@@ -189,7 +189,7 @@ watch(
     width: auto;
     max-width: none;
     max-height: none;
-    padding: 0 0 env(safe-area-inset-bottom);
+    padding: 0 0 var(--c2c-safe-area-bottom);
     border-width: 1px 0 0;
     border-radius: 0;
     box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.18);

@@ -154,7 +154,7 @@ onBeforeUnmount(() => {
     width: auto;
     max-width: none;
     max-height: 70%;
-    padding-bottom: calc(0.75rem + env(safe-area-inset-bottom));
+    padding-bottom: calc(0.75rem + var(--c2c-safe-area-bottom));
     border-width: 1px 0 0;
     border-radius: var(--c2c-floating-radius) var(--c2c-floating-radius) 0 0;
   }

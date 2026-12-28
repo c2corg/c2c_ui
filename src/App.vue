@@ -402,7 +402,7 @@ button.dropdown-item {
 :root {
   --app-top-bar-height: calc(52px + env(safe-area-inset-top));
   /* 66 px: a lower bar kept the beta testers tapping Safari's address bar instead of the tabs */
-  --app-bottom-bar-height: calc(66px + env(safe-area-inset-bottom));
+  --app-bottom-bar-height: calc(66px + var(--c2c-safe-area-bottom));
 
   /* the colors of the app the design tokens (tokens.css) have no token for, prefixed --app- to stay out of their list:
      the roles of the components of the app (a surface, the bars, a border...), which the dark theme redefines below,

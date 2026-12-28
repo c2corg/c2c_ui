@@ -768,7 +768,7 @@ a.dropdown-item-option {
     max-height: none;
     border-radius: 0;
     box-shadow: none;
-    padding-bottom: env(safe-area-inset-bottom);
+    padding-bottom: var(--c2c-safe-area-bottom);
   }
 }
 
