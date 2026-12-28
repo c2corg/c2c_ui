@@ -1,5 +1,6 @@
 import { flushPromises, shallowMount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { reactive } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 
 import RouteView from './RouteView.vue';
@@ -37,8 +38,8 @@ vi.mock('@/js/apis/c2c', () => ({
     {},
     {
       get: () => ({
-        getCooked: () => {
-          const data = structuredClone(route);
+        getCooked: (id: number) => {
+          const data = { ...structuredClone(route), document_id: Number(id) };
           Object.assign(data.cooked, externalResources ? { external_resources: externalResources } : {});
           return new ApiData(Promise.resolve({ data } as never));
         },
@@ -73,7 +74,7 @@ const mountAt = async (path: string, props = {}, isMobile = false) => {
         globalProperties: {
           $gettext: (s: string) => s,
           $ngettext: fakeNgettext,
-          $screen: { isMobile },
+          $screen: reactive({ isMobile }),
           $filters: { uppercaseFirstLetter: (s: string) => s },
           $language: { current: 'fr', getIsoLanguageTerritory: (lang: string) => lang },
           $user: { isLogged: false, isModerator: false },
@@ -114,6 +115,43 @@ describe('RouteView', () => {
     const outings = wrapper.findComponent(RecentOutingsBox).element;
 
     expect(risk.compareDocumentPosition(outings) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('sums up the avalanche risk under the map on a phone, and leads to it', async () => {
+    const wrapper = await mountAt('/routes/12/fr', {}, true);
+    expect(wrapper.find('.avalanche-summary').exists()).toBe(false);
+
+    const box = wrapper.findComponent(AvalancheBox);
+    box.vm.$emit('summary', { level: 3, regions: 'Mont-Blanc' });
+    await flushPromises();
+    const summary = wrapper.find('.avalanche-summary');
+    expect(summary.text()).toContain('3/5');
+    expect(summary.text()).toContain('Mont-Blanc');
+
+    const scrollIntoView = vi.fn();
+    (box.element as HTMLElement).scrollIntoView = scrollIntoView;
+    await summary.trigger('click');
+    expect(scrollIntoView).toHaveBeenCalledOnce();
+
+    // the next route has its own danger
+    await wrapper.vm.$router.push('/routes/13/fr');
+    await flushPromises();
+    expect(wrapper.find('.avalanche-summary').exists()).toBe(false);
+  });
+
+  it('forgets the avalanche risk with the box that told it, on a wide screen', async () => {
+    const wrapper = await mountAt('/routes/12/fr', {}, true);
+    wrapper.findComponent(AvalancheBox).vm.$emit('summary', { level: 3, regions: 'Mont-Blanc' });
+    await flushPromises();
+    expect(wrapper.find('.avalanche-summary').exists()).toBe(true);
+
+    // the box of the phone layout, back, has not found its regions yet
+    const screen = wrapper.vm.$screen as { isMobile: boolean };
+    screen.isMobile = false;
+    await flushPromises();
+    screen.isMobile = true;
+    await flushPromises();
+    expect(wrapper.find('.avalanche-summary').exists()).toBe(false);
   });
 
   it('has no public transport box in the printing view', async () => {

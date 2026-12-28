@@ -110,6 +110,12 @@
     </modal-card>
   </div>
 </template>
+<script lang="ts">
+export interface AvalancheSummary {
+  level: number;
+  regions: string;
+}
+</script>
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, useId, useTemplateRef, watch } from 'vue';
 
@@ -127,6 +133,8 @@ import { documentProperty } from '@/js/properties';
 const BulletinDetail = defineAsyncComponent(() => import('@/components/yeti/BulletinDetail.vue'));
 
 const props = defineProps({ ...documentProperty });
+// the danger and its regions, once known: a page can sum them up away from the box
+const emit = defineEmits<{ summary: [summary: AvalancheSummary] }>();
 
 const { $gettext, $language } = useGlobalProperties();
 
@@ -161,6 +169,10 @@ const dangerOf = (region: Region) => {
 // the most dangerous first
 const sortedRegions = computed(() => [...(regions.value ?? [])].sort((a, b) => dangerOf(b) - dangerOf(a)));
 const maxLevel = computed(() => Math.max(0, ...sortedRegions.value.map(dangerOf)));
+watch(
+  () => ({ level: maxLevel.value, regions: sortedRegions.value.map(regionLabel).join(', ') }),
+  (summary) => summary.level > 0 && emit('summary', summary)
+);
 const atElevation = computed(() => !!elevation.value && sortedRegions.value.some(regionBulletin));
 // a danger, or a bulletin of the API (being fetched, failed or there) though the summary has no danger
 const hasInfo = computed(

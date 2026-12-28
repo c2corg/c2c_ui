@@ -100,6 +100,12 @@ describe('AvalancheBox', () => {
     expect(signal.aborted).toBe(true);
   });
 
+  it('tells the page the danger and its regions', async () => {
+    const wrapper = await mountBox();
+
+    expect(wrapper.emitted('summary')!.at(-1)).toEqual([{ level: 3, regions: 'Mont-Blanc' }]);
+  });
+
   it('puts the links of the full bulletin in the header of its popup, with no footer', async () => {
     const wrapper = await mountBox();
     const links = wrapper.findAll('.modal-actions a');
