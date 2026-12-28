@@ -68,6 +68,12 @@ describe('ProtectionAreasNotice', () => {
     expect(texts()[1]).toMatch(/fin\.$/);
     expect(wrapper.find('.protection-area-more').exists()).toBe(false);
 
+    // a reserve whose rules are only in its text: whole; with its rules listed: shortened
+    const reserve = (rules: CrossedArea['rules']) =>
+      mountNotice([area({ kind: 'nature-reserve', description, rules })]).find('.protection-area-more');
+    expect(reserve([]).exists()).toBe(false);
+    expect(reserve([{ code: 'DOGS-LEASH', name: 'Chiens en laisse' }]).exists()).toBe(true);
+
     // a line that the user unfolds: whole at once
     const lines = mountNotice([area({ description }), area({ id: 2, title: 'Aigle royal' })]);
     expect(lines.findAll('.protection-area-description')[1]!.text()).toMatch(/fin\.$/);

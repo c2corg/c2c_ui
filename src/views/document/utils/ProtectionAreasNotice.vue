@@ -177,8 +177,12 @@ const folded = computed(
 );
 // the areas whose long text was asked for, by id
 const wholeTexts = reactive(new Set<number>());
+// (never that of a regulated area without its regulations: its text is the only place that tells them, often at its end)
 const isShortened = (area: ShownArea) =>
-  !folded.value && !wholeTexts.has(area.id) && !!textExcerpt(areaText(area, $gettext));
+  !folded.value &&
+  !wholeTexts.has(area.id) &&
+  (!!area.rules.length || !isRegulatedArea(area.kind, area.rules)) &&
+  !!textExcerpt(areaText(area, $gettext));
 const shownText = (area: ShownArea) => {
   const text = areaText(area, $gettext);
   return (isShortened(area) && textExcerpt(text)) || text;
