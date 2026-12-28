@@ -952,6 +952,7 @@ import {
   enterFullWindow,
   exitFullscreen,
   fullscreenElement,
+  isFullscreenPending,
   onFullscreenChange as listenFullscreen,
 } from '@/js/fullscreen';
 import { DEM_ZOOM } from '@/js/geo/elevation';
@@ -5258,9 +5259,13 @@ function closePanorama() {
 const overScreenOpen = () => !!panoramaFrom.value || !!cameraPosition.value;
 
 function leaveOverScreen() {
-  if (panoramaFullscreen && fullscreenElement() === rootElementEl.value) void exitFullscreen();
+  const root = rootElementEl.value!;
+  const own =
+    !panoramaKeptFullscreen && ((panoramaFullscreen && fullscreenElement() === root) || isFullscreenPending(root));
+  // forgotten first: over the window, the exit is told at once, and would step back in the view being closed
   panoramaFullscreen = false;
   panoramaKeptFullscreen = false;
+  if (own) void exitFullscreen();
 }
 
 // --- the camera view (CameraView.vue): the summits and the passes seen from the position followed, named over the
@@ -5458,7 +5463,11 @@ async function stopFlyover() {
   flyoverClosedAt = performance.now();
   flyover.value = false;
   flyoverLoading.value = false;
-  if (from.fullscreen && fullscreenElement() === rootElementEl.value) void exitFullscreen();
+  const root = rootElementEl.value!;
+  // also one the browser has still to answer
+  if (from.fullscreen ? fullscreenElement() === root : !from.keptFullscreen && isFullscreenPending(root)) {
+    void exitFullscreen();
+  }
   // MapFlyover removed its layers
   await nextTick();
   if (!map) return;
@@ -5981,7 +5990,7 @@ onBeforeUnmount(() => {
   // the page left while the map was in full screen (a peak of the panorama clicked); not listened to: no map to fit
   stopListenFullscreen?.();
   const inFullscreen = fullscreenElement();
-  if (inFullscreen?.contains(rootElementEl.value!)) {
+  if (inFullscreen?.contains(rootElementEl.value!) || isFullscreenPending(rootElementEl.value!)) {
     void exitFullscreen();
   }
   flyoverFrom = null;

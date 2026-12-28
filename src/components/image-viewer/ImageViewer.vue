@@ -143,6 +143,7 @@ import {
   exitFullscreen,
   fullscreenElement,
   hasNativeFullscreen,
+  isFullscreenPending,
   onFullscreenChange,
 } from '@/js/fullscreen';
 import { editableFromListing, loadEditableImage, saveImageTitle, titleLang } from '@/js/image-title';
@@ -233,7 +234,7 @@ function onWheel(event: WheelEvent) {
 }
 
 function close() {
-  if (isFullscreen.value) {
+  if (isFullscreen.value || (root.value && isFullscreenPending(root.value))) {
     void exitFullscreen();
   }
   visible.value = false;
@@ -247,7 +248,6 @@ function close() {
     zt = null;
   }
   hideButtons.value = false;
-  if (root.value && fullscreenElement() === root.value) void exitFullscreen();
   backCloses.closed();
 }
 

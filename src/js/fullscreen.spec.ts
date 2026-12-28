@@ -5,6 +5,7 @@ import {
   exitFullscreen,
   fullscreenElement,
   hasNativeFullscreen,
+  isFullscreenPending,
   onFullscreenChange,
 } from '@/js/fullscreen';
 
@@ -53,14 +54,14 @@ describe('fullscreen', () => {
     expect(fullscreenElement()).toBe(child);
     expect(child.dataset.fullscreen).toBe('window');
     expect(parent.style.zIndex).toBe('999');
-    expect(document.documentElement.style.overflow).toBe('hidden');
+    expect(document.documentElement.hasAttribute('data-fullscreen-lock')).toBe(true);
     expect(listener).toHaveBeenCalledTimes(1);
 
     await exitFullscreen();
     expect(fullscreenElement()).toBeNull();
     expect(child.dataset.fullscreen).toBeUndefined();
     expect(parent.style.zIndex).toBe('10');
-    expect(document.documentElement.style.overflow).toBe('');
+    expect(document.documentElement.hasAttribute('data-fullscreen-lock')).toBe(false);
     expect(listener).toHaveBeenCalledTimes(2);
     stop();
   });
@@ -93,11 +94,14 @@ describe('fullscreen', () => {
   it('uses the prefixed API of the iPad before iPadOS 16.4', async () => {
     Object.defineProperty(document, 'webkitFullscreenElement', { configurable: true, get: () => native });
     fake(Element.prototype, 'webkitRequestFullscreen', function (this: Element) {
-      setNative(this, 'webkitfullscreenchange');
+      setTimeout(() => setNative(this, 'webkitfullscreenchange'));
     });
     fake(document, 'webkitExitFullscreen', () => setNative(null, 'webkitfullscreenchange'));
     const target = element();
-    await enterFullscreen(target);
+    const entered = enterFullscreen(target);
+    // not answered yet
+    expect(fullscreenElement()).toBeNull();
+    await entered;
     expect(target.dataset.fullscreen).toBe('');
 
     await exitFullscreen();
@@ -132,7 +136,7 @@ describe('fullscreen', () => {
     grant();
     await vi.advanceTimersByTimeAsync(0);
     expect(target.dataset.fullscreen).toBe('');
-    expect(document.documentElement.style.overflow).toBe('');
+    expect(document.documentElement.hasAttribute('data-fullscreen-lock')).toBe(false);
   });
 
   it('leaves at once a full screen granted after it was left', async () => {
@@ -154,5 +158,68 @@ describe('fullscreen', () => {
     grant();
     await vi.advanceTimersByTimeAsync(0);
     expect(fullscreenElement()).toBeNull();
+  });
+
+  it('covers the window when the prefixed API refuses', async () => {
+    fake(Element.prototype, 'webkitRequestFullscreen', () => {
+      setTimeout(() => document.dispatchEvent(new Event('webkitfullscreenerror')));
+    });
+    const target = element();
+    await enterFullscreen(target);
+    expect(target.dataset.fullscreen).toBe('window');
+  });
+
+  it('stays in full screen when asked twice before the browser answers', async () => {
+    browser(async function () {
+      await Promise.resolve();
+      setNative(this);
+    });
+    const target = element();
+    await Promise.all([enterFullscreen(target), enterFullscreen(target)]);
+    expect(fullscreenElement()).toBe(target);
+    expect(target.dataset.fullscreen).toBe('');
+  });
+
+  it('does not cover the window for an element removed from the page', async () => {
+    browser(() => Promise.reject(new TypeError('not connected')));
+    const target = element();
+    const entered = enterFullscreen(target);
+    target.remove();
+    await entered;
+    expect(fullscreenElement()).toBeNull();
+    expect(document.documentElement.hasAttribute('data-fullscreen-lock')).toBe(false);
+  });
+
+  it('tells a request the browser has still to answer, dropped when left', async () => {
+    vi.useFakeTimers();
+    browser(() => new Promise(() => {}));
+    const parent = element();
+    const target = parent.appendChild(document.createElement('div'));
+    void enterFullscreen(target);
+    expect(isFullscreenPending(parent)).toBe(true);
+    await exitFullscreen();
+    expect(isFullscreenPending(parent)).toBe(false);
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(fullscreenElement()).toBeNull();
+  });
+
+  it('frees the query containers around the element over the window', async () => {
+    const box = element();
+    box.style.setProperty('container-type', 'inline-size');
+    const target = box.appendChild(document.createElement('div'));
+    const computed = window.getComputedStyle.bind(window);
+    // jsdom computes no container-type
+    const spy = vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => {
+      const style = computed(element);
+      if (element !== box) return style;
+      return { zIndex: 'auto', getPropertyValue: () => 'inline-size' } as unknown as CSSStyleDeclaration;
+    });
+    const set = vi.spyOn(box.style, 'setProperty');
+    await enterFullscreen(target);
+    expect(set).toHaveBeenLastCalledWith('container-type', 'normal');
+    await exitFullscreen();
+    expect(set.mock.calls.at(-1)![0]).toBe('container-type');
+    expect(set.mock.calls.at(-1)![1]).not.toBe('normal');
+    spy.mockRestore();
   });
 });

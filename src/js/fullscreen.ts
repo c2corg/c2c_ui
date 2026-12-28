@@ -11,6 +11,7 @@ import { useEscapeLayer } from '@/js/composables/escape-layer';
 // an attribute, not a class: Vue writes the whole className of an element with a bound class again when it changes
 const ATTRIBUTE = 'data-fullscreen';
 const WINDOW = 'window';
+const LOCK_ATTRIBUTE = 'data-fullscreen-lock';
 const WINDOW_EVENT = 'c2c-fullscreenchange';
 const EVENTS = ['fullscreenchange', 'webkitfullscreenchange', WINDOW_EVENT];
 // a browser may never answer (some embedded views): over the window after a while, in full screen if it comes later
@@ -39,6 +40,9 @@ let restore: (() => void) | null = null;
 let marked: Element | null = null;
 // the last request: an older one answered late is dropped
 let lastRequest = 0;
+// the element last asked for, until the full screen is left; while the browser has not answered, also pending
+let wanted: Element | null = null;
+let pending: Element | null = null;
 
 /** The element in the full screen of the browser. */
 export const nativeFullscreenElement = (): Element | null =>
@@ -74,6 +78,10 @@ EVENTS.forEach((event) => document.addEventListener(event, mark));
 
 const changed = () => document.dispatchEvent(new Event(WINDOW_EVENT));
 
+/** Whether the browser has still to answer a request for `element`, or for what holds it or is in it. */
+export const isFullscreenPending = (element: Element) =>
+  !!pending && (pending.contains(element) || element.contains(pending));
+
 function leaveWindow() {
   if (!windowElement.value) return false;
   windowElement.value = null;
@@ -83,23 +91,30 @@ function leaveWindow() {
 }
 
 function coverWindow(element: HTMLElement, { escape = true }: FullscreenOptions) {
+  // removed from the page meanwhile: nothing to show
+  if (!element.isConnected) return;
   leaveWindow();
-  // an ancestor with a z-index of its own (the map pinned to the top of a waypoint, under the navigation bar) would
-  // keep the element under the bar and the menu, whatever its z-index: raised meanwhile
-  const raised: { element: HTMLElement; zIndex: string }[] = [];
+  const restored: (() => void)[] = [];
+  const set = (target: HTMLElement, property: string, value: string) => {
+    const previous = target.style.getPropertyValue(property);
+    target.style.setProperty(property, value);
+    restored.push(() => target.style.setProperty(property, previous));
+  };
   for (let parent = element.parentElement; parent; parent = parent.parentElement) {
-    const { zIndex } = getComputedStyle(parent);
-    if (!zIndex || zIndex === 'auto') continue;
-    raised.push({ element: parent, zIndex: parent.style.zIndex });
-    parent.style.zIndex = '999';
+    const style = getComputedStyle(parent);
+    // an ancestor with a z-index of its own (the map pinned to the top of a waypoint, under the navigation bar) would
+    // keep the element under the bar and the menu, whatever its z-index: raised meanwhile
+    if (style.zIndex && style.zIndex !== 'auto') set(parent, 'z-index', '999');
+    // a query container (the public transports box) holds its fixed descendants in Safari before 18.4
+    const containerType = style.getPropertyValue('container-type');
+    if (containerType && containerType !== 'normal') set(parent, 'container-type', 'normal');
   }
-  // the page under it does not scroll
+  // the page under it does not scroll: an attribute, as others set and reset the overflow of the page (pinned map)
   const root = document.documentElement;
-  const { overflow } = root.style;
-  root.style.overflow = 'hidden';
+  root.setAttribute(LOCK_ATTRIBUTE, '');
   restore = () => {
-    raised.forEach(({ element, zIndex }) => (element.style.zIndex = zIndex));
-    root.style.overflow = overflow;
+    restored.forEach((undo) => undo());
+    root.removeAttribute(LOCK_ATTRIBUTE);
   };
   windowEscape = escape;
   windowElement.value = element;
@@ -109,7 +124,28 @@ function coverWindow(element: HTMLElement, { escape = true }: FullscreenOptions)
 /** `element` over the whole window, without the full screen of the browser. */
 export function enterFullWindow(element: HTMLElement, options: FullscreenOptions = {}) {
   lastRequest++;
+  wanted = element;
+  pending = null;
   coverWindow(element, options);
+}
+
+// prefixed (iPad before iPadOS 16.4): no promise, events tell the answer
+function request(element: HTMLElement): Promise<void> {
+  if (typeof element.requestFullscreen === 'function') return Promise.resolve(element.requestFullscreen());
+  return new Promise((resolve, reject) => {
+    const done = (answer: () => void) => {
+      document.removeEventListener('webkitfullscreenchange', onChange);
+      document.removeEventListener('webkitfullscreenerror', onError);
+      answer();
+    };
+    const onChange = () => {
+      if (nativeFullscreenElement() === element) done(resolve);
+    };
+    const onError = () => done(() => reject(new Error('full screen refused')));
+    document.addEventListener('webkitfullscreenchange', onChange);
+    document.addEventListener('webkitfullscreenerror', onError);
+    (element as WebkitElement).webkitRequestFullscreen!();
+  });
 }
 
 /**
@@ -122,33 +158,36 @@ export function enterFullscreen(element: HTMLElement, options: FullscreenOptions
     if (fallback) enterFullWindow(element, options);
     return Promise.resolve();
   }
-  const request = ++lastRequest;
-  if (!element.requestFullscreen) {
-    // prefixed: no promise
-    (element as WebkitElement).webkitRequestFullscreen!();
-    return Promise.resolve();
-  }
+  const id = ++lastRequest;
+  wanted = pending = element;
+  const answered = () => {
+    if (id === lastRequest) pending = null;
+  };
   return new Promise((resolve) => {
     const fallBack = () => {
       clearTimeout(timeout);
       // the same request still: the answer of the browser, if it comes late, is for this window
-      if (fallback && request === lastRequest) coverWindow(element, options);
+      if (fallback && id === lastRequest) coverWindow(element, options);
       resolve();
     };
     const timeout = setTimeout(fallBack, REQUEST_TIMEOUT);
-    Promise.resolve(element.requestFullscreen()).then(
+    request(element).then(
       () => {
         clearTimeout(timeout);
-        // left or replaced meanwhile
-        if (request !== lastRequest) {
+        answered();
+        // left, or another element asked for, meanwhile
+        if (wanted !== element) {
           if (nativeFullscreenElement() === element) void exitNative();
         } else if (leaveWindow()) changed();
         resolve();
       },
       () => {
+        answered();
         // refused after the timeout: already over the window
-        if (windowElement.value === element) resolve();
-        else fallBack();
+        if (windowElement.value === element) {
+          clearTimeout(timeout);
+          resolve();
+        } else fallBack();
       }
     );
   });
@@ -166,6 +205,7 @@ function exitNative(): Promise<void> {
 
 export function exitFullscreen(): Promise<void> {
   lastRequest++;
+  wanted = pending = null;
   if (leaveWindow()) changed();
   return nativeFullscreenElement() ? exitNative() : Promise.resolve();
 }

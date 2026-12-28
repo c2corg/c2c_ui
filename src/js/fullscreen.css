@@ -1,5 +1,9 @@
 /* without a full screen of the browser (src/js/fullscreen.ts): over the whole window, above the navigation (z-index 30)
    and under the image viewer (1000) */
+html[data-fullscreen-lock] {
+  overflow: hidden !important;
+}
+
 [data-fullscreen='window'] {
   position: fixed !important;
   inset: 0 !important;

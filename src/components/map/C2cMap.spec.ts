@@ -3845,7 +3845,7 @@ describe('C2cMap', () => {
         // the page left while in it
         await button.trigger('click');
         wrapper.unmount();
-        expect(document.documentElement.style.overflow).toBe('');
+        expect(document.documentElement.hasAttribute('data-fullscreen-lock')).toBe(false);
       });
 
       it('plays in the full screen the map was already in, and leaves it so', async () => {
@@ -5016,6 +5016,26 @@ describe('C2cMap', () => {
         await flushPromises();
         expect(wrapper.find('.camera-view-stub').exists()).toBe(false);
         wrapper.unmount();
+      });
+
+      it.each(['close', 'show'])('leaves the window on %s with the sheet of a summit open (iPhone)', async (event) => {
+        const { wrapper } = await mountCamera();
+        await follow(wrapper);
+        await cameraButton(wrapper).trigger('click');
+        await flushPromises();
+        expect(wrapper.attributes('data-fullscreen')).toBe('window');
+
+        stepBack.mockReturnValue(true);
+        try {
+          wrapper.findComponent({ name: 'CameraView' }).vm.$emit(event, [6.9, 46]);
+          await flushPromises();
+          expect(wrapper.find('.camera-view-stub').exists()).toBe(false);
+          expect(wrapper.attributes('data-fullscreen')).toBeUndefined();
+          expect(document.documentElement.hasAttribute('data-fullscreen-lock')).toBe(false);
+        } finally {
+          stepBack.mockReturnValue(false);
+          wrapper.unmount();
+        }
       });
 
       it('shows a peak on the map once the full screen of the camera view is left, not the documents', async () => {
