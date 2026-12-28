@@ -7,8 +7,8 @@
     <strong v-translate>Sensitive areas</strong>
     <template v-if="areas.length">
       <p>{{ intro }}</p>
-      <!-- how to behave all along: the regulations of all the areas, each once -->
-      <protection-area-rules v-if="several && allRules.length" :rules="allRules" :places="rulePlaces" />
+      <!-- how to behave all along: the regulations of all the areas, each once; none when some are missing -->
+      <protection-area-rules v-if="several && allRules.length && isComplete" :rules="allRules" :places="rulePlaces" />
       <p v-if="several" class="protection-area-hint" v-translate>
         Click on each area to learn more about its features and its rules or recommendations
       </p>
@@ -35,11 +35,26 @@
             >
           </span>
           <!-- not heard by the page: the map closes its card at a click outside it -->
-          <button type="button" class="protection-area-show" @click.stop="$emit('show-on-map', area.ids)">
+          <button
+            type="button"
+            class="protection-area-show"
+            :class="{ button: $screen.isMobile }"
+            :title="$gettext('Show on the map')"
+            :aria-label="$gettext('Show on the map')"
+            @click.stop="$emit('show-on-map', area.ids)"
+          >
             <fa-icon icon="map-marker-alt" />
-            <span v-translate>Show on the map</span>
+            <!-- on a phone, the text would take half of the line -->
+            <span v-if="!$screen.isMobile" v-translate>Show on the map</span>
           </button>
+          <!-- folded: its signs in small, on one line; unfolded, they are larger, with what they mean -->
+          <span v-if="folded && area.rules.length" class="protection-area-mini-rules" aria-hidden="true">
+            <span v-for="rule of area.rules" :key="rule.code" :title="biodivRuleName(rule)">
+              <protection-area-sign :rule="rule" />
+            </span>
+          </span>
         </component>
+        <protection-area-rules v-if="area.rules.length" :rules="area.rules" />
         <p
           v-if="!isRegulated(area)"
           class="protection-area-status"
@@ -61,7 +76,6 @@
         >
           Learn more
         </button>
-        <protection-area-rules v-if="area.rules.length" :rules="area.rules" />
         <p class="protection-area-source">
           {{ $gettext(biodivKindOf(area.kind).label) }}
           <template v-if="area.infoUrl">
@@ -84,9 +98,10 @@
 import { computed, reactive, type PropType } from 'vue';
 
 import ProtectionAreaRules from './ProtectionAreaRules.vue';
+import ProtectionAreaSign from './ProtectionAreaSign.vue';
 
 import { areaText, isRegulatedArea, sortRules, textExcerpt } from '@/components/map/biodiv-advice';
-import { biodivKindOf, type BiodivRule } from '@/components/map/biodiv-areas';
+import { biodivKindOf, biodivRuleName, type BiodivRule } from '@/components/map/biodiv-areas';
 import type { CrossedArea } from '@/components/map/protection-crossing';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 
@@ -361,6 +376,9 @@ const inForce = (period: boolean[] | null) => months.value.some((month) => perio
 const summedAreas = computed(() =>
   sortedAreas.value.filter(({ period }) => !props.dateStart || !period?.some(Boolean) || inForce(period))
 );
+// Biodiv'Sports does not list the regulations of every area set by law: a sum without them would mislead (dogs on a lead,
+// where the next reserve forbids them)
+const isComplete = computed(() => summedAreas.value.every((area) => !isRegulated(area) || !!area.rules.length));
 const allRules = computed(() => {
   const rules = new Map<string, BiodivRule>();
   for (const rule of summedAreas.value.flatMap((area) => area.rules)) {
@@ -414,9 +432,9 @@ const rulePlaces = computed(() => {
   align-items: flex-start;
 }
 
-/* the name, the period and how close it is; the link at the other end of the line, under them on a phone */
+/* the name, the period and how close it is; the link at the other end of the line */
 .protection-area-name {
-  flex: 1 1 15rem;
+  flex: 1 1 10rem;
 }
 
 /* each whole on the next line rather than cut */
@@ -427,6 +445,33 @@ const rulePlaces = computed(() => {
 
 .protection-area-show {
   margin: -0.125rem 0 0 auto; /* higher than the line of the name: their texts side by side */
+}
+
+/* on a phone, a button as those of the filters of the lists */
+.protection-area-show.button {
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  color: var(--c2c-link-text);
+}
+
+/* on one line, however many: they shrink */
+.protection-area-mini-rules {
+  display: flex;
+  flex: 1 1 100%;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.protection-area-mini-rules > span {
+  flex: 0 1 1.5rem;
+  min-width: 0;
+  aspect-ratio: 1;
+  font-size: 0.8rem;
+}
+
+details[open] > summary .protection-area-mini-rules {
+  display: none;
 }
 
 /* folded, a line: the marker of the details before the name */
@@ -460,7 +505,7 @@ details.protection-area[open] > summary.protection-area-header {
 
 /* links, high enough for a finger */
 .protection-area-more,
-.protection-area-show {
+.protection-area-show:not(.button) {
   display: inline-flex;
   gap: 0.25rem;
   align-items: center;
@@ -475,7 +520,7 @@ details.protection-area[open] > summary.protection-area-header {
 }
 
 .protection-area-more:hover,
-.protection-area-show:hover {
+.protection-area-show:not(.button):hover {
   text-decoration: underline;
 }
 
