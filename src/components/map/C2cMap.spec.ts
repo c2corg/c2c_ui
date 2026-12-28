@@ -182,6 +182,53 @@ describe('C2cMap', () => {
     wrapper.unmount();
   });
 
+  describe('fits an outing', () => {
+    // about 7.8 km of track, on a route whose summit is about 78 km away
+    const outing = (figures: Record<string, unknown>) => ({
+      document_id: 2,
+      type: 'o',
+      geometry: { geom: point(6.8, 45.9), geom_detail: line([6.8, 45.9], [6.9, 45.91]) },
+      associations: { route_waypoints: [waypoint(3, 'summit', 7.8)] },
+      ...figures,
+    });
+    // of the last extent the map was fitted to
+    const east = (map: FakeMap) => (map.cameras.findLast(({ bounds }) => bounds)!.bounds as number[])[2];
+    const open3d = async (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) => {
+      await wrapper.find('.ol-control-3d button').trigger('click');
+      await flushPromises();
+    };
+
+    it('on its track when it covers the outing, in 2D and in 3D, the waypoints of its routes still drawn', async () => {
+      const { wrapper, map } = await mountMap({ documents: [outing({ length_total: 8000 })], show3d: true });
+      expect(east(map)).toBeCloseTo(6.9, 6);
+      expect(drawnKeys(map)).toContain('waypoints:w:3:point');
+
+      await open3d(wrapper);
+      expect(east(map)).toBeCloseTo(6.9, 6);
+      wrapper.unmount();
+    });
+
+    it('with the waypoints of its routes when the track is a part of it, or when nothing tells', async () => {
+      for (const figures of [{ length_total: 20000 }, {}]) {
+        const { wrapper, map } = await mountMap({ documents: [outing(figures)], show3d: true });
+        expect(east(map)).toBeCloseTo(7.8, 6);
+
+        await open3d(wrapper);
+        expect(east(map)).toBeCloseTo(7.8, 6);
+        wrapper.unmount();
+      }
+    });
+
+    it('with the waypoints of its routes in the editor', async () => {
+      const { wrapper, map } = await mountMap({
+        documents: [outing({ length_total: 8000 })],
+        edit: { geometry: { point: null, lines: [] }, pointEditable: false, linesEditable: true, key: 'new' },
+      });
+      expect(east(map)).toBeCloseTo(7.8, 6);
+      wrapper.unmount();
+    });
+  });
+
   it('draws the two versions of the diff: the old one in red under the new one in green', async () => {
     const version = (lon: number) => ({
       ...route,
@@ -2238,7 +2285,7 @@ describe('C2cMap', () => {
   });
 
   describe('the filter control, where the map is hidden', () => {
-    it('is shown in the place the page gives it, with the state of the filter', async () => {
+    it('is told in the place the page gives it while the map filters, and removed there', async () => {
       const slot = document.createElement('div');
       slot.id = 'map-filter-slot';
       document.body.appendChild(slot);
@@ -2249,19 +2296,24 @@ describe('C2cMap', () => {
       map.fire('moveend');
       await flushPromises();
 
-      const checkbox = slot.querySelector('#filter-documents-with-map') as HTMLInputElement;
-      expect(checkbox).not.toBeNull();
+      const label = () => slot.querySelector<HTMLElement>('.map-extent-label');
+      expect(label()).toBeNull();
       expect(wrapper.find('#filter-documents-with-map').exists()).toBe(false);
+      // the map alone, then its results
       await wrapper.setProps({ forceFilter: true });
+      await wrapper.setProps({ forceFilter: false });
       await flushPromises();
-      expect(checkbox.checked).toBe(true);
+      expect(label()).not.toBeNull();
+      label()!.click();
+      await flushPromises();
+      expect(label()).toBeNull();
       wrapper.unmount();
       slot.remove();
     });
 
     it('is shown in a place of the same page, rendered with the map (a client-side navigation to a list)', async () => {
       // the page renders its place and the map in one pass: the map mounts before the place is in the document, which
-      // the teleport must wait for (else the switch is lost, and the page stays on its loading state)
+      // the teleport must wait for (else the control is lost, and the page stays on its loading state)
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       const Page = defineComponent({
         setup: () => () =>
@@ -2276,7 +2328,7 @@ describe('C2cMap', () => {
         map.fire('moveend');
         await flushPromises();
 
-        expect(document.querySelector('#map-filter-slot #filter-documents-with-map')).not.toBeNull();
+        expect(document.querySelector('#map-filter-slot .ol-control-use-map-as-filter')).not.toBeNull();
         expect(warn.mock.calls.flat().join(' ')).not.toContain('Failed to locate Teleport target');
         wrapper.unmount();
       } finally {

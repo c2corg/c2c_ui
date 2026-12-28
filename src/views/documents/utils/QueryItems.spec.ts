@@ -1,5 +1,6 @@
 import { flushPromises, shallowMount } from '@vue/test-utils';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createPinia, setActivePinia } from 'pinia';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, type Component } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 
@@ -22,7 +23,7 @@ const OpenMenu = defineComponent({
   },
 });
 
-const mountItems = async (path: string, stubs: Record<string, boolean | Component> = {}) => {
+const mountItems = async (path: string, stubs: Record<string, boolean | Component> = {}, props = {}) => {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -34,12 +35,14 @@ const mountItems = async (path: string, stubs: Record<string, boolean | Componen
   await router.push(path);
 
   const wrapper = shallowMount(QueryItems, {
+    props,
     global: {
       plugins: [router],
       stubs,
       config: {
         globalProperties: {
           $gettext: (text: string) => text,
+          $filters: { uppercaseFirstLetter: (text: string) => text },
           $documentUtils: { getDocumentType: (type: string) => ({ w: 'waypoint', r: 'route', c: 'article' })[type] },
         } as never,
       },
@@ -50,7 +53,52 @@ const mountItems = async (path: string, stubs: Record<string, boolean | Componen
 };
 
 describe('QueryItems', () => {
-  afterEach(() => vi.restoreAllMocks());
+  beforeEach(() => setActivePinia(createPinia()));
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  describe('in the sheets of a phone', () => {
+    const mountPhone = (path: string) => {
+      vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {} }));
+      const sheet = { props: ['open', 'title'], template: '<div v-if="open"><slot /><slot name="footer" /></div>' };
+      return mountItems(path, { BottomSheet: sheet }, { sheetsOnPhone: true, total: 312 });
+    };
+    const button = (wrapper: Awaited<ReturnType<typeof mountItems>>['wrapper'], text: string) =>
+      wrapper.findAll('button').find((element) => element.text().startsWith(text))!;
+
+    it('opens the filters of a category, counts those in use and resets them only', async () => {
+      const { wrapper, router } = await mountPhone('/outings?act=skitouring&qa=great&trat=1.1,3.3&offset=30');
+      expect(button(wrapper, 'General').text()).toBe('General 2');
+
+      await button(wrapper, 'General').trigger('click');
+      expect(wrapper.findAll('.is-filtering')).toHaveLength(2);
+      expect(button(wrapper, 'Show results').text()).toBe('Show results (312)');
+
+      await button(wrapper, 'Reset').trigger('click');
+      await flushPromises();
+      expect(router.currentRoute.value.query).toEqual({ trat: '1.1,3.3' });
+
+      await button(wrapper, 'Show results').trigger('click');
+      expect(wrapper.findAllComponents(QueryItem)).toHaveLength(0);
+
+      // the ratings, hidden without their activity, still filter the list: they can be reset too
+      expect(button(wrapper, 'ratings').text()).toBe('ratings 1');
+      await button(wrapper, 'ratings').trigger('click');
+      await button(wrapper, 'Reset').trigger('click');
+      await flushPromises();
+      expect(router.currentRoute.value.query).toEqual({});
+    });
+
+    it('lets choose an activity where the ratings depend on it', async () => {
+      const { wrapper } = await mountPhone('/outings');
+      await button(wrapper, 'ratings').trigger('click');
+
+      expect(wrapper.text()).toContain('Select an activity to see its filters');
+      expect(wrapper.findAllComponents(QueryItem).map((item) => item.props('field').name)).toEqual(['activities']);
+    });
+  });
 
   it('loads the documents of the association filters once for all the lists', async () => {
     const get = vi

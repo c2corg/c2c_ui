@@ -12,6 +12,9 @@
       <span class="is-hidden-touch">&nbsp;</span>
       <span class="is-hidden-touch" v-translate>Full view</span>
     </button>
+    <span v-else-if="display === 'icon'" class="button is-small">
+      <fa-icon icon="book-open"></fa-icon>
+    </span>
     <span v-else class="dropdown-item">
       <fa-icon icon="book-open"></fa-icon>
       <span v-translate>Full view</span>
