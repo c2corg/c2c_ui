@@ -102,6 +102,11 @@
       "%{n} de fichiers qui ne sont plus sur cet appareil",
       "%{n} fichiers qui ne sont plus sur cet appareil"
     ],
+    "%{n} hidden": [
+      "%{n} masquée",
+      "%{n} masquées",
+      "%{n} masquées"
+    ],
     "%{n} high": [
       "%{n} sûre",
       "%{n} sûres",
