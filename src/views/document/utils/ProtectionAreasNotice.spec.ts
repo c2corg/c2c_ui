@@ -90,7 +90,7 @@ describe('ProtectionAreasNotice', () => {
     expect(wrapper.find('.protection-area-description').text()).toContain('fly over the area above the height it sets');
   });
 
-  it('shows the pictograms of the rules with their names, and marks the area as regulated', () => {
+  it('shows the pictograms of the rules and what one means, and marks the area as regulated', async () => {
     const wrapper = mountNotice(
       [
         area({
@@ -108,10 +108,21 @@ describe('ProtectionAreasNotice', () => {
       { activities: ['hiking'] }
     );
     expect(wrapper.find('.protection-area-header .tag').text()).toBe('Regulated');
-    const rules = wrapper.findAll('.protection-area-rules li');
+    const rules = wrapper.findAll('.protection-area-rule');
     expect(rules[0]!.find('img').attributes('src')).toContain('DOGS-LEASH_111.svg');
-    expect(rules[0]!.text()).toBe('Chiens autorisés, tenus en laisse');
-    expect(rules[0]!.attributes('title')).toContain('even a friendly dog frightens wildlife');
+    expect(rules.map((rule) => rule.attributes('aria-label')).sort()).toEqual([
+      'Chiens autorisés, tenus en laisse',
+      'Escalade réglementée',
+    ]);
+    // the first one from the start, then the one pointed at or tapped
+    const tip = () => wrapper.find('.protection-area-rule-tip').text();
+    expect(tip()).toContain(rules[0]!.attributes('aria-label'));
+    expect(tip()).toContain('even a friendly dog frightens wildlife');
+    await rules[1]!.trigger('mouseenter');
+    expect(tip()).toContain('some routes close while birds nest');
+    expect(rules[1]!.classes()).toContain('is-active');
+    await rules[0]!.trigger('click');
+    expect(tip()).toContain('even a friendly dog frightens wildlife');
     // no pictogram: a sign drawn as the pictograms are, a plane for the flights
     expect(rules[1]!.find('img').exists()).toBe(false);
     expect(rules[1]!.find('.protection-area-rule-fallback').exists()).toBe(true);
@@ -155,8 +166,8 @@ describe('ProtectionAreasNotice', () => {
     const rules = ['PICKING-FORBIDDEN', 'DOGS-LEASH', 'CLIMBING-REGULATED', 'SKI-TOURING-FORBIDDEN'].map(rule);
     const labels = (activities: string[]) =>
       mountNotice([area({ rules })], { activities })
-        .findAll('.protection-area-rules li')
-        .map((rule) => rule.text());
+        .findAll('.protection-area-rule')
+        .map((rule) => rule.attributes('aria-label'));
     expect(labels(['skitouring'])).toEqual([
       'SKI-TOURING-FORBIDDEN',
       'DOGS-LEASH',

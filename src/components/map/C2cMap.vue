@@ -4813,24 +4813,21 @@ watch(protectionSheet, (shown) => {
 });
 
 /**
- * Shows these areas of the page's notice (one, or the parts of one): the map on them, their outline and their card, as
- * after a click on the first. One too large for the zoom where the areas are drawn is seen where the document is.
+ * Shows these areas of the page's notice (one, or the parts of one): their outline and their card, as after a click on
+ * the first. The view stays as it is when it holds the place where the document meets them (the first view does), or
+ * else moves there, without a change of zoom.
  */
 function showProtectionAreas(ids: number[]) {
   const areas = ids.flatMap((id) => biodivAreas.get(id) ?? []);
   if (!map || !areas.length) return;
   protectionAreasVisible.value = true;
   const extent = areas.map((area) => geometryExtent(area.geometry)).reduce(extend, EMPTY);
-  const zoom = map.cameraForBounds(extent, { padding: 40 })?.zoom ?? 0;
-  if (zoom >= PROTECTION_AREAS_MIN_ZOOM) {
-    fitLonLat(extent);
-  } else {
-    const center = meetingPoint(
-      areas.map((area) => area.geometry),
-      documentPoints(props.documents?.[0])
-    ) ?? [(extent[0] + extent[2]) / 2, (extent[1] + extent[3]) / 2];
-    map.easeTo({ center: center as [number, number], zoom: PROTECTION_AREAS_MIN_ZOOM + 1 });
-  }
+  const [lon, lat] = meetingPoint(
+    areas.map((area) => area.geometry),
+    documentPoints(props.documents?.[0])
+  ) ?? [(extent[0] + extent[2]) / 2, (extent[1] + extent[3]) / 2];
+  const [west, south, east, north] = getExtent('EPSG:4326');
+  if (lon! < west || lon! > east || lat! < south || lat! > north) map.easeTo({ center: [lon!, lat!] });
   openProtectionCard(BiodivInformation, { data: JSON.parse(areas[0]!.properties!.biodivData as string) });
   shownAreaCard = protectionSheet.value;
   (map.getSource('protection-shown') as GeoJSONSource | undefined)?.setData({

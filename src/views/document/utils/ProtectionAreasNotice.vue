@@ -52,14 +52,31 @@
         >
           Learn more
         </button>
-        <!-- each regulation with its name; why it exists on hover -->
-        <ul v-if="area.rules.length" class="protection-area-rules">
-          <li v-for="rule of area.rules" :key="rule.code" :title="ruleTip(rule, $gettext)">
-            <img v-if="rulePictogram(rule)" :src="rulePictogram(rule)!" alt="" loading="lazy" />
-            <span v-else class="protection-area-rule-fallback"><fa-icon :icon="ruleFallbackIcon(rule)" /></span>
-            {{ biodivRuleName(rule) }}
-          </li>
-        </ul>
+        <!-- the signs side by side, and under them what one means: the one that matters most to the practice, then the
+             one under the pointer or tapped -->
+        <template v-if="area.rules.length">
+          <ul class="protection-area-rules">
+            <li v-for="rule of area.rules" :key="rule.code">
+              <button
+                type="button"
+                class="protection-area-rule"
+                :class="{ 'is-active': rule === activeRule(area) }"
+                :aria-label="biodivRuleName(rule)"
+                :aria-pressed="rule === activeRule(area)"
+                @mouseenter="activeCodes.set(area.id, rule.code)"
+                @focus="activeCodes.set(area.id, rule.code)"
+                @click="activeCodes.set(area.id, rule.code)"
+              >
+                <img v-if="rulePictogram(rule)" :src="rulePictogram(rule)!" alt="" loading="lazy" />
+                <span v-else class="protection-area-rule-fallback"><fa-icon :icon="ruleFallbackIcon(rule)" /></span>
+              </button>
+            </li>
+          </ul>
+          <p class="protection-area-rule-tip" aria-live="polite">
+            <strong>{{ biodivRuleName(activeRule(area)) }}</strong>
+            <template v-if="ruleTip(activeRule(area), $gettext)"> · {{ ruleTip(activeRule(area), $gettext) }}</template>
+          </p>
+        </template>
         <p class="protection-area-source">
           {{ $gettext(biodivKindOf(area.kind).label) }}
           <template v-if="area.infoUrl">
@@ -90,7 +107,7 @@ import {
   sortRules,
   textExcerpt,
 } from '@/components/map/biodiv-advice';
-import { biodivKindOf, biodivRuleName } from '@/components/map/biodiv-areas';
+import { biodivKindOf, biodivRuleName, type BiodivRule } from '@/components/map/biodiv-areas';
 import type { CrossedArea } from '@/components/map/protection-crossing';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { formatDistance } from '@/js/length-format';
@@ -187,6 +204,10 @@ const shownText = (area: ShownArea) => {
   const text = areaText(area, $gettext);
   return (isShortened(area) && textExcerpt(text)) || text;
 };
+// the code of the sign whose meaning is shown, by the id of the area
+const activeCodes = reactive(new Map<number, string>());
+const activeRule = (area: ShownArea): BiodivRule =>
+  area.rules.find(({ code }) => code === activeCodes.get(area.id)) ?? area.rules[0]!;
 // a route or an outing without a track
 const unknownRelation = computed(() => !isPlace.value && shownAreas.value.some((area) => area.distance === null));
 
@@ -458,27 +479,44 @@ details[open] > summary .protection-area-mini-rules {
   overflow-wrap: anywhere; /* the address of a decree, longer than the line of a phone */
 }
 
-/* the regulations, a sign and its name each, side by side where there is room */
+/* the signs of the regulations, as the parks have them (a yellow sign on a green square) */
 .protection-area-rules {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
-  gap: 0.375rem 1rem;
-  margin: 0.5rem 0;
-  font-size: 0.875rem;
-}
-
-.protection-area-rules li {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
-  align-items: center;
+  margin: 0.5rem 0;
 }
 
-.protection-area-rules img,
-.protection-area-rules .protection-area-rule-fallback {
-  flex: none;
-  width: 2rem;
-  height: 2rem;
+.protection-area-rule {
+  display: block;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border: 0;
   border-radius: 4px;
+  background: none;
+  cursor: help;
+}
+
+.protection-area-rule img,
+.protection-area-rule .protection-area-rule-fallback {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  border-radius: 4px;
+  font-size: 1.25rem;
+}
+
+.protection-area-rule:focus-visible,
+.protection-area-rule.is-active {
+  outline: 2px solid var(--c2c-primary);
+  outline-offset: 2px;
+}
+
+/* room for two lines: the page does not move from a sign to the next */
+.protection-area-rule-tip {
+  min-height: 3em;
+  font-size: 0.875rem;
 }
 
 /* the colours of the pictograms of Biodiv'Sports */
