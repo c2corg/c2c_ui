@@ -188,6 +188,20 @@ describe('SnowStationsView', () => {
     expect(router.currentRoute.value.query.open).toBe('none');
   });
 
+  it('opens the massif of its link and scrolls to it, keeping the hash when another is opened', async () => {
+    answer();
+    const scroll = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
+    const { wrapper, router } = await mountView('/snow-stations#FR-07');
+    expect(rows(wrapper)).toEqual(['PORTE']);
+    expect(scroll).toHaveBeenCalledTimes(1);
+
+    await wrapper.find('[data-massif="FR-03"] .st-massif-toggle').trigger('click');
+    await flushPromises();
+    expect(rows(wrapper)).toEqual(['PORTE', 'TOUR']);
+    expect(router.currentRoute.value.hash).toBe('#FR-07');
+    expect(scroll).toHaveBeenCalledTimes(1);
+  });
+
   it('opens what a search, the starred massifs or near me find', async () => {
     getPreferences('Conditions').set('stars', ['FR-07']);
     vi.mocked(getPosition).mockResolvedValue({ longitude: 5.7, latitude: 45.2 } as GeolocationCoordinates);

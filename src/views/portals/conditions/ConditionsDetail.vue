@@ -103,37 +103,13 @@
         </button>
       </div>
 
-      <section v-if="stationList && stationsShown" class="stations" data-test="stations">
-        <h3 class="title is-6 mb-2">{{ $gettext('Weather stations') }}</h3>
-        <loading-animation v-if="stationList.loading.value" small />
-        <p v-else-if="stationList.failed.value" role="alert">
-          {{ $gettext('The weather stations are not available for now.') }}
-          <button type="button" class="button is-small ml-2" @click="stationList.load">
-            {{ $gettext('Retry') }}
-          </button>
-        </p>
-        <template v-else-if="massifs.length">
-          <weather-station-table :massifs="massifs" />
-          <button
-            v-if="hiddenStations"
-            type="button"
-            class="button is-small mt-2"
-            data-test="more-stations"
-            @click="allStations = true"
-          >
-            {{ $gettext('Show more') }} ({{ hiddenStations }})
-          </button>
-        </template>
-        <p v-else-if="stationList.stations.value" class="muted">
-          {{ $gettext('No weather station in this massif.') }}
-        </p>
-      </section>
+      <region-stations class="stations" :region-id="row.id" :now="now" />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, inject, onBeforeUnmount, onMounted, ref, shallowRef, watch, type PropType } from 'vue';
+import { computed, onBeforeUnmount, ref, shallowRef, watch, type PropType } from 'vue';
 
 import BulletinLink from './BulletinLink.vue';
 import RecentOutings from './RecentOutings.vue';
@@ -141,10 +117,7 @@ import StarButton from './StarButton.vue';
 import type { Group } from './conditions';
 import { range, shortDay, trendLabel } from './conditions-format';
 
-import WeatherStationTable from '@/components/weather-stations/WeatherStationTable.vue';
-import { massifsOf, regionHolds, type ListedStation } from '@/components/weather-stations/station-table';
-import { weatherStationList } from '@/components/weather-stations/use-weather-stations';
-import { isStale } from '@/components/weather-stations/weather-stations';
+import RegionStations from '@/components/weather-stations/RegionStations.vue';
 import BulletinDetail from '@/components/yeti/BulletinDetail.vue';
 import { problemLabel } from '@/components/yeti/avalanche-bulletin';
 import type { SelectedBulletin } from '@/components/yeti/yetix-types';
@@ -179,54 +152,6 @@ const row = computed(() => {
 const selected = computed<SelectedBulletin | null>(() =>
   row.value ? { regionId: row.value.id, name: row.value.name } : null
 );
-
-// --- the weather stations of the massif: the list of all of them, asked for when a row is first unfolded
-
-const stationList = inject(weatherStationList, undefined);
-onMounted(() => stationList?.load());
-
-// an API without the regions of the stations: nothing to show for a massif
-const stationsShown = computed(() => {
-  const stations = stationList?.stations.value;
-  return !stations?.length || stations.some((station) => station.region);
-});
-
-// the bulletin is what matters here: a few stations only until asked, those with a current snow depth first
-const STATIONS_SHOWN = 5;
-const allStations = ref(false);
-watch(
-  () => row.value?.id,
-  () => (allStations.value = false)
-);
-
-const massifStations = computed(() => {
-  const id = row.value?.id;
-  return (stationList?.stations.value ?? []).filter((station) => id && regionHolds(id, station.region));
-});
-
-const hiddenStations = computed(() =>
-  allStations.value ? 0 : Math.max(0, massifStations.value.length - STATIONS_SHOWN)
-);
-
-const massifs = computed(() => {
-  const id = row.value?.id;
-  let found = massifStations.value;
-  if (!found.length) return [];
-  if (hiddenStations.value) {
-    const rank = (station: ListedStation) => {
-      const depth = station.latest?.snow_depth;
-      return !depth ? 2 : isStale(depth.time, station, props.now) ? 1 : 0;
-    };
-    found = [...found]
-      .sort((a, b) => rank(a) - rank(b) || (b.elevation ?? -Infinity) - (a.elevation ?? -Infinity))
-      .slice(0, STATIONS_SHOWN);
-  }
-  // one table without heading: the stations of the micro-regions of the region together
-  return massifsOf(
-    found.map((station) => ({ ...station, region: id })),
-    { names: new Map(), countryName: (code) => code, otherName: (name) => name, starred: new Set() }
-  );
-});
 
 const meters = (value: number | null) => (value === null ? $gettext('Not provided') : `${value} m`);
 
