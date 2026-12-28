@@ -44,6 +44,7 @@ describe('WaypointEditionView', () => {
     const container = wrapper.findComponent({ name: 'EditionContainer' });
     const { access } = wrapper.findComponent({ name: 'AccessPanel' }).props() as { access: AccessSuggestions };
 
+    expect(wrapper.findComponent({ name: 'AccessPanel' }).props('documentSaving')).toBe(false);
     access.savingCreation.value = true;
     await nextTick();
     expect(container.props('isLoading')).toBe(true);

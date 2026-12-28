@@ -97,6 +97,21 @@ describe('AccessCreation', () => {
     expect(wrapper.emitted('update:saving')).toEqual([[true], [false]]);
   });
 
+  it('creates nothing while the document is being saved', async () => {
+    api.create.mockReturnValue(new ApiData(Promise.resolve({ data: { document_id: 9 } } as never)));
+    const { wrapper, document, create } = await open(track);
+    document.locales![0].title = 'Parcheggio';
+    await wrapper.setProps({ blocked: true });
+    await create();
+    expect(wrapper.find('.create').attributes('disabled')).toBeDefined();
+    expect(api.create).not.toHaveBeenCalled();
+
+    // refused by the API: the form goes on
+    await wrapper.setProps({ blocked: false });
+    await create();
+    expect(api.create).toHaveBeenCalledOnce();
+  });
+
   it('asks for the place, the name and the elevation, without marking the fields of the form around', async () => {
     const { wrapper, document, field, create } = await open();
     // the point of a route without track is not the one of its access

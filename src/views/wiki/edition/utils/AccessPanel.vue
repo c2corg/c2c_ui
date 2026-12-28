@@ -139,6 +139,7 @@
         v-if="creating"
         v-model:saving="savingCreation"
         :reached="document"
+        :blocked="documentSaving"
         @created="onCreated"
         @cancel="creating = false"
       />
@@ -182,7 +183,12 @@ import { nextUid } from '@/js/uid';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 import { useAppSettingsStore } from '@/stores/app-settings';
 
-const props = defineProps<{ access: AccessSuggestions; document: C2cDocument }>();
+const props = defineProps<{
+  access: AccessSuggestions;
+  document: C2cDocument;
+  /** The document is being saved: an access linked meanwhile would not be in it */
+  documentSaving?: boolean;
+}>();
 
 const { $gettext } = useGlobalProperties();
 

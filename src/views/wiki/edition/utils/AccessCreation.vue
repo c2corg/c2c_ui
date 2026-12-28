@@ -24,7 +24,13 @@
 
     <p class="intro">{{ $gettext('The access is published right away, even if you do not save this page.') }}</p>
     <div class="actions">
-      <button type="button" class="button is-primary create" :class="{ 'is-loading': saving }" @click="create">
+      <button
+        type="button"
+        class="button is-primary create"
+        :class="{ 'is-loading': saving }"
+        :disabled="blocked"
+        @click="create"
+      >
         {{ $gettext('Create and link') }}
       </button>
       <button type="button" class="button cancel" :disabled="saving" @click="$emit('cancel')">
@@ -59,6 +65,8 @@ import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 const props = defineProps<{
   /** The document that lacks an access */
   reached: C2cDocument;
+  /** Not now: the document is being saved, without the access */
+  blocked?: boolean;
 }>();
 const emit = defineEmits<{ created: [access: C2cDocument]; cancel: [] }>();
 
@@ -163,7 +171,7 @@ function isValid() {
 }
 
 function create() {
-  if (saving.value || !isValid()) {
+  if (saving.value || props.blocked || !isValid()) {
     return;
   }
   saving.value = true;

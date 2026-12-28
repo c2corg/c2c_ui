@@ -34,7 +34,7 @@
         <map-input-row :document="document" geom-detail-editable ref="map" />
 
         <associations-input-row :document="document" :field="fields.waypoints" />
-        <access-panel v-if="access.shown.value" :access="access" :document="document" />
+        <access-panel v-if="access.shown.value" :access="access" :document="document" :document-saving="saving" />
         <associations-input-row :document="document" :field="fields.routes" />
         <associations-input-row :document="document" :field="fields.articles" />
         <associations-input-row :document="document" :field="fields.books" />
