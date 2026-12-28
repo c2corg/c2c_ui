@@ -1,6 +1,6 @@
 ---
 name: i18n-translate
-description: Find the UI messages without translation for a language, recover lost translations from git, translate the rest, then push them to Transifex, whose sync brings them back into src/translations/<lang>.json (never committed by hand). Use when translations were erased by an "Update translations from transifex" PR, when new messages need translations, or when asked to fill/push missing translations.
+description: Find the UI messages without translation for a language, recover lost translations from git, translate the rest, then push them to Transifex, whose sync brings them back into src/translations/<lang>.json (never committed by hand). Use for every pull request that adds or changes messages, when translations were erased by an "Update translations from transifex" PR, when new messages need translations, or when asked to fill/push missing translations.
 ---
 
 # Missing translations → Transifex
@@ -12,6 +12,24 @@ CI job, once merged on `master`: only messages used on `master` can get translat
 
 Tools: `node tools/i18n.ts` (see its header) and the Transifex MCP server (`https://mcp.transifex.ai/mcp`, OAuth).
 Work files go in `/tmp/c2c-i18n/`, never in the repository. Below, `<lang>` is a Transifex language code (`fr`, `de`...).
+
+## With a pull request
+
+Do it for every pull request that adds or changes messages, in `fr`, `de`, `it` and `es`. It does not block opening the
+pull request.
+
+1. **Before the merge, if possible**: steps 2 (without `--transifex`: it does not know the new messages yet) and 3, for
+   the messages of the branch only. Post the `.po` files of step 5 in a comment of the pull request, one code block per
+   language, so that anyone can upload them. Tick "Translations written".
+2. **After the merge, before the release**: once the `push-i18n` job of `master` has succeeded, check that the messages
+   did not change since, then do steps 1, 2 and 5. Run the `retrieve-i18n` workflow
+   (`gh workflow run retrieve-i18n.yml`) and give the user its pull request to merge. Once it is merged, tick
+   "Translations uploaded".
+
+Never upload the source messages of a branch: they would replace those of `master`.
+
+If the Transifex tools are missing or refuse the access, ask the user to connect the Transifex MCP server, or to be
+given access to the project. Meanwhile, do the first part, which needs no access, and leave the second box unticked.
 
 ## 1. Download the current translations
 
