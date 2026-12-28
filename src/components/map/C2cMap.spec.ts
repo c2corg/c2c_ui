@@ -182,6 +182,53 @@ describe('C2cMap', () => {
     wrapper.unmount();
   });
 
+  describe('fits an outing', () => {
+    // about 7.8 km of track, on a route whose summit is about 78 km away
+    const outing = (figures: Record<string, unknown>) => ({
+      document_id: 2,
+      type: 'o',
+      geometry: { geom: point(6.8, 45.9), geom_detail: line([6.8, 45.9], [6.9, 45.91]) },
+      associations: { route_waypoints: [waypoint(3, 'summit', 7.8)] },
+      ...figures,
+    });
+    // of the last extent the map was fitted to
+    const east = (map: FakeMap) => (map.cameras.findLast(({ bounds }) => bounds)!.bounds as number[])[2];
+    const open3d = async (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) => {
+      await wrapper.find('.ol-control-3d button').trigger('click');
+      await flushPromises();
+    };
+
+    it('on its track when it covers the outing, in 2D and in 3D, the waypoints of its routes still drawn', async () => {
+      const { wrapper, map } = await mountMap({ documents: [outing({ length_total: 8000 })], show3d: true });
+      expect(east(map)).toBeCloseTo(6.9, 6);
+      expect(drawnKeys(map)).toContain('waypoints:w:3:point');
+
+      await open3d(wrapper);
+      expect(east(map)).toBeCloseTo(6.9, 6);
+      wrapper.unmount();
+    });
+
+    it('with the waypoints of its routes when the track is a part of it, or when nothing tells', async () => {
+      for (const figures of [{ length_total: 20000 }, {}]) {
+        const { wrapper, map } = await mountMap({ documents: [outing(figures)], show3d: true });
+        expect(east(map)).toBeCloseTo(7.8, 6);
+
+        await open3d(wrapper);
+        expect(east(map)).toBeCloseTo(7.8, 6);
+        wrapper.unmount();
+      }
+    });
+
+    it('with the waypoints of its routes in the editor', async () => {
+      const { wrapper, map } = await mountMap({
+        documents: [outing({ length_total: 8000 })],
+        edit: { geometry: { point: null, lines: [] }, pointEditable: false, linesEditable: true, key: 'new' },
+      });
+      expect(east(map)).toBeCloseTo(7.8, 6);
+      wrapper.unmount();
+    });
+  });
+
   it('draws the two versions of the diff: the old one in red under the new one in green', async () => {
     const version = (lon: number) => ({
       ...route,
