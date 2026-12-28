@@ -10,35 +10,28 @@
       <!-- one area: unfolded when the document is in it or almost, a line when it is only close -->
       <component :is="folded ? 'details' : 'div'" v-for="area of sortedAreas" :key="area.id" class="protection-area">
         <component :is="folded ? 'summary' : 'p'" class="protection-area-header">
-          <span
-            v-if="isRegulatedArea(area.kind, area.rules)"
-            class="tag is-danger"
-            :title="$gettext('Rules set by law: they must be followed')"
-            v-translate
-            >Regulated</span
-          >
-          <span v-else class="tag is-info" :title="$gettext('Advice to protect wildlife')" v-translate
-            >Recommended</span
-          >
           <strong>{{ area.title }}</strong>
           <span v-if="relationLabel(area)" class="protection-area-relation">· {{ relationLabel(area) }}</span>
           <span v-if="periodLabel(area.period)" class="protection-area-period">
-            · {{ periodLabel(area.period) }}
-            <span v-if="inForce(area.period)" class="tag is-warning">{{ inForceTag }}</span>
+            ·
+            <strong v-if="inForce(area.period)" :title="inForceTitle">{{ periodLabel(area.period) }}</strong>
+            <template v-else>{{ periodLabel(area.period) }}</template>
           </span>
           <!-- not heard by the page: the map closes its card at a click outside it -->
           <button type="button" class="protection-area-show" @click.stop="$emit('show-on-map', area.ids)">
             <fa-icon icon="map-marker-alt" />
             <span v-translate>Show on the map</span>
           </button>
-          <!-- folded: its signs in small -->
-          <span v-if="folded && area.rules.length" class="protection-area-mini-rules" aria-hidden="true">
-            <template v-for="rule of area.rules" :key="rule.code">
-              <img v-if="rulePictogram(rule)" :src="rulePictogram(rule)!" alt="" loading="lazy" />
-              <span v-else class="protection-area-rule-fallback"><fa-icon :icon="ruleFallbackIcon(rule)" /></span>
-            </template>
-          </span>
         </component>
+        <p class="protection-area-status">
+          <span
+            v-if="isRegulatedArea(area.kind, area.rules)"
+            :title="$gettext('Rules set by law: they must be followed')"
+            v-translate
+            >Regulated area</span
+          >
+          <span v-else :title="$gettext('Advice to protect wildlife')" v-translate>Recommended area</span>
+        </p>
         <!-- all there is to know once a line is unfolded; an area unfolded from the start only begins a long text -->
         <p v-for="(paragraph, i) of shownText(area)" :key="i" class="protection-area-description">
           {{ paragraph }}
@@ -110,7 +103,6 @@ import {
 import { biodivKindOf, biodivRuleName, type BiodivRule } from '@/components/map/biodiv-areas';
 import type { CrossedArea } from '@/components/map/protection-crossing';
 import { useGlobalProperties } from '@/js/composables/global-properties';
-import { formatDistance } from '@/js/length-format';
 
 const props = defineProps({
   // the type of the document: a route or an outing crosses the areas, a waypoint, an image or an incident is in them;
@@ -211,18 +203,24 @@ const activeRule = (area: ShownArea): BiodivRule =>
 // a route or an outing without a track
 const unknownRelation = computed(() => !isPlace.value && shownAreas.value.some((area) => area.distance === null));
 
-// "crossed", "less than 20 m away", "40 m away"; null when it is not known, or in the sentence already
+// how close the document is: in the area, right beside it (or in it for less than the accuracy of the GPS), or near it
+const CROSSED = 0;
+const VERY_CLOSE = 1;
+const CLOSE = 2;
+const closeness = (area: ShownArea) => {
+  if (isIn(area)) return CROSSED;
+  return area.distance !== null && area.distance < TRACK_ACCURACY ? VERY_CLOSE : CLOSE;
+};
+
+// "very close", "close"; null for an area the document is in (the summary counts them) or when it is not known
 function relationLabel(area: ShownArea): string | null {
-  if (isIn(area)) {
-    return area.crossed ? $gettext('crossed', 'sensitive area') : null;
-  }
-  if (area.distance === null) return null;
-  return area.distance < TRACK_ACCURACY
-    ? $gettext('less than %{distance} away', { distance: formatDistance(TRACK_ACCURACY, $language.current) })
-    : $gettext('%{distance} away', { distance: formatDistance(area.distance, $language.current) });
+  if (isIn(area) || area.distance === null) return null;
+  return closeness(area) === VERY_CLOSE
+    ? $gettext('very close', 'sensitive area')
+    : $gettext('close', 'sensitive area');
 }
 
-// one area: where the document is; several: how many crossed and how many nearby
+// one area: where the document is; several: how many it crosses and how many are around it
 const intro = computed(() => {
   const count = shownAreas.value.length;
   const inside = shownAreas.value.filter(isIn).length;
@@ -250,51 +248,32 @@ const intro = computed(() => {
         return $gettext('This place is in a sensitive area:');
     }
   }
-  const label = inside ? countLabel(inside) : nearbyLabel(count);
-  return inside && inside < count ? `${label} · ${$ngettext('%{n} nearby', '%{n} nearby', count - inside)}` : label;
+  const counts = [CROSSED, VERY_CLOSE, CLOSE].map(
+    (level) => shownAreas.value.filter((area) => closeness(area) === level).length
+  );
+  const parts = [
+    isPlace.value
+      ? $ngettext('%{n} at this very place', '%{n} at this very place', counts[CROSSED]!)
+      : $ngettext('%{n} crossed', '%{n} crossed', counts[CROSSED]!),
+    $ngettext('%{n} very close', '%{n} very close', counts[VERY_CLOSE]!),
+    $ngettext('%{n} close', '%{n} close', counts[CLOSE]!),
+  ].filter((_, level) => counts[level]);
+  // Intl wants zh-CN, the UI language is zh_CN
+  const locale = $language.current.replace('_', '-');
+  return `${countLabel(count)} ${new Intl.ListFormat(locale, { type: 'conjunction' }).format(parts)}`;
 });
 
-// "This route crosses 3 sensitive areas"
+// "3 areas concerned by this route:"
 function countLabel(count: number): string {
   switch (props.documentType) {
     case 'r':
-      return $ngettext('This route crosses %{n} sensitive area', 'This route crosses %{n} sensitive areas', count);
+      return $ngettext('%{n} area concerned by this route:', '%{n} areas concerned by this route:', count);
     case 'o':
-      return $ngettext('This outing crosses %{n} sensitive area', 'This outing crosses %{n} sensitive areas', count);
+      return $ngettext('%{n} area concerned by this outing:', '%{n} areas concerned by this outing:', count);
     case 'w':
-      return $ngettext('This waypoint is in %{n} sensitive area', 'This waypoint is in %{n} sensitive areas', count);
+      return $ngettext('%{n} area concerned by this waypoint:', '%{n} areas concerned by this waypoint:', count);
     default:
-      return $ngettext('This place is in %{n} sensitive area', 'This place is in %{n} sensitive areas', count);
-  }
-}
-
-// "This route passes close to 3 sensitive areas"
-function nearbyLabel(count: number): string {
-  switch (props.documentType) {
-    case 'r':
-      return $ngettext(
-        'This route passes close to %{n} sensitive area',
-        'This route passes close to %{n} sensitive areas',
-        count
-      );
-    case 'o':
-      return $ngettext(
-        'This outing passes close to %{n} sensitive area',
-        'This outing passes close to %{n} sensitive areas',
-        count
-      );
-    case 'w':
-      return $ngettext(
-        'This waypoint is close to %{n} sensitive area',
-        'This waypoint is close to %{n} sensitive areas',
-        count
-      );
-    default:
-      return $ngettext(
-        'This place is close to %{n} sensitive area',
-        'This place is close to %{n} sensitive areas',
-        count
-      );
+      return $ngettext('%{n} area concerned by this place:', '%{n} areas concerned by this place:', count);
   }
 }
 
@@ -310,13 +289,13 @@ const genericLabel = computed(() => {
   }
 });
 
-// those the document is in first, then those in force, then those set by law
+// those the document is in first, then the closest, then those in force, then those set by law
 const sortedAreas = computed(() =>
   shownAreas.value
     .map((area, index) => ({ area, index }))
     .sort(
       (a, b) =>
-        Number(isIn(b.area)) - Number(isIn(a.area)) ||
+        closeness(a.area) - closeness(b.area) ||
         Number(inForce(b.area.period)) - Number(inForce(a.area.period)) ||
         Number(isRegulatedArea(b.area.kind, b.area.rules)) - Number(isRegulatedArea(a.area.kind, a.area.rules)) ||
         a.index - b.index
@@ -356,7 +335,8 @@ const months = computed(() => {
   const end = Math.max(start, props.dateEnd ? monthOf(props.dateEnd) : start);
   return Array.from({ length: Math.min(end - start + 1, 12) }, (_, i) => (start + i) % 12);
 });
-const inForceTag = computed(() => (props.dateStart ? $gettext('in force that month') : $gettext('now')));
+// the period is in bold then, and says why
+const inForceTitle = computed(() => (props.dateStart ? $gettext('in force that month') : $gettext('now')));
 
 // does the area apply then?
 const inForce = (period: boolean[] | null) => months.value.some((month) => period?.[month]);
@@ -366,6 +346,11 @@ const inForce = (period: boolean[] | null) => months.value.some((month) => perio
 .protection-area-info {
   overflow: hidden;
   margin-bottom: 1.5rem;
+}
+
+/* bluer than a notification of the site, almost white (the dark theme has its own) */
+html:not([data-theme='dark']) .protection-area-info {
+  background-color: #e3eefa;
 }
 
 .protection-area-info a:not(.button) {
@@ -397,7 +382,7 @@ const inForce = (period: boolean[] | null) => months.value.some((month) => perio
   align-items: center;
 }
 
-/* folded, a line: the marker of the details before the tag */
+/* folded, a line: the marker of the details before the name */
 summary.protection-area-header {
   cursor: pointer;
   list-style: none;
@@ -448,30 +433,17 @@ details.protection-area[open] > summary.protection-area-header {
   outline-offset: 2px;
 }
 
-/* its signs in small, at the end of the line */
-.protection-area-mini-rules {
-  display: inline-flex;
-  gap: 0.25rem;
-  margin-left: auto;
-}
-
-.protection-area-mini-rules img,
-.protection-area-mini-rules .protection-area-rule-fallback {
-  width: 1.5rem;
-  height: 1.5rem;
-  border-radius: 3px;
-  font-size: 0.8rem;
-}
-
-details[open] > summary .protection-area-mini-rules {
-  display: none;
-}
-
 .protection-area-period,
 .protection-area-relation,
 .protection-area-no-track,
 .protection-area-source {
   font-size: 0.875rem;
+}
+
+.protection-area-status {
+  margin: 0.375rem 0;
+  font-size: 0.875rem;
+  font-style: italic;
 }
 
 .protection-area-description {

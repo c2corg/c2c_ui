@@ -3143,6 +3143,25 @@ describe('C2cMap', () => {
       wrapper.unmount();
     });
 
+    it('are brought on the screen in 3D, where the extent holds places beside it', async () => {
+      fetchData.mockResolvedValue({ data: { results: [area(1)] } } as never);
+      const { wrapper, map } = await mountMap({ checkProtectionAreas: true, documents: [route], show3d: true });
+      await moveTo(map, viewAround(6.8, 45.9, 3000));
+      await wrapper.find('.ol-control-3d button').trigger('click');
+      await flushPromises();
+      Object.defineProperties(map.getContainer(), { clientWidth: { value: 600 }, clientHeight: { value: 400 } });
+      const vm = wrapper.vm as unknown as { showProtectionAreas: (ids: number[]) => void };
+      const place = vi.spyOn(map, 'project').mockReturnValue({ x: 300, y: 200 });
+      const moves = map.cameras.length;
+      vm.showProtectionAreas([1]);
+      expect(map.cameras).toHaveLength(moves);
+      place.mockReturnValue({ x: -50, y: 200 });
+      vm.showProtectionAreas([1]);
+      expect(map.cameras).toHaveLength(moves + 1);
+      expect((map.cameras.at(-1) as { center: number[] }).center[0]).toBeCloseTo(6.8);
+      wrapper.unmount();
+    });
+
     it('hidden, are loaded once to tell the page about those of its view', async () => {
       fetchData.mockResolvedValue({ data: { results: [area(1)] } } as never);
       const { wrapper, map } = await mountMap({ checkProtectionAreas: true });

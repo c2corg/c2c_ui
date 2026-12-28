@@ -189,9 +189,19 @@ describe('meetingPoint', () => {
       [6.004, 45.005],
       [6.006, 45.005],
     ];
-    expect(meetingPoint([square], [far!, near!, a!, b!, c!])).toBe(b);
-    expect(meetingPoint([square], [far!, near!])).toBe(near);
-    expect(meetingPoint([square], [far!])).toBeNull();
+    expect(meetingPoint([square], [[far!], [near!], [a!], [b!], [c!]])).toBe(b);
+    expect(meetingPoint([square], [[far!], [near!]])).toBe(near);
+    expect(meetingPoint([square], [[far!]])).toBeNull();
+  });
+
+  it('is on the track that crosses the area between two of its points', () => {
+    const track = [
+      [5.98, 45.002],
+      [6.03, 45.002],
+    ];
+    const [lon, lat] = meetingPoint([square], [track])!;
+    expect(lon).toBeCloseTo(6.005, 2);
+    expect(lat).toBeCloseTo(45.002);
   });
 });
 

@@ -42,6 +42,9 @@ const MAX_TRACK_POINTS = 2000;
 const MIN_TRACK_POINTS = 3;
 const MIN_TRACK_METRES = 100;
 
+// the points of a line looked at to find where it meets an area are at most this far apart, in metres
+const MEETING_STEP = 50;
+
 const EARTH_RADIUS = 6371008.8;
 
 // is a point inside a ring (the ray casting test, in longitude and latitude)?
@@ -251,17 +254,32 @@ export function pointsDistance(geometry: Geometry, points: Position[]): number {
   return distance;
 }
 
+// the line with points added, at most MEETING_STEP metres apart
+function densified(line: Position[]): Position[] {
+  return line.flatMap((point, i) => {
+    const next = line[i + 1];
+    if (!next) return [point];
+    const count = Math.ceil(segmentDistance(point, next, next) / MEETING_STEP) || 1;
+    const at = (k: number, axis: 0 | 1) => point[axis]! + ((next[axis]! - point[axis]!) * k) / count;
+    return [point, ...Array.from({ length: count - 1 }, (_, k) => [at(k + 1, 0), at(k + 1, 1)])];
+  });
+}
+
 /**
- * Where a document meets areas: the middle one of its points in them, or else the first one close to them. Null when
- * none is.
+ * Where a document (its lines, a point being a line of one) meets areas: the middle one of its points in them, or else
+ * the first one close to them. Null when none is.
  */
-export function meetingPoint(geometries: Geometry[], points: Position[]): Position | null {
+export function meetingPoint(geometries: Geometry[], lines: Position[][]): Position | null {
+  // the points of a drawn track may be far apart, on both sides of an area
+  const points = lines.flatMap(densified);
   const parts = geometries.flatMap(polygons);
   const inside = points.filter((point) =>
     parts.some(([outer, ...holes]) => inRing(point, outer!) && !holes.some((hole) => inRing(point, hole)))
   );
   if (inside.length) return inside[Math.floor(inside.length / 2)]!;
-  return points.find((point) => parts.some((polygon) => nearPolygon(point, polygon, NEAR_METRES))) ?? null;
+  return (
+    points.find((point) => parts.some((polygon) => nearPolygon(point, polygon, NEAR_METRES + MEETING_STEP))) ?? null
+  );
 }
 
 // the lines of a geometry of the API (EPSG:3857, as JSON), in longitude and latitude; a point is a line of one

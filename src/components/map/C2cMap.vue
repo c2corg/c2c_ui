@@ -4812,6 +4812,17 @@ watch(protectionSheet, (shown) => {
   (map?.getSource('protection-shown') as GeoJSONSource | undefined)?.setData(EMPTY_COLLECTION);
 });
 
+// is a place (longitude, latitude) on the screen? The extent alone holds, in 3D, places beside it; the screen alone, the
+// ones behind the camera
+function isInView([lon, lat]: [number, number]): boolean {
+  const [west, south, east, north] = getExtent('EPSG:4326');
+  if (lon < west || lon > east || lat < south || lat > north) return false;
+  if (!is3d.value) return true;
+  const { x, y } = map!.project([lon, lat]);
+  const { clientWidth, clientHeight } = map!.getContainer();
+  return x >= 0 && x <= clientWidth && y >= 0 && y <= clientHeight;
+}
+
 /**
  * Shows these areas of the page's notice (one, or the parts of one): their outline and their card, as after a click on
  * the first. The view stays as it is when it holds the place where the document meets them (the first view does), or
@@ -4822,12 +4833,12 @@ function showProtectionAreas(ids: number[]) {
   if (!map || !areas.length) return;
   protectionAreasVisible.value = true;
   const extent = areas.map((area) => geometryExtent(area.geometry)).reduce(extend, EMPTY);
+  const shownDocument = props.documents?.[0];
   const [lon, lat] = meetingPoint(
     areas.map((area) => area.geometry),
-    documentPoints(props.documents?.[0])
+    documentTrack(shownDocument) ?? documentPoints(shownDocument).map((point) => [point])
   ) ?? [(extent[0] + extent[2]) / 2, (extent[1] + extent[3]) / 2];
-  const [west, south, east, north] = getExtent('EPSG:4326');
-  if (lon! < west || lon! > east || lat! < south || lat! > north) map.easeTo({ center: [lon!, lat!] });
+  if (!isInView([lon!, lat!])) map.easeTo({ center: [lon!, lat!] });
   openProtectionCard(BiodivInformation, { data: JSON.parse(areas[0]!.properties!.biodivData as string) });
   shownAreaCard = protectionSheet.value;
   (map.getSource('protection-shown') as GeoJSONSource | undefined)?.setData({
