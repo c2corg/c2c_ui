@@ -63,20 +63,26 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { computed, inject, nextTick, onMounted, ref, watch } from 'vue';
+import { routeLocationKey } from 'vue-router';
 
 import NearbyStopsSection from './NearbyStopsSection.vue';
 import PlanATripSection from './PlanATripSection/PlanATripSection.vue';
 
 import { documentProperty, useDocumentType } from '@/js/properties';
-import { parseTripQuery, TRIP_QUERY_KEY } from '@/js/trip-prefill';
+import { checkOfTrip, parseTripQuery, TRIP_QUERY_KEY } from '@/js/trip-prefill';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
 const props = defineProps({ ...documentProperty });
 // a trip to plan at once, given by the url: the journey a check of Itinévert found (CardItinevertJourney.vue)
-const route = useRoute();
-const prefill = computed(() => parseTripQuery(route.query[TRIP_QUERY_KEY]));
+// the route of the page, if any (none where the box is shown alone)
+const route = inject(routeLocationKey, null);
+const prefill = computed(() => {
+  const trip = parseTripQuery(route?.query[TRIP_QUERY_KEY]);
+  // the journeys the check found, kept by the navigation (a reload too, not a shared link)
+  const check = checkOfTrip(window.history.state, trip);
+  return trip && check ? { ...trip, check } : trip;
+});
 
 defineEmits(['has-protection-area', 'highlight-document']);
 

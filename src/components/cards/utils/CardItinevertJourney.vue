@@ -49,7 +49,7 @@ import { useGlobalProperties } from '@/js/composables/global-properties';
 import { useItinevertSearch } from '@/js/composables/itinevert-search';
 import { checkSteps, type JourneyStep } from '@/js/itinevert-journey';
 import { formatMinutes } from '@/js/itinevert-search';
-import { tripQueryValue, TRIP_QUERY_KEY } from '@/js/trip-prefill';
+import { tripQueryValue, TRIP_QUERY_KEY, TRIP_STATE_KEY } from '@/js/trip-prefill';
 
 const props = defineProps<{ documentId?: number }>();
 
@@ -109,6 +109,8 @@ function openTrip() {
       }),
     },
     hash: '#public-transport',
+    // the journeys found: the planner shows them, without asking them again (a copy: the state is cloned)
+    state: { [TRIP_STATE_KEY]: JSON.parse(JSON.stringify(check)) as never },
   });
 }
 </script>

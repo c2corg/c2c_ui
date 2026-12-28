@@ -194,7 +194,7 @@ import { useGlobalProperties } from '@/js/composables/global-properties';
 import { fromLonLat, toLonLat } from '@/js/geo/projection';
 import planATripUtils, { type Section } from '@/js/plan-a-trip-utils';
 import { documentProperty, useDocumentType } from '@/js/properties';
-import { timeInputValue, type TripPrefill } from '@/js/trip-prefill';
+import { navitiaJourney, timeInputValue, type TripPrefill } from '@/js/trip-prefill';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 import { hasWinterActivity } from '@/js/winter-activities';
 
@@ -415,22 +415,53 @@ loadReachableWaypoints().then(() => {
 });
 
 /**
- * The trip of the url, computed at once: from the address of the search of Itinévert (rounded, so named as such), on
- * its date, leaving after the departure of the journey found, to its access waypoint. The user changes it from there.
+ * The trip of the url: from the address of the search of Itinévert (rounded, so named as such), on its date, leaving
+ * after the departure of the journey found, to its access waypoint. The journeys its check found are shown as they are
+ * (no request); without them (a shared link), the trip is computed. The user changes it from there.
  */
 async function planPrefilledTrip(trip: TripPrefill) {
   const data = outboundData.value;
   const coordinates = [trip.lon, trip.lat];
-  data.fromAddress = { address: $gettext('The address of my search'), geometry: { coordinates } };
+  const address = { address: $gettext('The address of my search'), geometry: { coordinates } };
+  const waypointOf = (id: number) => reachableWaypoints.value.find((waypoint) => waypoint.id === id) ?? null;
+  data.fromAddress = address;
   data.fromCoordinates = coordinates;
   data.selectedDate = trip.date;
   data.selectedTime = timeInputValue(trip.time);
   data.timePreference = 'leave-after';
-  data.selectedWaypoint =
-    reachableWaypoints.value.find((waypoint) => waypoint.id === trip.waypoint) ?? data.selectedWaypoint;
-  if (data.selectedWaypoint) {
-    await calculateRoute();
+  data.selectedWaypoint = waypointOf(trip.waypoint) ?? data.selectedWaypoint;
+  if (!data.selectedWaypoint) {
+    return;
   }
+  const check = trip.check;
+  if (!check?.outbound) {
+    await calculateRoute();
+    return;
+  }
+  const show = (target: TripData, journey: RouteJourney) => {
+    target.journeys = [journey];
+    target.selectedRouteJourney = journey;
+    target.noResult = false;
+    target.showTimeButton = true;
+  };
+  show(data, navitiaJourney(check.date, check.outbound) as RouteJourney);
+  displayedFromAddress.value = address.address;
+  if (hasReturnTrip.value && check.return && check.departure !== null) {
+    const back = returnData.value;
+    back.fromAddress = address;
+    back.fromCoordinates = coordinates;
+    back.selectedWaypoint = waypointOf(check.return_waypoint) ?? data.selectedWaypoint;
+    back.selectedDate = check.date;
+    back.selectedTime = timeInputValue(check.return.departure);
+    back.timePreference = 'leave-after';
+    show(back, navitiaJourney(check.date, check.return) as RouteJourney);
+    displayedToAddress.value = address.address;
+  } else if (hasReturnTrip.value) {
+    // a one-way check: the return proposed as after a computed outbound
+    calculateReturnParameters();
+    await determineReturnWaypoint();
+  }
+  recenterMapOnDocuments();
 }
 
 function handleUpdateFromAddress(address: Address) {
