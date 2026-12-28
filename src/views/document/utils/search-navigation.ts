@@ -3,6 +3,7 @@
 import {
   computed,
   inject,
+  onScopeDispose,
   provide,
   shallowRef,
   watch,
@@ -55,6 +56,11 @@ export function provideSearchNavigation(documentId: MaybeRefOrGetter<number>, en
     },
     { immediate: true }
   );
+
+  // the view is left: an answer still to come is ignored, the next view may have stored more results since
+  onScopeDispose(() => {
+    context.value = null;
+  });
 
   const index = computed(
     () => context.value?.documents.findIndex((document) => document.document_id === toValue(documentId)) ?? -1

@@ -162,12 +162,20 @@ export function withPage(
   offset: number,
   page: { documents: C2cDocument[]; total: number }
 ): SearchContext {
-  // no document twice: the page overlaps the results
+  // no document twice: the page overlaps the results, and may even go past their other side when they moved
   const known = new Set(context.documents.map((document) => document.document_id));
-  const added = page.documents.filter((document) => !known.has(document.document_id)).map(toSearchResult);
+  const isKnown = (document: C2cDocument) => known.has(document.document_id);
+  const { documents } = page;
+  const beside =
+    side === 'before'
+      ? documents.slice(0, documents.findLastIndex(isKnown) + 1)
+      : documents.slice(Math.max(0, documents.findIndex(isKnown)));
+  const added = beside.filter((document) => !isKnown(document)).map(toSearchResult);
 
   if (side === 'before') {
-    return { ...context, documents: [...added, ...context.documents], start: offset, total: page.total };
+    // a total below the end of the results: they moved, and there may still be some after them
+    const total = page.total < context.end ? context.total : page.total;
+    return { ...context, documents: [...added, ...context.documents], start: offset, total };
   }
   const end = offset + page.documents.length;
   // a page that brings nothing is the end of the search, whatever its total says

@@ -195,6 +195,51 @@ describe('the navigation in the search of a document', () => {
     expect(readSearchContext('a')).toMatchObject({ start: 0, end: 60, total: 90 });
   });
 
+  it('still reaches the results after the list when the page before it tells of a shorter search', async () => {
+    store({ documents: docs(31, 60), start: 30, end: 60, total: 90 });
+    // 58 results, less than the end of the list
+    serve(docs(33, 90));
+    const { arrow } = await mountAt('/routes/31', 'a');
+    expect(arrow('Previous result').exists()).toBe(false);
+    expect((await mountAt('/routes/60', 'a')).arrow('Next result').attributes('href')).toBe('/routes/61');
+  });
+
+  it('does not put results before the list that are after it', async () => {
+    store({ documents: docs(61, 63), start: 60, end: 63, total: 63 });
+    serve(docs(1, 65));
+    const { arrow } = await mountAt('/routes/61', 'a');
+
+    expect(arrow('Previous result').attributes('href')).toBe('/routes/60');
+    expect((await mountAt('/routes/63', 'a')).arrow('Next result').attributes('href')).toBe('/routes/64');
+  });
+
+  it('does not put results after the list that are before it', async () => {
+    store({ documents: docs(31, 60), start: 30, end: 60, total: 90 });
+    serve([...docs(101, 132), ...docs(1, 90)]);
+    const { arrow } = await mountAt('/routes/60', 'a');
+
+    expect(arrow('Next result').attributes('href')).toBe('/routes/61');
+  });
+
+  it('does not store the answer to a view that was left, over what the next one stored', async () => {
+    store({ documents: docs(1, 30), end: 30, total: 90 });
+    let answer = () => {};
+    getAll.mockImplementationOnce(
+      () => new Promise((resolve) => (answer = () => resolve({ data: { documents: docs(26, 60), total: 90 } })))
+    );
+    const { wrapper } = await mountAt('/routes/30', 'a');
+    wrapper.unmount();
+
+    serve(docs(1, 90));
+    await mountAt('/routes/30', 'a');
+    await mountAt('/routes/60', 'a');
+    expect(readSearchContext('a')).toMatchObject({ end: 90 });
+    answer();
+    await flushPromises();
+
+    expect(readSearchContext('a')).toMatchObject({ end: 90 });
+  });
+
   it.each([
     ['is empty now', []],
     ['has nothing in common with the list any more', docs(1001, 1400)],
