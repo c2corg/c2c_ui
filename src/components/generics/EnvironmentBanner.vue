@@ -44,4 +44,10 @@ defineOptions({ name: 'EnvironmentBanner' });
   font-size: 0.75rem;
   opacity: 0.9;
 }
+
+/* phone layout: just above the bottom tab bar, and under the scroll to top button (27), the menu and the map sheets */
+html[data-shell='mobile'] .environment-label {
+  bottom: calc(var(--c2c-bottom-bar-height) + 0.25rem);
+  z-index: 26;
+}
 </style>
