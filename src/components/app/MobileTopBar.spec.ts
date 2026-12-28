@@ -5,25 +5,31 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 
 import MobileTopBar from './MobileTopBar.vue';
 
+import JoinUsLink from '@/components/generics/links/JoinUsLink.vue';
+
 const page = { render: () => h('div') };
 
-const mountBar = async (user: { isLogged: boolean; userName: string | null; forumUsername: string | null }) => {
+const mountBar = async (
+  user: { isLogged: boolean; userName: string | null; forumUsername: string | null },
+  path = '/home'
+) => {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
-      ...['home', 'me'].map((name) => ({ path: `/${name}`, name, component: page })),
+      ...['home', 'me', 'conditions', 'metaskirando'].map((name) => ({ path: `/${name}`, name, component: page })),
       { path: '/articles/:id', name: 'article', component: page },
     ],
   });
-  await router.push('/home');
+  await router.push(path);
   const wrapper = mount(MobileTopBar, {
     global: {
       plugins: [router],
+      // global in the app
+      components: { JoinUsLink },
       stubs: {
         FaIcon: true,
         LogoCtc: true,
         InputDocument: true,
-        JoinUsLink: true,
         IconJoinUs: true,
         DropdownButton: true,
         AddLink: true,
@@ -36,6 +42,7 @@ const mountBar = async (user: { isLogged: boolean; userName: string | null; foru
           $user: user,
           $language: { current: 'fr' },
           $documentUtils: {},
+          $dateUtils: { toLocalizedString: () => '2026' },
         } as never,
       },
     },
@@ -45,6 +52,23 @@ const mountBar = async (user: { isLogged: boolean; userName: string | null; foru
 };
 
 describe('MobileTopBar', () => {
+  const visitor = { isLogged: false, userName: null, forumUsername: null };
+
+  it.each([
+    ['/conditions', 'Conditions'],
+    ['/metaskirando', 'Metaskirando'],
+  ])('names the page %s', async (path, title) => {
+    const wrapper = await mountBar(visitor, path);
+
+    expect(wrapper.find('.top-bar-title').text()).toBe(title);
+  });
+
+  it('makes a link of the whole "Join us" button', async () => {
+    const wrapper = await mountBar(visitor);
+
+    expect(wrapper.find('a.top-bar-btn.join-btn').attributes('href')).toContain('helloasso.com');
+  });
+
   it('opens the Me page for visitors, who find the login there', async () => {
     const wrapper = await mountBar({ isLogged: false, userName: null, forumUsername: null });
 

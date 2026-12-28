@@ -163,6 +163,13 @@ const title = computed(() => {
     serac: 'SERAC',
     whatsnew: $gettext('Recent changes'),
     itinevert: 'Itinévert',
+    'waypoints-map': $gettext('map'),
+    conditions: $gettext('conditions'),
+    metaskirando: 'Metaskirando',
+    'snow-stations': $gettext('Automatic snow stations'),
+    'snow-stations-images': $gettext('Automatic snow stations'),
+    'outings-stats': $gettext('Outings statistics'),
+    moderation: $gettext('Moderation'),
   };
   const name = titles[routeName.value];
   return name ? name.charAt(0).toUpperCase() + name.slice(1) : 'Camptocamp';
@@ -310,10 +317,6 @@ watch(picked, (document) => {
 .join-btn {
   background: var(--c2c-color-base-c2c);
   color: var(--c2c-white);
-  /* JoinUsLink wraps a classless <a>: the button gives it its color, not Bulma's blue */
-  :deep(a) {
-    color: inherit;
-  }
   &:hover {
     background: #e6791f;
     color: var(--c2c-white);

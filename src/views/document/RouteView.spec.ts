@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryHistory, createRouter } from 'vue-router';
 
 import RouteView from './RouteView.vue';
+import AvalancheBox from './utils/boxes/AvalancheBox.vue';
+import RecentOutingsBox from './utils/boxes/RecentOutingsBox.vue';
 import TransportsBox from './utils/boxes/TransportsBox.vue';
 import LabelValue from './utils/field-viewers/LabelValue.vue';
 
@@ -45,7 +47,7 @@ vi.mock('@/js/apis/c2c', () => ({
   ),
 }));
 
-const mountAt = async (path: string, props = {}) => {
+const mountAt = async (path: string, props = {}, isMobile = false) => {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -71,7 +73,7 @@ const mountAt = async (path: string, props = {}) => {
         globalProperties: {
           $gettext: (s: string) => s,
           $ngettext: fakeNgettext,
-          $screen: { isMobile: false },
+          $screen: { isMobile },
           $filters: { uppercaseFirstLetter: (s: string) => s },
           $language: { current: 'fr', getIsoLanguageTerritory: (lang: string) => lang },
           $user: { isLogged: false, isModerator: false },
@@ -104,6 +106,14 @@ describe('RouteView', () => {
 
     expect(box.exists()).toBe(true);
     expect(box.classes()).toContain('no-print');
+  });
+
+  it('shows the avalanche risk above the last outings on a phone', async () => {
+    const wrapper = await mountAt('/routes/12/fr', {}, true);
+    const risk = wrapper.findComponent(AvalancheBox).element;
+    const outings = wrapper.findComponent(RecentOutingsBox).element;
+
+    expect(risk.compareDocumentPosition(outings) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('has no public transport box in the printing view', async () => {
