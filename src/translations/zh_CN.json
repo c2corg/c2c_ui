@@ -78,6 +78,9 @@
     "%{n} not saved": [
       "%{n} 项未保存"
     ],
+    "%{n} of the %{total} latest tracks starts or ends nearby": [
+      "最近%{total}条航迹中有%{n}条在附近开始或结束"
+    ],
     "%{n} offline topo to check.": [
       "%{n}个离线路书需要检查。"
     ],

@@ -85,6 +85,10 @@
       "%{n} gorde gabe",
       "%{n} gorde gabe"
     ],
+    "%{n} of the %{total} latest tracks starts or ends nearby": [
+      "Azken %{total} hurratsetatik %{n} gertu hasten edo amaitzen da",
+      "Azken %{total} hurratsetatik %{n} gertu hasten edo amaitzen dira"
+    ],
     "%{n} offline topo to check.": [
       "Lineaz kanpoko %{n} krokis egiaztatu behar da.",
       "Lineaz kanpoko %{n} krokis egiaztatu behar dira."

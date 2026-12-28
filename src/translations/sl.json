@@ -137,6 +137,12 @@
       "%{n} neshranjene",
       "%{n} neshranjenih"
     ],
+    "%{n} of the %{total} latest tracks starts or ends nearby": [
+      "%{n} od zadnjih %{total} sledi se začne ali konča v bližini",
+      "%{n} od zadnjih %{total} sledi se začneta ali končata v bližini",
+      "%{n} od zadnjih %{total} sledi se začnejo ali končajo v bližini",
+      "%{n} od zadnjih %{total} sledi se začne ali konča v bližini"
+    ],
     "%{n} offline topo to check.": [
       "%{n} offline opis za preverjanje.",
       "%{n} offline opisa za preverjanje.",

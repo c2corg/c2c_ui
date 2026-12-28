@@ -47,11 +47,6 @@
       "%{n} espacios aéreos aquí",
       "%{n} espacios aéreos aquí"
     ],
-    "%{n} area": [
-      "%{n} zona",
-      "%{n} zonas",
-      "%{n} zonas"
-    ],
     "%{n} copy": [
       "%{n} copia",
       "%{n} de copias",
@@ -132,11 +127,6 @@
       "%{n} de imágenes localizadas en la traza GPS de la salida",
       "%{n} imágenes localizadas en la traza GPS de la salida"
     ],
-    "%{n} in force this month": [
-      "%{n} en vigor este mes",
-      "%{n} en vigor este mes",
-      "%{n} en vigor este mes"
-    ],
     "%{n} item left with the other document, changed since the merge.": [
       "%{n} elemento dejado en el otro documento, modificado desde la fusión.",
       "%{n} de elementos dejados en el otro documento, modificados desde la fusión.",
@@ -167,6 +157,11 @@
       "%{n} sin guardar",
       "%{n} sin guardar",
       "%{n} sin guardar"
+    ],
+    "%{n} of the %{total} latest tracks starts or ends nearby": [
+      "%{n} de las %{total} últimas trazas empieza o termina cerca",
+      "%{n} de las %{total} últimas trazas empiezan o terminan cerca",
+      "%{n} de las %{total} últimas trazas empiezan o terminan cerca"
     ],
     "%{n} offline topo to check.": [
       "%{n} topo sin conexión que revisar.",
@@ -212,11 +207,6 @@
       "%{n} región",
       "%{n} regiones",
       "%{n} regiones"
-    ],
-    "%{n} regulated": [
-      "%{n} regulada",
-      "%{n} reguladas",
-      "%{n} reguladas"
     ],
     "%{n} route": [
       "%{n} ruta",
@@ -1753,7 +1743,6 @@
     "Please describe the problem above. Technical context:": "Describe el problema arriba. Contexto técnico:",
     "Please describe your technical and experience level related to the chosen goal, your level of fitness, prior tiredness accumulated, acclimatization if in altitude, etc.": "Describe tu nivel técnico y de experiencia en relación con el objetivo elegido, tu nivel de forma física, cansancio previo acumulado, aclimatación en caso de altitud, etc.",
     "Please move the map, or change the route's name.": "Mueve el mapa o cambia el nombre de la ruta.",
-    "Please refer to the map.": "Consulta el mapa.",
     "Please select a departure address.": "Por favor, selecciona una dirección de salida.",
     "Please select a destination.": "Por favor, selecciona un destino.",
     "Please select a method before computing.": "Selecciona un método antes de calcular.",
@@ -1761,7 +1750,6 @@
     "Please select an activity to enable sort feature": "Selecciona una actividad para activar la ordenación",
     "Please set danger level as specified on avalanche bulletin for the specific area.": "Indica el nivel de peligro tal como se especifica en el boletín de avalanchas para la zona concreta.",
     "Please wait. Requesting authorization...": "Espera, por favor. Solicitando autorización...",
-    "Point at or tap a sign to see what it means.": "Pasa el cursor sobre una señal o tócala para ver qué significa.",
     "Position unavailable (weak GPS signal?). Try again outside, or in a few seconds.": "Posición no disponible (¿señal GPS débil?). Vuelve a intentarlo afuera o en unos segundos.",
     "Post the first comment": "Publica el primer comentario",
     "Precipitation at %{elevation} m": "Precipitación a %{elevation} m",

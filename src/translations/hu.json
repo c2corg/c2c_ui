@@ -97,6 +97,10 @@
       "%{n} nincs mentve",
       "%{n} nincs mentve"
     ],
+    "%{n} of the %{total} latest tracks starts or ends nearby": [
+      "A legutóbbi %{total} nyomvonalból %{n} a közelben kezdődik vagy végződik",
+      "A legutóbbi %{total} nyomvonalból %{n} a közelben kezdődik vagy végződik"
+    ],
     "%{n} offline topo to check.": [
       "%{n} offline topó ellenőrzésre vár.",
       "%{n} offline topó ellenőrzésre vár."
