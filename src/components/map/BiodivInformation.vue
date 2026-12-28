@@ -7,13 +7,13 @@
     :title="data.title || $gettext(kind.label)"
     @close="$emit('close')"
   >
-    <!-- its status, in its colour on the map: regulated (red) or recommended (yellow) -->
+    <!-- its status, in its colour on the map: regulated (red) or agreed (yellow) -->
     <template #icon><span class="biodiv-kind-color" :style="{ backgroundColor: status.color }" /></template>
     <!-- the kinds of biodiv-areas.ts: $gettext('Nature reserve') $gettext('Biotope protection order')
          $gettext('Wildlife quiet zone') $gettext('Hunting reserve or research area') $gettext('Grouse and ptarmigan')
          $gettext('Birds of prey and cliff birds') $gettext('Ibex, chamois and bats') $gettext('Other sensitive area') -->
     <template #subtitle>
-      <!-- $gettext('Regulated area') $gettext('Recommended area') -->
+      <!-- $gettext('Regulated area') $gettext('Agreed area') -->
       <span class="area-header">{{ $gettext(status.label) }}</span>
       <span v-if="data.title" class="biodiv-kind">{{ $gettext(kind.label) }}</span>
     </template>
