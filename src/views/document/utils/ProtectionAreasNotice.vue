@@ -7,36 +7,6 @@
     <strong v-translate>Sensitive areas</strong>
     <template v-if="areas.length">
       <p>{{ intro }}</p>
-      <!-- several areas: the signs of all of them once, then one line per area, unfolded on demand -->
-      <template v-if="several && allRules.length">
-        <ul class="protection-area-rules">
-          <li v-for="rule of allRules" :key="rule.code">
-            <button
-              type="button"
-              class="protection-area-rule"
-              :class="{ 'is-active': isActive(SUMMARY, rule) }"
-              :aria-label="biodivRuleName(rule)"
-              :aria-pressed="isActive(SUMMARY, rule)"
-              @mouseenter="activate(SUMMARY, rule)"
-              @focus="activate(SUMMARY, rule)"
-              @click="activate(SUMMARY, rule)"
-            >
-              <img v-if="rulePictogram(rule)" :src="rulePictogram(rule)!" alt="" loading="lazy" />
-              <span v-else class="protection-area-rule-fallback"><fa-icon :icon="ruleFallbackIcon(rule)" /></span>
-            </button>
-          </li>
-        </ul>
-        <p class="protection-area-rule-tip" aria-live="polite">
-          <template v-if="activeRule(SUMMARY, allRules)">
-            <strong>{{ biodivRuleName(activeRule(SUMMARY, allRules)!) }}</strong>
-            · {{ ruleAreasLabel(activeRule(SUMMARY, allRules)!) }}
-            <template v-if="ruleTip(activeRule(SUMMARY, allRules)!, $gettext)">
-              · {{ ruleTip(activeRule(SUMMARY, allRules)!, $gettext) }}</template
-            >
-          </template>
-          <span v-else class="protection-area-rule-hint" v-translate>Point at or tap a sign to see what it means.</span>
-        </p>
-      </template>
       <!-- one area: unfolded when the document is in it or almost, a line when it is only close -->
       <component :is="folded ? 'details' : 'div'" v-for="area of sortedAreas" :key="area.id" class="protection-area">
         <component :is="folded ? 'summary' : 'p'" class="protection-area-header">
@@ -69,56 +39,35 @@
             </template>
           </span>
         </component>
-        <p class="protection-area-advice">{{ areaAdvice(area, $gettext) }}</p>
-        <template v-if="area.rules.length">
-          <ul class="protection-area-rules">
-            <li v-for="rule of area.rules" :key="rule.code">
-              <button
-                type="button"
-                class="protection-area-rule"
-                :class="{ 'is-active': isActive(area.id, rule) }"
-                :aria-label="biodivRuleName(rule)"
-                :aria-pressed="isActive(area.id, rule)"
-                @mouseenter="activate(area.id, rule)"
-                @focus="activate(area.id, rule)"
-                @click="activate(area.id, rule)"
-              >
-                <img v-if="rulePictogram(rule)" :src="rulePictogram(rule)!" alt="" loading="lazy" />
-                <span v-else class="protection-area-rule-fallback"><fa-icon :icon="ruleFallbackIcon(rule)" /></span>
-              </button>
-            </li>
-          </ul>
-          <!-- what the sign under the pointer, or the last tapped, means: under the signs, never cut by the edge -->
-          <p class="protection-area-rule-tip" aria-live="polite">
-            <template v-if="activeRule(area.id, area.rules)">
-              <strong>{{ biodivRuleName(activeRule(area.id, area.rules)!) }}</strong>
-              <template v-if="ruleTip(activeRule(area.id, area.rules)!, $gettext)">
-                · {{ ruleTip(activeRule(area.id, area.rules)!, $gettext) }}</template
-              >
-            </template>
-            <span v-else class="protection-area-rule-hint" v-translate
-              >Point at or tap a sign to see what it means.</span
-            >
+        <!-- all there is to know, without another click. The words of Biodiv'Sports, more precise than ours, which only
+             stand in for them: both would say the same -->
+        <template v-if="descriptionParagraphs(area.description).length">
+          <p
+            v-for="(paragraph, i) of descriptionParagraphs(area.description)"
+            :key="i"
+            class="protection-area-description"
+          >
+            {{ paragraph }}
           </p>
         </template>
-        <!-- a line unfolded shows it all, one click; one area unfolded: under "Learn more" -->
-        <component
-          :is="folded ? 'div' : 'details'"
-          v-if="descriptionParagraphs(area.description).length || area.infoUrl"
-          class="protection-area-more"
-        >
-          <summary v-if="!folded" v-translate>Learn more</summary>
-          <p v-for="(paragraph, i) of descriptionParagraphs(area.description)" :key="i">{{ paragraph }}</p>
-          <p class="protection-area-source">
-            {{ $gettext(biodivKindOf(area.kind).label) }}
-            <template v-if="area.infoUrl">
-              ·
-              <a :href="area.infoUrl" class="external-link" target="_blank" rel="noopener" v-translate
-                >Official information</a
-              >
-            </template>
-          </p>
-        </component>
+        <p v-else class="protection-area-description">{{ areaAdvice(area, $gettext) }}</p>
+        <!-- each regulation with its name; why it exists on hover -->
+        <ul v-if="area.rules.length" class="protection-area-rules">
+          <li v-for="rule of area.rules" :key="rule.code" :title="ruleTip(rule, $gettext)">
+            <img v-if="rulePictogram(rule)" :src="rulePictogram(rule)!" alt="" loading="lazy" />
+            <span v-else class="protection-area-rule-fallback"><fa-icon :icon="ruleFallbackIcon(rule)" /></span>
+            {{ biodivRuleName(rule) }}
+          </li>
+        </ul>
+        <p class="protection-area-source">
+          {{ $gettext(biodivKindOf(area.kind).label) }}
+          <template v-if="area.infoUrl">
+            ·
+            <a :href="area.infoUrl" class="external-link" target="_blank" rel="noopener" v-translate
+              >Official information</a
+            >
+          </template>
+        </p>
       </component>
       <p v-if="unknownRelation" class="protection-area-no-track" v-translate>
         Without a track, the exact passage is not known.
@@ -129,7 +78,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, type PropType } from 'vue';
+import { computed, type PropType } from 'vue';
 
 import {
   descriptionParagraphs,
@@ -140,7 +89,7 @@ import {
   ruleTip,
   sortRules,
 } from '@/components/map/biodiv-advice';
-import { biodivKindOf, biodivRuleName, type BiodivRule } from '@/components/map/biodiv-areas';
+import { biodivKindOf, biodivRuleName } from '@/components/map/biodiv-areas';
 import type { CrossedArea } from '@/components/map/protection-crossing';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import { formatDistance } from '@/js/length-format';
@@ -228,12 +177,10 @@ const folded = computed(
 // a route or an outing without a track
 const unknownRelation = computed(() => !isPlace.value && shownAreas.value.some((area) => area.distance === null));
 
-// "crossed over 1.4 km", "less than 20 m away", "40 m away"; null when it is not known, or in the sentence already
+// "crossed", "less than 20 m away", "40 m away"; null when it is not known, or in the sentence already
 function relationLabel(area: ShownArea): string | null {
   if (isIn(area)) {
-    return area.crossed
-      ? $gettext('crossed over %{length}', { length: formatDistance(area.crossed, $language.current) })
-      : null;
+    return area.crossed ? $gettext('crossed', 'sensitive area') : null;
   }
   if (area.distance === null) return null;
   return area.distance < TRACK_ACCURACY
@@ -241,7 +188,7 @@ function relationLabel(area: ShownArea): string | null {
     : $gettext('%{distance} away', { distance: formatDistance(area.distance, $language.current) });
 }
 
-// one area: where the document is; several: how many crossed and nearby, how many by law, how many in force
+// one area: where the document is; several: how many crossed and how many nearby
 const intro = computed(() => {
   const count = shownAreas.value.length;
   const inside = shownAreas.value.filter(isIn).length;
@@ -269,23 +216,8 @@ const intro = computed(() => {
         return $gettext('This place is in a sensitive area:');
     }
   }
-  const parts = [inside ? countLabel(inside) : nearbyLabel(count)];
-  if (inside && inside < count) {
-    parts.push($ngettext('%{n} nearby', '%{n} nearby', count - inside));
-  }
-  const regulated = shownAreas.value.filter((area) => isRegulatedArea(area.kind, area.rules)).length;
-  if (regulated) {
-    parts.push($ngettext('%{n} regulated', '%{n} regulated', regulated));
-  }
-  const now = shownAreas.value.filter((area) => inForce(area.period)).length;
-  if (now) {
-    parts.push(
-      props.dateStart
-        ? $ngettext('%{n} in force that month', '%{n} in force that month', now)
-        : $ngettext('%{n} in force this month', '%{n} in force this month', now)
-    );
-  }
-  return parts.join(' · ');
+  const label = inside ? countLabel(inside) : nearbyLabel(count);
+  return inside && inside < count ? `${label} · ${$ngettext('%{n} nearby', '%{n} nearby', count - inside)}` : label;
 });
 
 // "This route crosses 3 sensitive areas"
@@ -358,23 +290,6 @@ const sortedAreas = computed(() =>
     .map(({ area }) => area)
 );
 
-// the rules of all the areas, each once, those that matter most to the practice first
-const allRules = computed(() => {
-  const rules = new Map<string, BiodivRule>();
-  for (const area of sortedAreas.value) {
-    for (const rule of area.rules) {
-      if (!rules.has(rule.code)) rules.set(rule.code, rule);
-    }
-  }
-  return sortRules([...rules.values()], props.activities);
-});
-
-// "2 areas": how many areas set a rule
-const ruleAreasLabel = (rule: BiodivRule) => {
-  const count = shownAreas.value.filter((area) => area.rules.some(({ code }) => code === rule.code)).length;
-  return $ngettext('%{n} area', '%{n} areas', count);
-};
-
 // "whole year", "March to July", "November to April"; null without period
 function periodLabel(period: boolean[] | null): string | null {
   if (!period?.length || !period.some(Boolean)) {
@@ -397,13 +312,6 @@ function periodLabel(period: boolean[] | null): string | null {
   }
   return $gettext('%{start} to %{end}', 'period', { start: $dateUtils.month(start), end: $dateUtils.month(end) });
 }
-
-// the sign shown under the signs of the summary and of each area, by the id of the area
-const SUMMARY = 0;
-const activeRules = reactive(new Map<number, string>());
-const activate = (key: number, rule: BiodivRule) => activeRules.set(key, rule.code);
-const isActive = (key: number, rule: BiodivRule) => activeRules.get(key) === rule.code;
-const activeRule = (key: number, rules: BiodivRule[]) => rules.find((rule) => isActive(key, rule));
 
 // the months (from 0) of the outing, or the current one
 const months = computed(() => {
@@ -525,41 +433,35 @@ details[open] > summary .protection-area-mini-rules {
 .protection-area-period,
 .protection-area-relation,
 .protection-area-no-track,
-.protection-area-source,
-.protection-area-more {
+.protection-area-source {
   font-size: 0.875rem;
 }
 
-.protection-area-advice {
+.protection-area-description {
   margin: 0.375rem 0;
+  overflow-wrap: anywhere; /* the address of a decree, longer than the line of a phone */
 }
 
+/* the regulations, a sign and its name each, side by side where there is room */
 .protection-area-rules {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: 0.375rem 1rem;
   margin: 0.5rem 0;
+  font-size: 0.875rem;
 }
 
-/* the pictogram of a regulation, a sign of the parks (a yellow sign on a green square); its meaning over it, on hover
-   or on a tap (focus) */
-.protection-area-rule {
-  position: relative;
-  display: block;
-  width: 3rem;
-  height: 3rem;
-  padding: 0;
-  border: 0;
-  border-radius: 4px;
-  background: none;
-  cursor: help;
+.protection-area-rules li {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
 }
 
-.protection-area-rule img,
-.protection-area-rule-fallback {
-  display: block;
-  width: 100%;
-  height: 100%;
+.protection-area-rules img,
+.protection-area-rules .protection-area-rule-fallback {
+  flex: none;
+  width: 2rem;
+  height: 2rem;
   border-radius: 4px;
 }
 
@@ -570,30 +472,5 @@ details[open] > summary .protection-area-mini-rules {
   justify-content: center;
   background: rgb(0, 113, 60);
   color: rgb(255, 221, 0);
-  font-size: 1.5rem;
-}
-
-.protection-area-rule:focus-visible,
-.protection-area-rule.is-active {
-  outline: 2px solid var(--c2c-primary);
-  outline-offset: 2px;
-}
-
-.protection-area-rule-tip {
-  min-height: 1.5em;
-  font-size: 0.875rem;
-}
-
-.protection-area-rule-hint {
-  color: var(--app-text-muted);
-}
-
-.protection-area-more summary {
-  color: var(--c2c-link-text);
-  cursor: pointer;
-}
-
-.protection-area-more p {
-  margin-top: 0.375rem;
 }
 </style>
