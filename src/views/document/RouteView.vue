@@ -21,7 +21,7 @@
           v-else-if="avalancheSummary"
           type="button"
           class="box avalanche-summary"
-          @click="avalancheBox?.$el.scrollIntoView({ behavior: 'smooth' })"
+          @click="avalancheBox?.$el.scrollIntoView({ behavior: scrollBehavior() })"
         >
           <icon-bra :size="40" :level="avalancheSummary.level" />
           <span class="avalanche-summary-text">
@@ -246,6 +246,7 @@ import IconBra from '@/components/generics/icons/IconBra.vue';
 import type { CrossedArea } from '@/components/map/protection-crossing';
 import type { Route } from '@/js/apis/c2c/schemas';
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import { scrollBehavior } from '@/js/reduced-motion';
 import { hasWideMap } from '@/js/wide-map-activities';
 import { useSimilarTopos } from '@/views/portals/metaskirando/use-other-sites';
 
@@ -268,11 +269,8 @@ const similarTopos = useSimilarTopos(document);
 
 const avalancheBox = useTemplateRef<InstanceType<typeof AvalancheBox>>('avalancheBox');
 const avalancheSummary = ref<AvalancheSummary>();
-// another route on the same page: not the danger of the previous one
-watch(
-  () => document.value?.document_id,
-  () => (avalancheSummary.value = undefined)
-);
+// another route on the same page, or the box gone with the phone layout: not the danger it had told
+watch([() => document.value?.document_id, avalancheBox], () => (avalancheSummary.value = undefined));
 
 const hasProtectionArea = ref(false);
 // the Biodiv'Sports areas that the route crosses, as its map tells them

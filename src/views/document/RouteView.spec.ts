@@ -1,5 +1,6 @@
 import { flushPromises, shallowMount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { reactive } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 
 import RouteView from './RouteView.vue';
@@ -73,7 +74,7 @@ const mountAt = async (path: string, props = {}, isMobile = false) => {
         globalProperties: {
           $gettext: (s: string) => s,
           $ngettext: fakeNgettext,
-          $screen: { isMobile },
+          $screen: reactive({ isMobile }),
           $filters: { uppercaseFirstLetter: (s: string) => s },
           $language: { current: 'fr', getIsoLanguageTerritory: (lang: string) => lang },
           $user: { isLogged: false, isModerator: false },
@@ -134,6 +135,20 @@ describe('RouteView', () => {
 
     // the next route has its own danger
     await wrapper.vm.$router.push('/routes/13/fr');
+    await flushPromises();
+    expect(wrapper.find('.avalanche-summary').exists()).toBe(false);
+  });
+
+  it('forgets the avalanche risk with the box that told it, on a wide screen', async () => {
+    const wrapper = await mountAt('/routes/12/fr', {}, true);
+    wrapper.findComponent(AvalancheBox).vm.$emit('summary', { level: 3, regions: 'Mont-Blanc' });
+    await flushPromises();
+    expect(wrapper.find('.avalanche-summary').exists()).toBe(true);
+
+    // the box of the phone layout, back, has not found its regions yet
+    wrapper.vm.$screen.isMobile = false;
+    await flushPromises();
+    wrapper.vm.$screen.isMobile = true;
     await flushPromises();
     expect(wrapper.find('.avalanche-summary').exists()).toBe(false);
   });
