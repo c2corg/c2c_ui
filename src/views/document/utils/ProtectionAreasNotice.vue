@@ -39,18 +39,19 @@
             </template>
           </span>
         </component>
-        <!-- all there is to know, without another click. The words of Biodiv'Sports, more precise than ours, which only
-             stand in for them: both would say the same -->
-        <template v-if="descriptionParagraphs(area.description).length">
-          <p
-            v-for="(paragraph, i) of descriptionParagraphs(area.description)"
-            :key="i"
-            class="protection-area-description"
-          >
-            {{ paragraph }}
-          </p>
-        </template>
-        <p v-else class="protection-area-description">{{ areaAdvice(area, $gettext) }}</p>
+        <!-- all there is to know once a line is unfolded; an area unfolded from the start only begins a long text -->
+        <p v-for="(paragraph, i) of shownText(area)" :key="i" class="protection-area-description">
+          {{ paragraph }}
+        </p>
+        <button
+          v-if="isShortened(area)"
+          type="button"
+          class="protection-area-more"
+          @click="wholeTexts.add(area.id)"
+          v-translate
+        >
+          Learn more
+        </button>
         <!-- each regulation with its name; why it exists on hover -->
         <ul v-if="area.rules.length" class="protection-area-rules">
           <li v-for="rule of area.rules" :key="rule.code" :title="ruleTip(rule, $gettext)">
@@ -78,16 +79,16 @@
 </template>
 
 <script setup lang="ts">
-import { computed, type PropType } from 'vue';
+import { computed, reactive, type PropType } from 'vue';
 
 import {
-  descriptionParagraphs,
-  areaAdvice,
+  areaText,
   isRegulatedArea,
   ruleFallbackIcon,
   rulePictogram,
   ruleTip,
   sortRules,
+  textExcerpt,
 } from '@/components/map/biodiv-advice';
 import { biodivKindOf, biodivRuleName } from '@/components/map/biodiv-areas';
 import type { CrossedArea } from '@/components/map/protection-crossing';
@@ -174,6 +175,14 @@ const several = computed(() => shownAreas.value.length > 1);
 const folded = computed(
   () => several.value || shownAreas.value.some((area) => !isIn(area) && (area.distance ?? 0) >= TRACK_ACCURACY)
 );
+// the areas whose long text was asked for, by id
+const wholeTexts = reactive(new Set<number>());
+const isShortened = (area: ShownArea) =>
+  !folded.value && !wholeTexts.has(area.id) && !!textExcerpt(areaText(area, $gettext));
+const shownText = (area: ShownArea) => {
+  const text = areaText(area, $gettext);
+  return (isShortened(area) && textExcerpt(text)) || text;
+};
 // a route or an outing without a track
 const unknownRelation = computed(() => !isPlace.value && shownAreas.value.some((area) => area.distance === null));
 
@@ -387,7 +396,8 @@ details.protection-area[open] > summary.protection-area-header {
   margin-bottom: 0.375rem;
 }
 
-/* a link in the line, high enough for a finger */
+/* links, high enough for a finger */
+.protection-area-more,
 .protection-area-show {
   display: inline-flex;
   gap: 0.25rem;
@@ -402,10 +412,12 @@ details.protection-area[open] > summary.protection-area-header {
   cursor: pointer;
 }
 
+.protection-area-more:hover,
 .protection-area-show:hover {
   text-decoration: underline;
 }
 
+.protection-area-more:focus-visible,
 .protection-area-show:focus-visible {
   outline: 2px solid var(--c2c-primary);
   outline-offset: 2px;

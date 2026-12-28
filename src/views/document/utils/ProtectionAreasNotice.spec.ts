@@ -57,6 +57,23 @@ describe('ProtectionAreasNotice', () => {
     expect(wrapper.find('details').exists()).toBe(false);
   });
 
+  it('only begins a long text of an area unfolded from the start, until asked for the rest', async () => {
+    const description = `Une réserve.<br />${'mot '.repeat(200)}fin.`;
+    const wrapper = mountNotice([area({ description })]);
+    const texts = () => wrapper.findAll('.protection-area-description').map((p) => p.text());
+    expect(texts()[0]).toBe('Une réserve.');
+    expect(texts()[1]).toMatch(/mot…$/);
+    expect(texts().join('').length).toBeLessThan(310);
+    await wrapper.find('.protection-area-more').trigger('click');
+    expect(texts()[1]).toMatch(/fin\.$/);
+    expect(wrapper.find('.protection-area-more').exists()).toBe(false);
+
+    // a line that the user unfolds: whole at once
+    const lines = mountNotice([area({ description }), area({ id: 2, title: 'Aigle royal' })]);
+    expect(lines.findAll('.protection-area-description')[1]!.text()).toMatch(/fin\.$/);
+    expect(lines.find('.protection-area-more').exists()).toBe(false);
+  });
+
   it("gives our advice for an area that Biodiv'Sports does not describe", () => {
     const wrapper = mountNotice([area({ description: null })]);
     expect(wrapper.find('.protection-area-description').text()).toContain('keep to the existing tracks');
