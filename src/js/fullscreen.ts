@@ -129,34 +129,37 @@ export function enterFullWindow(element: HTMLElement, options: FullscreenOptions
   coverWindow(element, options);
 }
 
-// prefixed (iPad before iPadOS 16.4): no promise, events tell the answer
+// prefixed (iPad before iPadOS 16.4): no promise, events tell the answer. One request awaited, the last: a browser
+// that never answers would keep the listeners of each
+let prefixed: { element: Element; resolve: () => void; reject: (error: Error) => void } | null = null;
+document.addEventListener('webkitfullscreenchange', () => {
+  if (!prefixed || nativeFullscreenElement() !== prefixed.element) return;
+  prefixed.resolve();
+  prefixed = null;
+});
+document.addEventListener('webkitfullscreenerror', () => {
+  prefixed?.reject(new Error('full screen refused'));
+  prefixed = null;
+});
+
 function request(element: HTMLElement): Promise<void> {
   if (typeof element.requestFullscreen === 'function') return Promise.resolve(element.requestFullscreen());
   return new Promise((resolve, reject) => {
-    const done = (answer: () => void) => {
-      document.removeEventListener('webkitfullscreenchange', onChange);
-      document.removeEventListener('webkitfullscreenerror', onError);
-      answer();
-    };
-    const onChange = () => {
-      if (nativeFullscreenElement() === element) done(resolve);
-    };
-    const onError = () => done(() => reject(new Error('full screen refused')));
-    document.addEventListener('webkitfullscreenchange', onChange);
-    document.addEventListener('webkitfullscreenerror', onError);
+    prefixed = { element, resolve, reject };
     (element as WebkitElement).webkitRequestFullscreen!();
   });
 }
 
 /**
  * `element` in full screen, over the whole window where the browser has no full screen or refuses it. To be called on
- * the click itself (the browser allows it then only).
+ * the click itself (the browser allows it then only). Resolves to whether this request is still the current one: false
+ * once left, cancelled or followed by another, and then nothing is left to do for its caller.
  */
-export function enterFullscreen(element: HTMLElement, options: FullscreenOptions = {}): Promise<void> {
+export function enterFullscreen(element: HTMLElement, options: FullscreenOptions = {}): Promise<boolean> {
   const { fallback = true } = options;
   if (!hasNativeFullscreen(element)) {
     if (fallback) enterFullWindow(element, options);
-    return Promise.resolve();
+    return Promise.resolve(true);
   }
   const id = ++lastRequest;
   wanted = pending = element;
@@ -166,9 +169,10 @@ export function enterFullscreen(element: HTMLElement, options: FullscreenOptions
   return new Promise((resolve) => {
     const fallBack = () => {
       clearTimeout(timeout);
-      // the same request still: the answer of the browser, if it comes late, is for this window
-      if (fallback && id === lastRequest) coverWindow(element, options);
-      resolve();
+      // the same request still: the answer of the browser, if it comes late, is for this window. Nothing to cover when
+      // an earlier request was granted
+      if (fallback && id === lastRequest && nativeFullscreenElement() !== element) coverWindow(element, options);
+      resolve(id === lastRequest);
     };
     const timeout = setTimeout(fallBack, REQUEST_TIMEOUT);
     request(element).then(
@@ -179,14 +183,14 @@ export function enterFullscreen(element: HTMLElement, options: FullscreenOptions
         if (wanted !== element) {
           if (nativeFullscreenElement() === element) void exitNative();
         } else if (leaveWindow()) changed();
-        resolve();
+        resolve(id === lastRequest);
       },
       () => {
         answered();
         // refused after the timeout: already over the window
         if (windowElement.value === element) {
           clearTimeout(timeout);
-          resolve();
+          resolve(id === lastRequest);
         } else fallBack();
       }
     );
@@ -199,8 +203,25 @@ function exitNative(): Promise<void> {
     // already left by the browser
     return Promise.resolve(doc.exitFullscreen()).catch(() => undefined);
   }
-  doc.webkitExitFullscreen?.();
-  return Promise.resolve();
+  if (!doc.webkitExitFullscreen) return Promise.resolve();
+  // prefixed: no promise, resolved once left, for who then shows what was hidden
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timeout);
+      document.removeEventListener('webkitfullscreenchange', done);
+      resolve();
+    };
+    const timeout = setTimeout(done, REQUEST_TIMEOUT);
+    document.addEventListener('webkitfullscreenchange', done);
+    doc.webkitExitFullscreen!();
+  });
+}
+
+/** Drops the request for `element` the browser has not answered yet, the full screen of others left as it is. */
+export function cancelFullscreen(element: Element) {
+  if (!isFullscreenPending(element)) return;
+  lastRequest++;
+  wanted = pending = null;
 }
 
 export function exitFullscreen(): Promise<void> {

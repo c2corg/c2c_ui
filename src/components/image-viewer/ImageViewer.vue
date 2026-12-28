@@ -139,11 +139,11 @@ import { useBackCloses } from '@/js/composables/back-closes';
 import { useEscapeLayer } from '@/js/composables/escape-layer';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import {
+  cancelFullscreen,
   enterFullscreen,
   exitFullscreen,
   fullscreenElement,
   hasNativeFullscreen,
-  isFullscreenPending,
   onFullscreenChange,
 } from '@/js/fullscreen';
 import { editableFromListing, loadEditableImage, saveImageTitle, titleLang } from '@/js/image-title';
@@ -234,8 +234,10 @@ function onWheel(event: WheelEvent) {
 }
 
 function close() {
-  if (isFullscreen.value || (root.value && isFullscreenPending(root.value))) {
+  if (isFullscreen.value) {
     void exitFullscreen();
+  } else if (root.value) {
+    cancelFullscreen(root.value);
   }
   visible.value = false;
   // clean handlers

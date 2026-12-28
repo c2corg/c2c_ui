@@ -6,7 +6,7 @@ import { computed, onBeforeUnmount, onMounted, type Ref, ref } from 'vue';
 
 import { barHeight } from './sheet-scroll';
 
-import { fullscreenElement } from '@/js/fullscreen';
+import { fullscreenElement, onFullscreenChange } from '@/js/fullscreen';
 
 /** The size at rest: only the title, the height the style gives, or as much as the view allows */
 export type SheetSize = 'title' | 'normal' | 'full';
@@ -165,8 +165,16 @@ export function useSheetDrag(
   }
 
   const reset = () => setSize('normal');
-  onMounted(() => window.addEventListener('resize', reset));
-  onBeforeUnmount(() => window.removeEventListener('resize', reset));
+  // the room changes with the window, and with the full screen (over the window, it is not resized)
+  let stopListenFullscreen: (() => void) | null = null;
+  onMounted(() => {
+    window.addEventListener('resize', reset);
+    stopListenFullscreen = onFullscreenChange(reset);
+  });
+  onBeforeUnmount(() => {
+    window.removeEventListener('resize', reset);
+    stopListenFullscreen?.();
+  });
 
   return { size, dragging, style, onPointerdown, onPointermove, onPointerup, onClickCapture, toggle, reset };
 }

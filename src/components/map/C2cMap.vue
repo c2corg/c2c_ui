@@ -948,11 +948,11 @@ import config from '@/js/config';
 import debounce from '@/js/debounce';
 import bus from '@/js/event-bus';
 import {
+  cancelFullscreen,
   enterFullscreen,
   enterFullWindow,
   exitFullscreen,
   fullscreenElement,
-  isFullscreenPending,
   onFullscreenChange as listenFullscreen,
 } from '@/js/fullscreen';
 import { DEM_ZOOM } from '@/js/geo/elevation';
@@ -5241,8 +5241,8 @@ function enterPanoramaScreen() {
   // the map in full screen already (its button): it stays so
   panoramaKeptFullscreen = !!fullscreenElement()?.contains(root);
   if (panoramaKeptFullscreen) return;
-  void enterFullscreen(root, { escape: false }).then(() => {
-    if (fullscreenElement() !== root) return;
+  void enterFullscreen(root, { escape: false }).then((current) => {
+    if (!current || fullscreenElement() !== root) return;
     // granted after the panorama was closed: left at once
     if (overScreenOpen()) panoramaFullscreen = true;
     else void exitFullscreen();
@@ -5260,8 +5260,8 @@ const overScreenOpen = () => !!panoramaFrom.value || !!cameraPosition.value;
 
 function leaveOverScreen() {
   const root = rootElementEl.value!;
-  const own =
-    !panoramaKeptFullscreen && ((panoramaFullscreen && fullscreenElement() === root) || isFullscreenPending(root));
+  if (!panoramaKeptFullscreen) cancelFullscreen(root);
+  const own = !panoramaKeptFullscreen && panoramaFullscreen && fullscreenElement() === root;
   // forgotten first: over the window, the exit is told at once, and would step back in the view being closed
   panoramaFullscreen = false;
   panoramaKeptFullscreen = false;
@@ -5418,8 +5418,8 @@ async function startFlyover() {
   const root = rootElementEl.value!;
   const fullscreen = from.keptFullscreen
     ? Promise.resolve()
-    : enterFullscreen(root, { escape: false }).then(() => {
-        if (fullscreenElement() !== root) return;
+    : enterFullscreen(root, { escape: false }).then((current) => {
+        if (!current || fullscreenElement() !== root) return;
         // granted after the flyover was closed: left at once, unless another flyover plays in it
         if (flyoverFrom === from) from.fullscreen = true;
         else if (!flyoverFrom) void exitFullscreen();
@@ -5465,9 +5465,8 @@ async function stopFlyover() {
   flyoverLoading.value = false;
   const root = rootElementEl.value!;
   // also one the browser has still to answer
-  if (from.fullscreen ? fullscreenElement() === root : !from.keptFullscreen && isFullscreenPending(root)) {
-    void exitFullscreen();
-  }
+  if (!from.keptFullscreen) cancelFullscreen(root);
+  if (from.fullscreen && fullscreenElement() === root) void exitFullscreen();
   // MapFlyover removed its layers
   await nextTick();
   if (!map) return;
@@ -5990,9 +5989,8 @@ onBeforeUnmount(() => {
   // the page left while the map was in full screen (a peak of the panorama clicked); not listened to: no map to fit
   stopListenFullscreen?.();
   const inFullscreen = fullscreenElement();
-  if (inFullscreen?.contains(rootElementEl.value!) || isFullscreenPending(rootElementEl.value!)) {
-    void exitFullscreen();
-  }
+  cancelFullscreen(rootElementEl.value!);
+  if (inFullscreen?.contains(rootElementEl.value!)) void exitFullscreen();
   flyoverFrom = null;
   DENSITY_TYPES.forEach(cancelDensityRequest);
   waypointsRequest?.abort();
