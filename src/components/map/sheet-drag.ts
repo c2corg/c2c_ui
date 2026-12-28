@@ -6,6 +6,8 @@ import { computed, onBeforeUnmount, onMounted, type Ref, ref } from 'vue';
 
 import { barHeight } from './sheet-scroll';
 
+import { fullscreenElement, onFullscreenChange } from '@/js/fullscreen';
+
 /** The size at rest: only the title, the height the style gives, or as much as the view allows */
 export type SheetSize = 'title' | 'normal' | 'full';
 type Heights = Record<SheetSize, number>;
@@ -64,7 +66,7 @@ export function useSheetDrag(
 
   // the room from the bottom of the sheet to the top of the view it is in, or the navigation bar
   function room(element: HTMLElement) {
-    const navigation = document.fullscreenElement ? 0 : barHeight(element, '--c2c-navbar-height');
+    const navigation = fullscreenElement() ? 0 : barHeight(element, '--c2c-navbar-height');
     const view = element.offsetParent?.getBoundingClientRect().top ?? 0;
     return element.getBoundingClientRect().bottom - Math.max(navigation, view) - TOP_MARGIN;
   }
@@ -163,8 +165,16 @@ export function useSheetDrag(
   }
 
   const reset = () => setSize('normal');
-  onMounted(() => window.addEventListener('resize', reset));
-  onBeforeUnmount(() => window.removeEventListener('resize', reset));
+  // the room changes with the window, and with the full screen (over the window, it is not resized)
+  let stopListenFullscreen: (() => void) | null = null;
+  onMounted(() => {
+    window.addEventListener('resize', reset);
+    stopListenFullscreen = onFullscreenChange(reset);
+  });
+  onBeforeUnmount(() => {
+    window.removeEventListener('resize', reset);
+    stopListenFullscreen?.();
+  });
 
   return { size, dragging, style, onPointerdown, onPointermove, onPointerup, onClickCapture, toggle, reset };
 }

@@ -351,6 +351,17 @@ describe('ImageViewer', () => {
     const fullscreenIcon = (wrapper: Awaited<ReturnType<typeof showViewer>>['wrapper']) =>
       wrapper.findAll('fa-icon-stub').find((icon) => ['expand', 'compress'].includes(icon.attributes('icon')!))!;
 
+    it('has no fullscreen button where the browser has no full screen (iPhone)', async () => {
+      Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, value: false });
+      try {
+        const { wrapper } = await showViewer();
+        expect(fullscreenIcon(wrapper)).toBeUndefined();
+        wrapper.unmount();
+      } finally {
+        delete (document as unknown as Record<string, unknown>).fullscreenEnabled;
+      }
+    });
+
     it('shows the exit icon in fullscreen, and the enter one once left by its icon', async () => {
       const { wrapper } = await showViewer();
       expect(fullscreenIcon(wrapper).attributes('icon')).toBe('expand');
