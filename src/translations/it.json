@@ -22,6 +22,7 @@
     "%{day} (forecast): fresh snow %{min} to %{max} cm, rain %{rain} mm": "%{day} (previsione): neve fresca da %{min} a %{max} cm, pioggia %{rain} mm",
     "%{day}: fresh snow %{min} to %{max} cm, rain %{rain} mm": "%{day}: neve fresca da %{min} a %{max} cm, pioggia %{rain} mm",
     "%{depth} cm at %{elevation} m": "%{depth} cm a %{elevation} m",
+    "%{distance} away": "a %{distance}",
     "%{distance} km away": "a %{distance} km",
     "%{elevation}: %{north} (north), %{south} (south)": "%{elevation}: %{north} (nord), %{south} (sud)",
     "%{first}-%{last} of %{total}": {
@@ -153,6 +154,11 @@
       "%{n} altri accessi"
     ],
     "%{n} more…": "altri %{n}…",
+    "%{n} nearby": [
+      "%{n} nelle vicinanze",
+      "%{n} nelle vicinanze",
+      "%{n} nelle vicinanze"
+    ],
     "%{n} not saved": [
       "%{n} non salvato",
       "%{n} non salvati",
@@ -494,7 +500,6 @@
     "Author": "Autore",
     "Auto": "Automatico",
     "Automatic snow stations": "Stazioni nivometriche automatiche",
-    "Automatic snow stations: snow depth, wind and temperature": "Stazioni nivometriche automatiche: altezza della neve, vento e temperatura",
     "Avalanche bulletin": "Bollettino valanghe",
     "Avalanche bulletins": "Bollettini valanghe",
     "Avalanche danger and snow by region": "Pericolo valanghe e neve per regione",
@@ -1332,6 +1337,7 @@
     "Make sure your starting point is close enough to a train station": "Assicurati che il punto di partenza sia abbastanza vicino a una stazione ferroviaria",
     "Malformed address": "Indirizzo malformato",
     "Map": "Mappa",
+    "Map area": "Area della carta",
     "Map filter off": "Filtro mappa spento",
     "Map filter on": "Filtro mappa acceso",
     "Map of routes accessible by bike-train": "Mappa degli itinerari accessibili in bici-treno",
@@ -1370,7 +1376,6 @@
     "Minutes: a number from 0 to 59.999": "Minuti: un numero da 0 a 59,999",
     "Minutes: a whole number from 0 to 59": "Minuti: un numero intero da 0 a 59",
     "Misc data about the waypoint": "Dati vari sul punto di passaggio",
-    "Miscs": "Varie",
     "Missing accesses": "Accessi mancanti",
     "Missing altitude": "Manca la quota",
     "Missing captcha": {
@@ -1978,6 +1983,7 @@
     "Search near me": "Cerca nelle vicinanze",
     "Searching…": "Ricerca…",
     "Seconds: a number from 0 to 59.9": "Secondi: un numero da 0 a 59,9",
+    "Sections of the page": "Sezioni della pagina",
     "See all my drafts": "Vedi tutte le mie bozze",
     "See from here": "Vedi da qui",
     "See from my position": "Vedi dalla mia posizione",
@@ -1995,7 +2001,9 @@
     "See the suggestions": "Vedi i suggerimenti",
     "See the surroundings with the camera": "Guarda i dintorni con la fotocamera",
     "Seems fine! :)": "Il calcolo è possibile! :)",
+    "Select a waypoint type to see its filters": "Selezionare un tipo di punto di passaggio per vedere i suoi filtri",
     "Select an activity to load geographical data into document.": "Selezionare un'attività per caricare i dati geografici nel documento.",
+    "Select an activity to see its filters": "Selezionare un'attività per vedere i suoi filtri",
     "Select option": "Scegli un'opzione",
     "Select the points in a rectangle": "Seleziona i punti in un rettangolo",
     "Send reset email": "Inviare l'email di reimpostazione",
@@ -2086,7 +2094,6 @@
     "Snow depth over 7 days: lowest %{min} (%{minTime}), highest %{max} (%{maxTime}).": "Altezza neve in 7 giorni: minima %{min} (%{minTime}), massima %{max} (%{maxTime}).",
     "Snow depth, north side": "Altezza neve, versante nord",
     "Snow depth, south side": "Altezza neve, versante sud",
-    "Snow depth, temperature and wind of the mountain weather stations over the last 7 days.": "Altezza neve, temperatura e vento delle stazioni meteo di montagna negli ultimi 7 giorni.",
     "Snow figures": "Dati nivologici",
     "Snow figures are published for France (new snow, depth, snow line) and Switzerland (new snow) only.": {
       "lower limit of the snow cover": "I dati nivologici sono pubblicati solo per la Francia (neve fresca, altezza, limite neve) e la Svizzera (neve fresca)."
@@ -2472,11 +2479,23 @@
     "This outing is no longer waiting: it was published or removed meanwhile.": "Questa gita non è più in attesa: nel frattempo è stata pubblicata o rimossa.",
     "This outing is no longer waiting: it was published or removed meanwhile. Your changes are not saved: copy them before leaving the page.": "Questa gita non è più in attesa: nel frattempo è stata pubblicata o rimossa. Le modifiche non sono state salvate: copiale prima di lasciare la pagina.",
     "This outing may be published already: a send of it got no answer. Your changes are kept in the draft: check on Camptocamp, then decide from My drafts.": "Questa gita potrebbe essere già pubblicata: un suo invio non ha ricevuto risposta. Le tue modifiche sono tenute nella bozza: controlla su Camptocamp, poi decidi da Le mie bozze.",
+    "This outing passes close to %{n} sensitive area": [
+      "Questa gita passa vicino a %{n} area protetta",
+      "Questa gita passa vicino a %{n} aree protette",
+      "Questa gita passa vicino a %{n} aree protette"
+    ],
+    "This outing passes close to a sensitive area:": "Questa gita passa vicino a un'area protetta:",
     "This page is reserved to the moderators.": "Questa pagina è riservata ai moderatori.",
     "This password appears in data breaches: better choose another one.": "Questa password compare in fughe di dati: meglio sceglierne un’altra.",
     "This password reset link is no longer valid": "Questo link per reimpostare la password non è più valido",
     "This photo is already on this page": "Questa foto è già presente in questa pagina",
     "This picture depicts a book cover. It is the property of its editor and/or author. It is presented here only for illustration purposes.": "Questa immagine mostra una copertina di libro. È di proprietà dell'editore e/o dell'autore e viene qui presentata solo a scopo illustrativo.",
+    "This place is close to %{n} sensitive area": [
+      "Questo luogo si trova vicino a %{n} area protetta",
+      "Questo luogo si trova vicino a %{n} aree protette",
+      "Questo luogo si trova vicino a %{n} aree protette"
+    ],
+    "This place is close to a sensitive area:": "Questo luogo si trova vicino a un'area protetta:",
     "This place is in %{n} sensitive area": [
       "Questo luogo si trova in %{n} area protetta",
       "Questo luogo si trova in %{n} aree protette",
@@ -2496,6 +2515,12 @@
     "This route guide has an estimated theoretical duration of %{duration}.": "Questo itinerario ha una durata teorica stimata di %{duration}.",
     "This route has no description.": "Questo itinerario non ha una descrizione.",
     "This route is partially accessible by public transport.": "Questo itinerario è parzialmente accessibile con i mezzi pubblici.",
+    "This route passes close to %{n} sensitive area": [
+      "Questo itinerario passa vicino a %{n} area protetta",
+      "Questo itinerario passa vicino a %{n} aree protette",
+      "Questo itinerario passa vicino a %{n} aree protette"
+    ],
+    "This route passes close to a sensitive area:": "Questo itinerario passa vicino a un'area protetta:",
     "This search has expired, please search again.": "Questa ricerca è scaduta, ripeti la ricerca.",
     "This site cannot be checked automatically: it refuses the link checker.": "Questo sito non può essere verificato automaticamente: rifiuta il verificatore di link.",
     "This site is maintained by local actors. Support them to help keep it open!": "Questo sito è gestito da realtà locali. Sostienile per aiutarle a mantenerlo aperto!",
@@ -2512,6 +2537,12 @@
     "This waypoint cannot be deleted because it is the only waypoint associated to some routes.": {
       "API message": "Questo punto di passaggio non può essere eliminato perché è l'unico punto di passaggio associato ad alcuni itinerari."
     },
+    "This waypoint is close to %{n} sensitive area": [
+      "Questo punto di passaggio si trova vicino a %{n} area protetta",
+      "Questo punto di passaggio si trova vicino a %{n} aree protette",
+      "Questo punto di passaggio si trova vicino a %{n} aree protette"
+    ],
+    "This waypoint is close to a sensitive area:": "Questo punto di passaggio si trova vicino a un'area protetta:",
     "This waypoint is in %{n} sensitive area": [
       "Questo punto di passaggio si trova in %{n} area protetta",
       "Questo punto di passaggio si trova in %{n} aree protette",
@@ -2740,6 +2771,7 @@
     "Without a network, Save keeps the outing as a draft on the phone. With one, Save without publishing does the same, even with fields left to fill in.": "Senza rete, Salva tiene la gita come bozza sul telefono. Con la rete, Salva senza pubblicare fa lo stesso, anche con campi da compilare.",
     "Without a network, open it from Favourites: it opens as with one.": "Senza rete, aprilo da Preferiti: si apre come con la rete.",
     "Without a reason": "Senza motivo",
+    "Without a track, the exact passage is not known.": "Senza traccia, il passaggio esatto non è noto.",
     "Without c2c account": "Partecipanti senza account c2c",
     "Words": "Parole",
     "Words such as &quot;the car park&quot; naming the only access point associated with the text.": "Parole come &quot;il parcheggio&quot; che nominano l’unico accesso associato al testo.",
@@ -3092,6 +3124,9 @@
     "critical_situation": {
       "event_types": "situazione complessa senza accidente"
     },
+    "crossed": {
+      "sensitive area": "attraversata"
+    },
     "crowded": {
       "frequentation_types": "abbastanza affollato"
     },
@@ -3345,6 +3380,7 @@
     "impossible": {
       "glacier_ratings": "invalicabile - impraticabile"
     },
+    "in force that month": "in vigore quel mese",
     "including dominant slopes": "compresi i pendii sopra di me",
     "increase_impact": "fattore di aggravamento",
     "incremental": "incrementale",
@@ -3389,6 +3425,7 @@
     "length": "Lunghezza",
     "length_total": "Lunghezza totale",
     "less": "meno",
+    "less than %{distance} away": "a meno di %{distance}",
     "level_1": {
       "avalanche_levels": "1"
     },

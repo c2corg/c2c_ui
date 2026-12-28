@@ -624,7 +624,6 @@
     "Merging a source document with a target document transfers all associations of the source document to the target document, and sets up a redirection from the source to the target document.": "Слияние исходного документа с целевым документом переносит все ссылки из исходного документа в целевой и создает перенаправление из исходного в целевой документ.",
     "Methods": "Способы",
     "Misc data about the waypoint": "Различные данные о путевых точках",
-    "Miscs": "Разное",
     "Missing link": "Недостающая ссылка",
     "Missing links": "Недостающие ссылки",
     "Missing links: %{count}": "Недостающие ссылки: %{count}",

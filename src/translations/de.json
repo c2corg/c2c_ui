@@ -21,6 +21,7 @@
     "%{day} (forecast): fresh snow %{min} to %{max} cm, rain %{rain} mm": "%{day} (Prognose): Neuschnee %{min} bis %{max} cm, Regen %{rain} mm",
     "%{day}: fresh snow %{min} to %{max} cm, rain %{rain} mm": "%{day}: Neuschnee %{min} bis %{max} cm, Regen %{rain} mm",
     "%{depth} cm at %{elevation} m": "%{depth} cm auf %{elevation} m",
+    "%{distance} away": "%{distance} entfernt",
     "%{distance} km away": "%{distance} km entfernt",
     "%{elevation}: %{north} (north), %{south} (south)": "%{elevation}: %{north} (Nord), %{south} (Süd)",
     "%{first}-%{last} of %{total}": {
@@ -127,6 +128,10 @@
       "%{n} weitere Zugangspunkte"
     ],
     "%{n} more…": "%{n} mehr...",
+    "%{n} nearby": [
+      "%{n} in der Nähe",
+      "%{n} in der Nähe"
+    ],
     "%{n} not saved": [
       "%{n} nicht gespeichert",
       "%{n} nicht gespeichert"
@@ -483,7 +488,6 @@
     "Authentication to public transport data service error.": "Fehler bei der Authentifizierung beim Datendienst für öffentliche Verkehrsmittel.",
     "Author": "Autor",
     "Automatic snow stations": "Automatische Schneemessstationen",
-    "Automatic snow stations: snow depth, wind and temperature": "Automatische Schneemessstationen: Schneehöhe, Wind und Temperatur",
     "Avalanche bulletin": "Lawinenlagebericht",
     "Avalanche bulletins": "Lawinenbulletins",
     "Avalanche danger and snow by region": "Lawinengefahr und Schnee nach Region",
@@ -1333,6 +1337,7 @@
     "Make sure your starting point is close enough to a train station": "Vergewissern Sie sich, dass Ihr Startpunkt nah genug an einem Bahnhof liegt",
     "Malformed address": "Ungültige Adresse",
     "Map": "Karte",
+    "Map area": "Kartenausschnitt",
     "Map filter off": "Kartenfilter aus",
     "Map filter on": "Kartenfilter ein",
     "Map of routes accessible by bike-train": "Karte der mit Fahrrad und Zug erreichbaren Routen",
@@ -1372,7 +1377,6 @@
     "Minutes: a number from 0 to 59.999": "Minuten: eine Zahl von 0 bis 59,999",
     "Minutes: a whole number from 0 to 59": "Minuten: eine ganze Zahl von 0 bis 59",
     "Misc data about the waypoint": "Weitere Daten zum Wegpunkt",
-    "Miscs": "Sonstiges",
     "Missing accesses": "Fehlende Zugangspunkte",
     "Missing altitude": "Fehlende Höhe",
     "Missing captcha": {
@@ -1970,6 +1974,7 @@
     "Search near me": "In meiner Nähe suchen",
     "Searching…": "Suche…",
     "Seconds: a number from 0 to 59.9": "Sekunden: eine Zahl von 0 bis 59,9",
+    "Sections of the page": "Abschnitte der Seite",
     "See all my drafts": "Alle meine Entwürfe anzeigen",
     "See from here": "Von hier aus ansehen",
     "See from my position": "Von meinem Standort aus sehen",
@@ -1987,7 +1992,9 @@
     "See the suggestions": "Vorschläge ansehen",
     "See the surroundings with the camera": "Die Umgebung mit der Kamera ansehen",
     "Seems fine! :)": "Scheint in Ordnung! :)",
+    "Select a waypoint type to see its filters": "Bitte wählen Sie einen Wegpunkttyp aus, um seine Filter zu sehen",
     "Select an activity to load geographical data into document.": "Eine Aktivität auswählen, um die geografischen Daten ins Dokument zu laden.",
+    "Select an activity to see its filters": "Bitte wählen Sie eine Aktivität aus, um ihre Filter zu sehen",
     "Select option": "Optionen wählen",
     "Select the points in a rectangle": "Punkte in einem Rechteck auswählen",
     "Send reset email": "E-Mail zum Zurücksetzen senden",
@@ -2074,7 +2081,6 @@
     "Snow depth over 7 days: lowest %{min} (%{minTime}), highest %{max} (%{maxTime}).": "Schneehöhe über 7 Tage: Minimum %{min} (%{minTime}), Maximum %{max} (%{maxTime}).",
     "Snow depth, north side": "Schneehöhe, Nordseite",
     "Snow depth, south side": "Schneehöhe, Südseite",
-    "Snow depth, temperature and wind of the mountain weather stations over the last 7 days.": "Schneehöhe, Temperatur und Wind der Bergwetterstationen in den letzten 7 Tagen.",
     "Snow figures": "Schneedaten",
     "Snow figures are published for France (new snow, depth, snow line) and Switzerland (new snow) only.": {
       "lower limit of the snow cover": "Schneedaten werden nur für Frankreich (Neuschnee, Schneehöhe, Schneegrenze) und die Schweiz (Neuschnee) veröffentlicht."
@@ -2453,11 +2459,21 @@
     "This outing is no longer waiting: it was published or removed meanwhile.": "Dieser Tourenbericht wartet nicht mehr: Er wurde inzwischen veröffentlicht oder entfernt.",
     "This outing is no longer waiting: it was published or removed meanwhile. Your changes are not saved: copy them before leaving the page.": "Dieser Tourenbericht wartet nicht mehr: Er wurde inzwischen veröffentlicht oder entfernt. Ihre Änderungen wurden nicht gespeichert: Kopieren Sie sie, bevor Sie die Seite verlassen.",
     "This outing may be published already: a send of it got no answer. Your changes are kept in the draft: check on Camptocamp, then decide from My drafts.": "Diese Tour wurde möglicherweise bereits veröffentlicht: Auf einen Sendeversuch kam keine Antwort. Ihre Änderungen bleiben im Entwurf erhalten. Überprüfen Sie den Status auf Camptocamp und entscheiden Sie anschließend unter „Meine Entwürfe“, wie Sie weiter vorgehen möchten.",
+    "This outing passes close to %{n} sensitive area": [
+      "Diese Tour führt in der Nähe von %{n} empfindlichen Naturgebiet vorbei",
+      "Diese Tour führt in der Nähe von %{n} empfindlichen Naturgebieten vorbei"
+    ],
+    "This outing passes close to a sensitive area:": "Diese Tour führt in der Nähe eines empfindlichen Naturgebiets vorbei:",
     "This page is reserved to the moderators.": "Diese Seite ist den Moderatoren vorbehalten.",
     "This password appears in data breaches: better choose another one.": "Dieses Passwort kommt in Datenlecks vor: Wählen Sie besser ein anderes.",
     "This password reset link is no longer valid": "Dieser Link zum Zurücksetzen des Passworts ist nicht mehr gültig",
     "This photo is already on this page": "Dieses Foto ist bereits auf dieser Seite",
     "This picture depicts a book cover. It is the property of its editor and/or author. It is presented here only for illustration purposes.": "Dieses Bild zeigt ein Buchcover. Es ist Eigentum des Herausgebers und/oder des Autors. Es wird hier nur zwecks Veranschaulichung vorgestellt.",
+    "This place is close to %{n} sensitive area": [
+      "Dieser Ort liegt in der Nähe von %{n} empfindlichen Naturgebiet",
+      "Dieser Ort liegt in der Nähe von %{n} empfindlichen Naturgebieten"
+    ],
+    "This place is close to a sensitive area:": "Dieser Ort liegt in der Nähe eines empfindlichen Naturgebiets:",
     "This place is in %{n} sensitive area": [
       "Dieser Ort liegt in %{n} empfindlichen Naturgebiet",
       "Dieser Ort liegt in %{n} empfindlichen Naturgebieten"
@@ -2475,6 +2491,11 @@
     "This route guide has an estimated theoretical duration of %{duration}.": "Diese Routenführung hat eine geschätzte theoretische Dauer von %{duration}.",
     "This route has no description.": "Diese Route hat keine Beschreibung.",
     "This route is partially accessible by public transport.": "Diese Route ist nur teilweise mit öffentlichen Verkehrsmitteln erreichbar.",
+    "This route passes close to %{n} sensitive area": [
+      "Diese Route führt in der Nähe von %{n} empfindlichen Naturgebiet vorbei",
+      "Diese Route führt in der Nähe von %{n} empfindlichen Naturgebieten vorbei"
+    ],
+    "This route passes close to a sensitive area:": "Diese Route führt in der Nähe eines empfindlichen Naturgebiets vorbei:",
     "This search has expired, please search again.": "Diese Suche ist abgelaufen, bitte suchen Sie erneut.",
     "This site cannot be checked automatically: it refuses the link checker.": "Diese Webseite kann nicht automatisch überprüft werden: sie blockiert den Link Checker",
     "This site is maintained by local actors. Support them to help keep it open!": "Dieses Gebiet wird von lokalen Akteuren betreut. Unterstützen Sie sie, damit es offen bleibt!",
@@ -2491,6 +2512,11 @@
     "This waypoint cannot be deleted because it is the only waypoint associated to some routes.": {
       "API message": "Dieser Wegpunkt kann nicht gelöscht werden, da er der einzige mit einigen Routen verknüpfte Wegpunkt ist."
     },
+    "This waypoint is close to %{n} sensitive area": [
+      "Dieser Wegpunkt liegt in der Nähe von %{n} empfindlichen Naturgebiet",
+      "Dieser Wegpunkt liegt in der Nähe von %{n} empfindlichen Naturgebieten"
+    ],
+    "This waypoint is close to a sensitive area:": "Dieser Wegpunkt liegt in der Nähe eines empfindlichen Naturgebiets:",
     "This waypoint is in %{n} sensitive area": [
       "Dieser Wegpunkt liegt in %{n} empfindlichen Naturgebiet",
       "Dieser Wegpunkt liegt in %{n} empfindlichen Naturgebieten"
@@ -2712,6 +2738,7 @@
     "Without a network, Save keeps the outing as a draft on the phone. With one, Save without publishing does the same, even with fields left to fill in.": "Ohne Netzwerkverbindung speichert „Speichern“ den Tourenbericht als Entwurf auf dem Telefon. Mit Netzwerkverbindung bewirkt „Ohne Veröffentlichung speichern“ dasselbe, auch wenn noch Felder ausgefüllt werden müssen.",
     "Without a network, open it from Favourites: it opens as with one.": "Ohne Netzwerkverbindung öffnen Sie es unter Favoriten: Es öffnet sich wie mit Verbindung.",
     "Without a reason": "Ohne Grund",
+    "Without a track, the exact passage is not known.": "Ohne Track ist der genaue Verlauf nicht bekannt.",
     "Without c2c account": "Ohne c2c-Konto",
     "Words": "Wörter",
     "Words such as &quot;the car park&quot; naming the only access point associated with the text.": "Wörter wie &quot;der Parkplatz&quot;, die den einzigen mit dem Text verknüpften Zugang benennen.",
@@ -3078,6 +3105,9 @@
     "critical_situation": {
       "event_types": "kritische Situation ohne Unfall"
     },
+    "crossed": {
+      "sensitive area": "durchquert"
+    },
     "crowded": {
       "frequentation_types": "ziemlich besucht"
     },
@@ -3345,6 +3375,7 @@
     "impossible": {
       "glacier_ratings": "unmöglich"
     },
+    "in force that month": "in diesem Monat gültig",
     "including dominant slopes": "einschließlich dominanter Hänge",
     "increase_impact": "erschwerender Faktor",
     "incremental": "inkrementell",
@@ -3389,6 +3420,7 @@
     "length": "Länge",
     "length_total": "gesamte Länge",
     "less": "weniger",
+    "less than %{distance} away": "weniger als %{distance} entfernt",
     "level_1": {
       "avalanche_levels": "1"
     },
