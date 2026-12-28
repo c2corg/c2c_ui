@@ -146,9 +146,10 @@ describe('RouteView', () => {
     expect(wrapper.find('.avalanche-summary').exists()).toBe(true);
 
     // the box of the phone layout, back, has not found its regions yet
-    wrapper.vm.$screen.isMobile = false;
+    const screen = wrapper.vm.$screen as { isMobile: boolean };
+    screen.isMobile = false;
     await flushPromises();
-    wrapper.vm.$screen.isMobile = true;
+    screen.isMobile = true;
     await flushPromises();
     expect(wrapper.find('.avalanche-summary').exists()).toBe(false);
   });
