@@ -698,7 +698,7 @@ describe('MarkdownEditor, Missing links', () => {
     vi.unstubAllGlobals();
   });
 
-  describe('a tap on underlined words', () => {
+  describe('the names to link, on a touch screen', () => {
     beforeEach(() => {
       vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('pointer: coarse'), media: query }));
       // the underlined words
@@ -723,7 +723,7 @@ describe('MarkdownEditor, Missing links', () => {
       return left;
     }
 
-    it('opens their bar and links them, the keyboard staying closed', async () => {
+    it('open their bar on a tap and are linked, the keyboard staying closed', async () => {
       const { wrapper } = mountWithSuggestions();
       const area = wrapper.get('textarea').element as HTMLTextAreaElement;
       const focused = vi.spyOn(area, 'focus');
@@ -739,7 +739,7 @@ describe('MarkdownEditor, Missing links', () => {
       wrapper.unmount();
     });
 
-    it('writes the change of the link dialog, the keyboard staying closed', async () => {
+    it('are changed in the link dialog, the keyboard staying closed', async () => {
       const { wrapper } = mountWithSuggestions();
       await touch(wrapper, 150, 60);
       await wrapper.get('.link-card').findAll('button')[1]!.trigger('click');
@@ -752,7 +752,32 @@ describe('MarkdownEditor, Missing links', () => {
       wrapper.unmount();
     });
 
-    it('closes a keyboard already open', async () => {
+    it.each([
+      ['on a touch screen, the keyboard staying closed', 'coarse', false],
+      ['with a mouse, the focus going back to the text', 'fine', true],
+    ])('are linked and changed from the panel %s', async (_, pointer, focused) => {
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: query.includes(`pointer: ${pointer}`),
+        media: query,
+      }));
+      for (const action of ['link', 'change']) {
+        const { wrapper } = mountWithSuggestions();
+        const area = wrapper.get('textarea').element as HTMLTextAreaElement;
+        await button(wrapper).trigger('click');
+        await wrapper.findAll('.suggestion button')[action === 'link' ? 0 : 1]!.trigger('click');
+        if (action === 'change') {
+          wrapper.getComponent(LinkHelperStub).vm.$emit('replace', 10, 27, '[[waypoints/104115|refuge des Écrins]]');
+          await nextTick();
+        }
+        expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual([
+          'Depuis le [[waypoints/104115|refuge des Écrins]], rejoindre le glacier.',
+        ]);
+        expect(document.activeElement === area).toBe(focused);
+        wrapper.unmount();
+      }
+    });
+
+    it('close on a tap a keyboard already open', async () => {
       const { wrapper } = mountWithSuggestions();
       const area = wrapper.get('textarea').element as HTMLTextAreaElement;
       area.focus();
@@ -762,7 +787,7 @@ describe('MarkdownEditor, Missing links', () => {
       wrapper.unmount();
     });
 
-    it('edits them on a second tap, their bar closed', async () => {
+    it('are edited on a second tap, their bar closed', async () => {
       const { wrapper } = mountWithSuggestions();
       await touch(wrapper, 150, 60);
       expect(await touch(wrapper, 150, 60)).toBe(true);
@@ -771,7 +796,7 @@ describe('MarkdownEditor, Missing links', () => {
       wrapper.unmount();
     });
 
-    it('leaves a tap elsewhere and a scroll to the browser', async () => {
+    it('leave a tap elsewhere and a scroll to the browser', async () => {
       const { wrapper } = mountWithSuggestions();
       expect(await touch(wrapper, 20, 60)).toBe(true);
       expect(await touch(wrapper, 150, 60, 40)).toBe(true);

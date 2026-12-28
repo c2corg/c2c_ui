@@ -165,10 +165,10 @@
               </span>
             </p>
             <div class="buttons are-small">
-              <button type="button" class="button is-primary" @click="linkSuggestion(suggestion)">
+              <button type="button" class="button is-primary" @click="linkSuggestion(suggestion, onTouchScreen())">
                 {{ $gettext('Link') }}
               </button>
-              <button type="button" class="button" @click="changeSuggestion(suggestion)">
+              <button type="button" class="button" @click="changeSuggestion(suggestion, onTouchScreen())">
                 {{ $gettext('Change…') }}
               </button>
               <button type="button" class="button" @click="showSuggestion(suggestion)">
@@ -712,6 +712,9 @@ function announceLinked(title: string) {
     })
   );
 }
+
+// a phone or a tablet: linking from the panel does not focus the text, which would open the keyboard
+const onTouchScreen = () => typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
 
 function linkSuggestion(suggestion: EditorSuggestion, withoutFocus = false) {
   if (!stillThere(suggestion)) {
