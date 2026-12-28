@@ -379,6 +379,8 @@ const inForce = (period: boolean[] | null) => months.value.some((month) => perio
 
 /* folded, a line: the marker of the details before the name */
 summary.protection-area-header {
+  position: relative;
+  padding-left: 1.125rem; /* the marker beside the name, also when it takes the whole line of a phone */
   cursor: pointer;
   list-style: none;
 }
@@ -389,6 +391,9 @@ summary.protection-area-header::-webkit-details-marker {
 
 summary.protection-area-header::before {
   content: '▸';
+  position: absolute;
+  top: 0;
+  left: 0;
   color: var(--c2c-link-text);
   transition: transform 0.15s;
 }
