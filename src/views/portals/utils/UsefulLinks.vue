@@ -13,7 +13,7 @@
         <!-- Yeti, SERAC and Metaskirando are in the main menu -->
         <li>
           <router-link :to="{ name: 'snow-stations' }" v-translate>
-            Automatic snow stations: snow depth, wind and temperature
+            Weather stations: snow depth, wind, temperature and precipitation
           </router-link>
         </li>
         <li>

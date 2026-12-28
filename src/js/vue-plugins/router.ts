@@ -188,7 +188,7 @@ const routes: RouteRecordRaw[] = [
     name: 'snow-stations',
     component: SnowStationsView,
     // its filters and open massifs: the search does not scroll up
-    meta: { displayQueryKeys: ['q', 'c', 'mine', 'open'] },
+    meta: { displayQueryKeys: ['q', 'c', 'mine', 'snow', 'open'] },
   },
   // the former page: the charts of Météo-France as images
   {

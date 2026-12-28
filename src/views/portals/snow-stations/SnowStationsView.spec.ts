@@ -56,6 +56,7 @@ async function mountView(url = '/snow-stations?open=all') {
     routes: [
       { path: '/snow-stations', name: 'snow-stations', component: { render: () => null } },
       { path: '/snow-stations-images', name: 'snow-stations-images', component: { render: () => null } },
+      { path: '/map', name: 'waypoints-map', component: { render: () => null } },
     ],
   });
   await router.push(url);
@@ -257,6 +258,70 @@ describe('SnowStationsView', () => {
     await wrapper.find('[data-test="clear-filters"]').trigger('click');
     await flushPromises();
     expect(massifs(wrapper)).toHaveLength(3);
+  });
+
+  it('shows the changes over 24 hours and 7 days, and the precipitation, only when the API gives them', async () => {
+    answer();
+    const older = (await mountView()).wrapper;
+    const headers = (wrapper: Wrapper) => wrapper.findAll('.st-columns th').map((th) => th.text());
+    expect(headers(older)).toEqual(['Station', 'Snow depth', 'Snow change, 7 days', 'Temperature', 'Wind']);
+
+    const time = '2026-12-24T03:00:00Z';
+    answer([
+      feature('TOUR', [6.95, 46], 'FR-03', { snow_depth_change_7d: 32, snow_depth_change_24h: 8 }),
+      feature('PORTE', [5.76, 45.29], 'FR-07', { snow_depth_change_7d: -4, snow_depth_change_24h: null }),
+      feature('GAUGE', [5.7, 45.3], 'FR-07', {
+        sensors: ['precipitation'],
+        latest: { precipitation_24h: { value: 12.4, time } },
+        precipitation_24h: 12.4,
+      }),
+    ]);
+    const { wrapper } = await mountView();
+    expect(headers(wrapper)).toEqual([
+      'Station',
+      'Snow depth',
+      'Snow change, 24 h / 7 days',
+      'Temperature',
+      'Precipitation, 24 h',
+      'Wind',
+    ]);
+    const cell = (name: string, key: string) => wrapper.find(`[data-station="meteofrance:${name}"] .st-${key}`);
+    expect(cell('TOUR', 'change').text()).toBe('+8 / +32\u00a0cm');
+    expect(cell('PORTE', 'change').text()).toBe('\u2013 / \u22124\u00a0cm');
+    expect(cell('GAUGE', 'change').text()).toContain('Not provided');
+    expect(cell('GAUGE', 'precipitation').text()).toBe('12.4\u00a0mm'.replace('.', ','));
+    expect(cell('TOUR', 'precipitation').text()).toContain('Not provided');
+  });
+
+  it('keeps only the stations with a current snow depth, in the URL', async () => {
+    const snow = (time: string) => ({ latest: { snow_depth: { value: 10, time } } });
+    answer([
+      feature('TOUR', [6.95, 46], 'FR-03'),
+      feature('OLD', [5.76, 45.29], 'FR-07', snow('2026-12-01T03:00:00Z')),
+      feature('GAUGE', [5.7, 45.3], 'FR-07', { latest: {} }),
+    ]);
+    const { wrapper, router } = await mountView();
+    await wrapper.find('[data-test="snow"]').trigger('click');
+    await flushPromises();
+    expect(router.currentRoute.value.query.snow).toBe('1');
+    expect(rows(wrapper)).toEqual(['TOUR']);
+    await wrapper.find('[data-test="snow"]').trigger('click');
+    await flushPromises();
+    expect(rows(wrapper)).toHaveLength(3);
+  });
+
+  it('opens the massif and the report of the station of its link, and scrolls to it', async () => {
+    answer();
+    const scroll = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
+    const { wrapper } = await mountView('/snow-stations#station=meteofrance:PORTE');
+    expect(rows(wrapper)).toEqual(['PORTE']);
+    expect(wrapper.findComponent(WeatherStationReport).props('stationId')).toBe('meteofrance:PORTE');
+    expect(scroll).toHaveBeenCalledTimes(1);
+    const map = wrapper.find('[data-test="show-on-map"]').attributes('href')!;
+    expect(map).toMatch(/^\/map\?bbox=[\d,%C]+&overlays=nivoses$/);
+    expect(wrapper.find('[data-test="station-link"]').attributes('href')).toBe(
+      '/snow-stations#station=meteofrance:PORTE'
+    );
   });
 
   it('keeps the massifs starred, shared with the conditions', async () => {

@@ -1,7 +1,10 @@
 <template>
   <!-- the weather stations in one table: their latest values, and under a row once clicked, all the station says. On the
        page of the snow stations (massif by massif, its filters in the header) and in a massif of the conditions -->
-  <div class="station-table-wrap" :class="{ 'is-sticky': $slots.filters, 'has-headings': headings }">
+  <div
+    class="station-table-wrap"
+    :class="{ 'is-sticky': $slots.filters, 'has-headings': headings, 'has-precipitation': hasPrecipitation }"
+  >
     <table class="station-table">
       <caption class="is-sr-only">
         {{
@@ -11,18 +14,21 @@
       <!-- the widths of the columns: the first row, the filters, spans them all -->
       <colgroup>
         <col />
-        <col class="st-col-value" span="3" />
+        <col class="st-col-value" />
+        <col class="st-col-change" />
+        <col class="st-col-value" :span="hasPrecipitation ? 2 : 1" />
         <col class="st-col-wind" />
       </colgroup>
       <thead>
         <tr v-if="$slots.filters" class="st-filters">
-          <th colspan="5"><slot name="filters" /></th>
+          <th :colspan="columns"><slot name="filters" /></th>
         </tr>
         <tr class="st-columns">
           <th scope="col" class="st-name">{{ $gettext('Station', 'weather station') }}</th>
           <th scope="col" class="st-value">{{ $gettext('Snow depth') }}</th>
-          <th scope="col" class="st-value">{{ $gettext('Snow change, 7 days') }}</th>
+          <th scope="col" class="st-value">{{ changeLabel }}</th>
           <th scope="col" class="st-value">{{ $gettext('Temperature') }}</th>
+          <th v-if="hasPrecipitation" scope="col" class="st-value">{{ $gettext('Precipitation, 24 h') }}</th>
           <th scope="col" class="st-wind">{{ $gettext('Wind') }}</th>
         </tr>
       </thead>
@@ -33,7 +39,7 @@
         :class="{ 'is-closed': !isShown(massif) }"
       >
         <tr v-if="headings" class="st-massif" @click="onHeading($event, massif.key)">
-          <th scope="colgroup" colspan="5">
+          <th scope="colgroup" :colspan="columns">
             <div class="st-massif-line">
               <star-button
                 v-if="massif.regionId"
@@ -71,7 +77,19 @@
                 <fa-icon :icon="open.has(row.station.id) ? 'chevron-down' : 'chevron-right'" fixed-width />
                 <span class="st-station-name">{{ row.station.name }}</span>
               </button>
-              <span v-if="row.place" class="st-place">{{ row.place }}</span>
+              <!-- the link beside the elevation: the column of the names has no room for it -->
+              <span v-if="row.place || stationLinks" class="st-place">
+                {{ row.place }}
+                <router-link
+                  v-if="stationLinks"
+                  class="st-station-link"
+                  :to="stationRoute(row.station.id)"
+                  :title="$gettext('Open %{name} on the weather stations page', { name: row.station.name })"
+                  :aria-label="$gettext('Open %{name} on the weather stations page', { name: row.station.name })"
+                >
+                  <fa-icon icon="arrow-right" />
+                </router-link>
+              </span>
             </th>
             <td
               v-for="cell of row.cells"
@@ -91,9 +109,24 @@
             </td>
           </tr>
           <tr v-if="open.has(row.station.id)" :id="panelId(row.station.id)" class="st-report">
-            <td colspan="5">
+            <td :colspan="columns">
               <div class="st-panel">
                 <weather-station-report :station-id="row.station.id" :station="row.station" />
+                <div class="buttons st-actions">
+                  <router-link class="button is-small" :to="mapRoute(row.station)" data-test="show-on-map">
+                    <fa-icon icon="map" />
+                    <span class="ml-1">{{ $gettext('Show on map') }}</span>
+                  </router-link>
+                  <router-link
+                    v-if="!stationLinks"
+                    class="button is-small"
+                    :to="stationRoute(row.station.id)"
+                    data-test="station-link"
+                  >
+                    <fa-icon icon="link" />
+                    <span class="ml-1">{{ $gettext('Link to this station') }}</span>
+                  </router-link>
+                </div>
               </div>
             </td>
           </tr>
@@ -113,7 +146,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, useId } from 'vue';
+import { computed, reactive, useId, watch } from 'vue';
 
 import StationCredit from './StationCredit.vue';
 import WeatherStationReport from './WeatherStationReport.vue';
@@ -121,17 +154,22 @@ import type { ListedStation, Massif } from './station-table';
 import {
   compassLabels,
   formatNumber,
+  formatPrecipitation,
   formatShortDay,
   formatSnowChange,
+  formatSnowChanges,
   formatSnowDepth,
   formatTemperature,
   formatWindSpeed,
   isStale,
+  precipitationTime,
+  stationHash,
   windFrom,
 } from './weather-stations';
 
 import TranslatedParts from '@/components/generics/TranslatedParts.vue';
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import { bboxAround } from '@/js/geo-bbox';
 import MissingValue from '@/views/portals/conditions/MissingValue.vue';
 import StarButton from '@/views/portals/conditions/StarButton.vue';
 
@@ -145,8 +183,19 @@ const props = withDefaults(
     distances?: ReadonlyMap<string, number>;
     /** With headings, the keys of the massifs whose stations are shown */
     openMassifs?: ReadonlySet<string>;
+    /** A link on each row to the station on the page of the snow stations: not on that page */
+    stationLinks?: boolean;
+    /** The id of the station a link is for: its report is open */
+    linkedStation?: string;
   }>(),
-  { headings: false, starred: undefined, distances: undefined, openMassifs: undefined }
+  {
+    headings: false,
+    starred: undefined,
+    distances: undefined,
+    openMassifs: undefined,
+    stationLinks: false,
+    linkedStation: undefined,
+  }
 );
 
 const emit = defineEmits<{ star: [regionId: string]; 'toggle-massif': [key: string] }>();
@@ -154,7 +203,14 @@ const emit = defineEmits<{ star: [regionId: string]; 'toggle-massif': [key: stri
 const { $gettext, $ngettext, $language } = useGlobalProperties();
 
 const open = reactive(new Set<string>());
+watch(
+  () => props.linkedStation,
+  (id) => id && open.add(id),
+  { immediate: true }
+);
 const toggle = (event: MouseEvent, id: string) => {
+  // the link of the row goes its own way
+  if ((event.target as Element).closest('a')) return;
   // selecting a text of the row is not a click on it; its button always opens
   const selection = window.getSelection();
   const selected =
@@ -167,6 +223,23 @@ const isShown = (massif: Massif) => !props.headings || !!props.openMassifs?.has(
 const onHeading = (event: MouseEvent, key: string) => {
   if (!(event.target as Element).closest('.star-button')) emit('toggle-massif', key);
 };
+const stationRoute = (id: string) => ({ name: 'snow-stations', hash: stationHash(id) });
+// the map around the station, with the layer of the weather stations
+const mapRoute = ({ lon, lat }: ListedStation) => ({
+  name: 'waypoints-map',
+  query: { bbox: bboxAround(lon, lat, 2), overlays: 'nivoses' },
+});
+
+// each column has something only when a station of the table has: an older API gives neither
+const someStation = (has: (station: ListedStation) => boolean) =>
+  props.massifs.some((massif) => massif.stations.some(has));
+const hasPrecipitation = computed(() => someStation((station) => typeof station.precipitation_24h === 'number'));
+const hasDayChange = computed(() => someStation((station) => typeof station.snow_depth_change_24h === 'number'));
+const columns = computed(() => (hasPrecipitation.value ? 6 : 5));
+const changeLabel = computed(() =>
+  hasDayChange.value ? $gettext('Snow change, 24 h / 7 days') : $gettext('Snow change, 7 days')
+);
+
 const prefix = useId();
 const panelId = (id: string) => `${prefix}-${id}`;
 
@@ -197,7 +270,12 @@ function cellsOf(station: ListedStation): Cell[] {
   };
 
   const { snow_depth: depth, temperature, wind_speed: speed, wind_gust: gust, wind_direction: direction } = latest;
-  const change = station.snow_depth_change_7d;
+  const week = station.snow_depth_change_7d;
+  const day = hasDayChange.value ? station.snow_depth_change_24h : undefined;
+  const changes = typeof week === 'number' || typeof day === 'number';
+  const changeText = () =>
+    hasDayChange.value ? formatSnowChanges(day, week, language) : formatSnowChange(week!, language);
+  const rain = station.precipitation_24h;
 
   // the mean wind, else the gust alone
   const wind = speed ?? gust;
@@ -211,18 +289,23 @@ function cellsOf(station: ListedStation): Cell[] {
 
   return [
     cell('snow', $gettext('Snow depth'), depth?.time, depth ? formatSnowDepth(depth.value, language) : ''),
-    cell(
-      'change',
-      $gettext('Snow change, 7 days'),
-      typeof change === 'number' ? depth?.time : undefined,
-      typeof change === 'number' ? formatSnowChange(change, language) : ''
-    ),
+    cell('change', changeLabel.value, changes ? depth?.time : undefined, changes ? changeText() : ''),
     cell(
       'temperature',
       $gettext('Temperature'),
       temperature?.time,
       temperature ? formatTemperature(temperature.value, language) : ''
     ),
+    ...(hasPrecipitation.value
+      ? [
+          cell(
+            'precipitation',
+            $gettext('Precipitation, 24 h'),
+            typeof rain === 'number' ? precipitationTime(station) : undefined,
+            typeof rain === 'number' ? formatPrecipitation(rain, language) : ''
+          ),
+        ]
+      : []),
     cell('wind', $gettext('Wind'), wind?.time, speed ? windText : gustText, speed && gust ? gustText : undefined),
   ];
 }
@@ -402,6 +485,22 @@ const credits = computed(() => {
   padding-top: 0.45rem;
 }
 
+.st-station-link {
+  flex: none;
+  /* a target large enough for a finger, without growing the line */
+  margin: -0.35rem 0;
+  padding: 0.35rem 0.5rem;
+  color: var(--app-text-muted);
+}
+
+.st-station-link:hover {
+  color: var(--c2c-primary);
+}
+
+.st-actions {
+  margin: 0.75rem 0 0;
+}
+
 .st-toggle,
 .st-massif-toggle {
   display: flex;
@@ -493,8 +592,29 @@ const credits = computed(() => {
   font-size: var(--c2c-size-7);
 }
 
+/* five values in a narrow box: on two lines of three, the wind taking two */
+.has-precipitation .station-table tr {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.has-precipitation .station-table .st-row > td.st-wind {
+  grid-column: span 2;
+}
+
+/*
+ * One column more needs more room: the em of a container query is that of the container, so a larger font there moves
+ * the threshold below from 34rem to 42.5rem, and its children take their size back
+ */
+.station-table-wrap.has-precipitation {
+  font-size: 1.25em;
+}
+
+.station-table-wrap.has-precipitation > * {
+  font-size: 0.8em;
+}
+
 /* where there is room: a table with its columns */
-@container station-table (min-width: 34rem) {
+@container station-table (min-width: 34em) {
   .station-table.station-table {
     display: table;
     border-collapse: separate;
@@ -555,8 +675,25 @@ const credits = computed(() => {
     width: 7rem;
   }
 
+  .st-col-change {
+    width: 7rem;
+  }
+
   .st-col-wind {
     width: 9.5rem;
+  }
+
+  /* both changes on one line */
+  .has-precipitation .st-col-change {
+    width: 8.5rem;
+  }
+
+  .has-precipitation .st-col-value {
+    width: 6rem;
+  }
+
+  .has-precipitation .st-col-wind {
+    width: 8.5rem;
   }
 
   .station-table .st-row th.st-name {

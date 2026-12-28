@@ -1584,10 +1584,14 @@ export const weatherStation = z.object({
   attribution: z.string(),
   license: z.string(),
   last_observation: z.nullish(z.string()),
-  // by variable: snow_depth, temperature, wind_speed...
+  // by variable: snow_depth, temperature, wind_speed, precipitation_1h...
   latest: z.optional(z.record(z.string(), weatherReading)),
   // cm, the latest trusted snow depth less the one of 7 days before it; not given by an older API
   snow_depth_change_7d: z.nullish(z.number()),
+  // cm, the same over about a day, and mm of precipitation over 24 hours (up to the time of
+  // `latest.precipitation_24h`); not given by an older API
+  snow_depth_change_24h: z.nullish(z.number()),
+  precipitation_24h: z.nullish(z.number()),
   // the id of the avalanche micro-region the station is in; not given by an older API
   region: z.nullish(z.string()),
 });

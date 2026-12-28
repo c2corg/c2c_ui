@@ -221,6 +221,8 @@ describe('ConditionsView', () => {
     expect(wrapper.findAll('.st-station-name').map((name) => name.text())).toEqual(['ALPE']);
     expect(wrapper.find('.st-massif-name').exists()).toBe(false);
     expect(wrapper.find('[data-test="all"]').attributes('href')).toBe('/snow-stations#FR-14');
+    const link = wrapper.find('[data-test="stations"] .st-station-link');
+    expect(link.attributes('href')).toMatch(/^\/snow-stations#station=/);
 
     await wrapper.find('[data-row="FR-15"] .row-toggle').trigger('click');
     await flushPromises();
