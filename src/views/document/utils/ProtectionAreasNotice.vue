@@ -348,11 +348,6 @@ const inForce = (period: boolean[] | null) => months.value.some((month) => perio
   margin-bottom: 1.5rem;
 }
 
-/* bluer than a notification of the site, almost white (the dark theme has its own) */
-html:not([data-theme='dark']) .protection-area-info {
-  background-color: #e3eefa;
-}
-
 .protection-area-info a:not(.button) {
   color: var(--c2c-link-text);
   text-decoration: none;
