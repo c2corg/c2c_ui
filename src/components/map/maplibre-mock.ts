@@ -82,6 +82,9 @@ export class FakeMap {
   zoom = state.zoom;
   bearing = 0;
   pitch = 0;
+  maxPitch = 60;
+  // what the canvas and the markers are in
+  canvasContainer = document.createElement('div');
   // what queryRenderedFeatures answers, and the layers it was asked
   rendered: Record<string, unknown>[] = [];
   queried: string[][] = [];
@@ -92,6 +95,8 @@ export class FakeMap {
   zoomRanges: Record<string, [number, number]> = {};
   listeners = new Map<string, Listener[]>();
   dragPan = handler();
+  // zooming true: a wheel zoom or a pinch of a trackpad is going on
+  scrollZoom = { zooming: false, isZooming: () => this.scrollZoom.zooming };
   dragRotate = handler();
   touchPitch = handler();
   keyboard = handler();
@@ -112,6 +117,7 @@ export class FakeMap {
       },
     };
     this.container = options.container;
+    this.container.append(this.canvasContainer);
     for (const [id, source] of Object.entries(this.style.sources)) {
       if ('data' in source) this.data[id] = source.data;
     }
@@ -266,16 +272,37 @@ export class FakeMap {
     this.pans.push({ by, options });
     return this;
   }
-  jumpTo(camera: Record<string, unknown>) {
+  // the events of a move carry what is given with it (eventData)
+  jumpTo(camera: Record<string, unknown>, eventData: Record<string, unknown> = {}) {
     this.cameras.push(camera);
     if (typeof camera.pitch === 'number') this.pitch = camera.pitch;
     if (typeof camera.zoom === 'number') this.zoom = camera.zoom;
+    if (typeof camera.bearing === 'number') this.turn(camera.bearing, eventData);
+  }
+  private turn(bearing: number, eventData: Record<string, unknown> = {}) {
+    if (bearing === this.bearing) return;
+    this.bearing = bearing;
+    this.fire('rotate', eventData);
+  }
+  setBearing(bearing: number) {
+    this.jumpTo({ bearing });
+  }
+  getMaxPitch() {
+    return this.maxPitch;
+  }
+  // as MapLibre, a map tilted beyond it is tilted back
+  setMaxPitch(maxPitch: number) {
+    this.maxPitch = maxPitch;
+    if (this.pitch > maxPitch) this.jumpTo({ pitch: maxPitch });
+  }
+  getCanvasContainer() {
+    return this.canvasContainer;
   }
   setZoom(zoom: number) {
     this.jumpTo({ zoom });
   }
-  easeTo(camera: Record<string, unknown>) {
-    this.jumpTo(camera);
+  easeTo(camera: Record<string, unknown>, eventData: Record<string, unknown> = {}) {
+    this.jumpTo(camera, eventData);
   }
   // a zoom button: a move of the user when it gives its event
   zoomIn(_options?: unknown, eventData: Record<string, unknown> = {}) {
@@ -295,6 +322,7 @@ export class FakeMap {
     };
     this.cameras.push(camera);
     if (typeof camera.pitch === 'number') this.pitch = camera.pitch;
+    if (typeof camera.bearing === 'number') this.turn(camera.bearing);
   }
   queryRenderedFeatures(_box: unknown, options: { layers: string[] }) {
     this.queried.push(options.layers);
