@@ -176,6 +176,14 @@ describe('styles', () => {
     expect(uses).toEqual(['App.vue #1', 'views/Navigation.vue #1']);
   });
 
+  // DuckDuckGo hides the ad and its empty parents: room left by the wrapper of the ad goes with it, and the top of the
+  // page (the favourite button) is then under the navigation, out of reach
+  it('leaves the room of the navigation on #app, not on the wrapper of the ad', () => {
+    const css = cssBlocks.find(({ name }) => name === 'App.vue #1')!.content.replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(css).toMatch(/#app:not\(\.no-top-ad, \.nav-dfm\) \{\s*padding-top: var\(--c2c-header-height\);/);
+    expect(css).not.toMatch(/\.top-ad-band[^{}]*\{[^}]*(?:padding|height)/);
+  });
+
   // the icon is a mask filled with the color of the link: no color in the data URL, which cannot use a custom property
   it('draws the external link icon in the color of the link', () => {
     const css = readFileSync(join(src, 'assets/css/external-links.css'), 'utf8');
