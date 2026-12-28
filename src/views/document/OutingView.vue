@@ -1,5 +1,5 @@
 <template>
-  <div class="section has-background-white-print">
+  <div class="section has-background-white-print is-joined-cards">
     <loading-notification :promise="promise" />
     <masked-document-version-info
       v-if="document === null"

@@ -170,3 +170,55 @@
     width: 70%;
   }
 }
+
+/*
+ * Document pages in two columns (map column and main column): on a narrow one (a phone held sideways, a small tablet),
+ * the cards are joined, a thin band apart, the page from edge to edge and the map up to the sides of its card
+ * (MapBox.vue). The usual spacing comes back as the window widens, all of it from 1100px. !important: over the phone
+ * spacing of App.vue, which includes 769px.
+ */
+@media screen and (--c2c-min-tablet) {
+  .section.is-joined-cards {
+    /* grows from the desktop breakpoint on; negative below it, where each clamp() keeps its first value */
+    --joined-ramp: calc(100vw - 1024px);
+    --joined-gap: clamp(4px, calc(4px + var(--joined-ramp) * 0.31), 1.5rem);
+    --joined-edge: clamp(0px, calc(var(--joined-ramp) * 0.36), 1.5rem);
+    --joined-padding: clamp(0.75rem, calc(0.75rem + var(--joined-ramp) * 0.12), 1.25rem);
+    /* between a card and its map */
+    --joined-map-inset: clamp(0px, calc(var(--joined-ramp) * 0.31), 1.25rem);
+
+    padding: var(--joined-edge) !important;
+
+    > .columns {
+      /* half a gap out of each side, but no further than the edge of the page: no horizontal scroll */
+      --joined-side: min(calc(var(--joined-gap) / 2), var(--joined-edge));
+
+      margin: calc(var(--joined-gap) / -2) calc(-1 * var(--joined-side));
+
+      &:not(:last-child) {
+        margin-bottom: calc(var(--joined-gap) / 2);
+      }
+
+      > .column {
+        padding: calc(var(--joined-gap) / 2);
+      }
+
+      > .column.is-3 {
+        padding-left: var(--joined-side);
+      }
+
+      > .column.is-9 {
+        padding-right: var(--joined-side);
+      }
+    }
+
+    .box {
+      padding: var(--joined-padding);
+    }
+
+    .box:not(:last-child),
+    .feed-card {
+      margin-bottom: var(--joined-gap) !important;
+    }
+  }
+}
