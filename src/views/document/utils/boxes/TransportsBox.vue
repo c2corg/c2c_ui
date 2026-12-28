@@ -54,6 +54,7 @@
         v-if="activeSection === 'planATrip'"
         :map-documents="mapDocuments"
         :document="document"
+        :prefill="prefill"
         @highlight-document="$emit('highlight-document', $event)"
         @has-protection-area="$emit('has-protection-area')"
       />
@@ -62,25 +63,37 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 
 import NearbyStopsSection from './NearbyStopsSection.vue';
 import PlanATripSection from './PlanATripSection/PlanATripSection.vue';
 
 import { documentProperty, useDocumentType } from '@/js/properties';
+import { parseTripQuery, TRIP_QUERY_KEY } from '@/js/trip-prefill';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
 const props = defineProps({ ...documentProperty });
+// a trip to plan at once, given by the url: the journey a check of Itinévert found (CardItinevertJourney.vue)
+const route = useRoute();
+const prefill = computed(() => parseTripQuery(route.query[TRIP_QUERY_KEY]));
 
 defineEmits(['has-protection-area', 'highlight-document']);
 
 const { documentType } = useDocumentType(props);
 
-// whether the "nearby stop" or "plan a trip" section is active
-const activeSection = ref('nearbyStops');
+// whether the "nearby stop" or "plan a trip" section is active: the trip of the url, planned at once
+const activeSection = ref(prefill.value ? 'planATrip' : 'nearbyStops');
 const stopDocuments = ref<C2cDocument[]>([]);
 const showAccessibilityInfo = ref(false);
-const visible = ref(false);
+const visible = ref(!!prefill.value);
+// the box of the trip of the url, in sight
+onMounted(async () => {
+  if (prefill.value) {
+    await nextTick();
+    document.getElementById('public-transport')?.scrollIntoView({ block: 'start' });
+  }
+});
 
 /** Copy access points to customize them */
 const accessWaypoints = computed(() => {
@@ -141,7 +154,7 @@ const mapDocuments = computed(() => {
 });
 
 watch(showAccessibilityInfo, (value) => {
-  visible.value = value;
+  visible.value = value || !!prefill.value;
 });
 </script>
 

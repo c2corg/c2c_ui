@@ -194,6 +194,7 @@ import { useGlobalProperties } from '@/js/composables/global-properties';
 import { fromLonLat, toLonLat } from '@/js/geo/projection';
 import planATripUtils, { type Section } from '@/js/plan-a-trip-utils';
 import { documentProperty, useDocumentType } from '@/js/properties';
+import { timeInputValue, type TripPrefill } from '@/js/trip-prefill';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 import { hasWinterActivity } from '@/js/winter-activities';
 
@@ -234,6 +235,8 @@ const props = defineProps({
     type: Object as PropType<C2cDocument & { calculated_duration?: number | null; durations?: string[] | null }>,
     required: true,
   },
+  // a trip to plan at once: the journey a check of Itinévert found (trip-prefill.ts)
+  prefill: { type: Object as PropType<TripPrefill | null>, default: null },
 });
 
 const emit = defineEmits(['calculate-route', 'has-protection-area']);
@@ -406,7 +409,29 @@ loadReachableWaypoints().then(() => {
   if (reachableWaypoints.value.length === 1) {
     currentData.value.selectedWaypoint = reachableWaypoints.value[0];
   }
+  if (props.prefill) {
+    void planPrefilledTrip(props.prefill);
+  }
 });
+
+/**
+ * The trip of the url, computed at once: from the address of the search of Itinévert (rounded, so named as such), on
+ * its date, leaving after the departure of the journey found, to its access waypoint. The user changes it from there.
+ */
+async function planPrefilledTrip(trip: TripPrefill) {
+  const data = outboundData.value;
+  const coordinates = [trip.lon, trip.lat];
+  data.fromAddress = { address: $gettext('The address of my search'), geometry: { coordinates } };
+  data.fromCoordinates = coordinates;
+  data.selectedDate = trip.date;
+  data.selectedTime = timeInputValue(trip.time);
+  data.timePreference = 'leave-after';
+  data.selectedWaypoint =
+    reachableWaypoints.value.find((waypoint) => waypoint.id === trip.waypoint) ?? data.selectedWaypoint;
+  if (data.selectedWaypoint) {
+    await calculateRoute();
+  }
+}
 
 function handleUpdateFromAddress(address: Address) {
   const data = activeTab.value === 'outbound' ? outboundData.value : returnData.value;

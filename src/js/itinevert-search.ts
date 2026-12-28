@@ -3,7 +3,8 @@
  *
  * The API proposes the hubs of a town (/itinevert/hubs), then computes from a hub on a date the time on site of each
  * route (/itinevert/reachable). The route listings take `itv=<hub>,<date>` to keep the reachable routes of that search,
- * which must be computed first: the listing never calls Navitia.
+ * which must be computed first: the listing never calls Navitia. `itv=<hub>,<date>,oneway`: a one-way trip, the routes
+ * reached by the outbound (the return another day, or from elsewhere), from the same search.
  */
 import { HttpClient } from '@/js/apis/http';
 import config from '@/js/config';
@@ -40,14 +41,14 @@ export type Hub = {
 
 export type HubsAnswer = { insee: string | null; hubs: Hub[]; day_class?: string };
 
-/** The times are in minutes from the midnight of the date */
+/** The times are in minutes from the midnight of the date. No departure nor time on site for a one-way trip */
 export type RouteAccess = {
   id: number;
   arrival: number;
-  departure: number;
+  departure: number | null;
   arrival_waypoint_id: number;
-  departure_waypoint_id: number;
-  time_on_site: number;
+  departure_waypoint_id: number | null;
+  time_on_site: number | null;
   /** In minutes, null when unknown */
   duration: number | null;
 };
@@ -66,10 +67,42 @@ export type ReachableAnswer = {
   computed_on: string;
   waypoints: { id: number; arrival: number | null; departure: number | null }[];
   routes: RouteAccess[];
+  /** A one-way trip: added by the interface, from its search */
+  one_way?: boolean;
 };
 
-/** A journey of the check, in minutes from the midnight of the date */
-export type CheckedJourney = { departure: number; arrival: number; transfers: number };
+/** A section of a journey of the check: a walk, or a line from a stop to another */
+export type JourneySection = {
+  /** Of Navitia: public_transport, street_network, transfer, crow_fly... */
+  type: string | null;
+  /** The mode of a walk (walking...) */
+  mode: string | null;
+  departure: number;
+  arrival: number;
+  from_name: string | null;
+  to_name: string | null;
+  /** The code of the line */
+  line: string | null;
+  /** TER, Bus, Car... */
+  commercial_mode: string | null;
+  physical_mode: string | null;
+  network: string | null;
+  direction: string | null;
+  /** Of the line, hexadecimal without # */
+  color: string | null;
+  text_color: string | null;
+  /** The path, [lon, lat]: from stop to stop for a line without shape */
+  coordinates: number[][];
+};
+
+/** A journey of the check, in minutes from the midnight of the date: from the address to the stop of the access */
+export type CheckedJourney = {
+  departure: number;
+  arrival: number;
+  transfers: number;
+  /** None from an API before the sections */
+  sections?: JourneySection[];
+};
 
 /** The access of a route with the real timetables of the date (/itinevert/check) */
 export type CheckAnswer = {
@@ -84,9 +117,12 @@ export type CheckAnswer = {
   time_on_site: number | null;
   outbound: CheckedJourney | null;
   return: CheckedJourney | null;
+  /** The outbound alone was checked */
+  one_way?: boolean;
 };
 
-export type ItinevertSearch = { origin: string; date: string };
+/** OneWay: a one-way trip, the return another day or from elsewhere */
+export type ItinevertSearch = { origin: string; date: string; oneWay?: boolean };
 
 const api = new HttpClient({ baseURL: config.urls.api });
 
@@ -108,22 +144,35 @@ export function getHubsOfPage(page: number, date?: string) {
 }
 
 /**
- * The real timetables of the date for the access waypoints of a route, from the address: two light requests of the API,
- * not cached by it
+ * The real timetables of the date for the access waypoints of a route, from the address: two light requests of the API
+ * (one for a one-way trip, without return waypoint), not cached by it
  */
-export function getCheck(date: string, position: Position, waypoint: number, returnWaypoint: number) {
-  return api.get<CheckAnswer>('/itinevert/check', {
-    params: { lon: position.lon, lat: position.lat, date, waypoint, return_waypoint: returnWaypoint },
-  });
+export function getCheck(date: string, position: Position, waypoint: number, returnWaypoint: number | null) {
+  const params: Record<string, string | number | boolean> = { lon: position.lon, lat: position.lat, date, waypoint };
+  if (returnWaypoint === null) {
+    params.one_way = true;
+  } else {
+    params.return_waypoint = returnWaypoint;
+  }
+  return api.get<CheckAnswer>('/itinevert/check', { params });
 }
 
 export function getReachable(search: ItinevertSearch) {
-  return api.get<ReachableAnswer>('/itinevert/reachable', { params: search });
+  const params: Record<string, string | boolean> = { origin: search.origin, date: search.date };
+  if (search.oneWay) {
+    params.one_way = true;
+  }
+  return api.get<ReachableAnswer>('/itinevert/reachable', { params });
 }
 
 /** The value of the `itv` parameter of a search */
 export function toQueryValue(search: ItinevertSearch): string {
-  return `${search.origin},${search.date}`;
+  return `${search.origin},${search.date}${search.oneWay ? ',oneway' : ''}`;
+}
+
+/** The search an answer of /itinevert/reachable is the one of */
+export function searchOf(answer: ReachableAnswer): ItinevertSearch {
+  return { origin: answer.origin, date: answer.date, ...(answer.one_way ? { oneWay: true } : {}) };
 }
 
 /**
@@ -143,11 +192,15 @@ export function parseQueryValue(value: unknown): ItinevertSearch | null {
   if (typeof value !== 'string') {
     return null;
   }
-  const [origin, date] = value.split(',');
-  if (!origin?.startsWith('stop_area:') || !/^\d{4}-\d{2}-\d{2}$/.test(date ?? '')) {
+  const [origin, date, ...more] = value.split(',');
+  if (
+    !origin?.startsWith('stop_area:') ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(date ?? '') ||
+    !(more.length === 0 || (more.length === 1 && more[0] === 'oneway'))
+  ) {
     return null;
   }
-  return { origin, date };
+  return more.length ? { origin, date, oneWay: true } : { origin, date };
 }
 
 /** The value of the `itvp` parameter: the position rounded to 3 decimals (about 100 m) */
@@ -182,9 +235,9 @@ export function formatDuration(minutes: number): string {
   return rest === 0 ? `${hours} h` : `${hours} h ${String(rest).padStart(2, '0')}`;
 }
 
-/** Whether the time on site covers the duration of the route: null when the duration is unknown */
+/** Whether the time on site covers the duration of the route: null when the duration is unknown, or one-way */
 export function fitsDuration(access: RouteAccess): boolean | null {
-  return access.duration === null ? null : access.time_on_site >= access.duration;
+  return access.duration === null || access.time_on_site === null ? null : access.time_on_site >= access.duration;
 }
 
 /** A distance in meters, in kilometers with one decimal: 2.1 km (no decimal from 10 km) */

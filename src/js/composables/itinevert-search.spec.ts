@@ -85,6 +85,39 @@ describe('the itinevert search of the url', () => {
     expect(getCheck).toHaveBeenCalledTimes(1);
   });
 
+  it('shows the journey of the route checked last on the map, and on demand', async () => {
+    getReachable.mockResolvedValue({ data: answer });
+    await ensureItinevertSearch({ itv: ITV, itvp: '5.715,45.191' });
+    const { routeAccess, checkRoute, shownCheck, shownRoute, showJourneyOnMap, mapRequest } = useItinevertSearch();
+    expect(shownCheck.value).toBeNull();
+    await checkRoute(routeAccess(10)!);
+    expect(shownRoute.value).toBe(10);
+    expect(shownCheck.value).toEqual({ arrival: 540 });
+    const request = mapRequest.value;
+    showJourneyOnMap(10);
+    expect(mapRequest.value).toBe(request + 1);
+    // a route not checked: nothing to show
+    showJourneyOnMap(11);
+    expect(mapRequest.value).toBe(request + 1);
+    // another search: no journey shown
+    await ensureItinevertSearch({});
+    expect(shownCheck.value).toBeNull();
+  });
+
+  it('searches and checks a one-way trip: the outbound alone', async () => {
+    getReachable.mockResolvedValue({ data: answer });
+    const found = await ensureItinevertSearch({ itv: `${ITV},oneway`, itvp: '5.715,45.191' });
+    expect(getReachable).toHaveBeenCalledWith({ origin: 'stop_area:1', date: '2026-12-05', oneWay: true });
+    const { search, routeAccess, checkRoute } = useItinevertSearch();
+    expect(search.value?.one_way).toBe(true);
+    expect(found).toBe(answer);
+    await checkRoute(routeAccess(10)!);
+    expect(getCheck).toHaveBeenCalledWith('2026-12-05', { lon: 5.715, lat: 45.191 }, 2, null);
+    // the search of both ways is another one
+    await ensureItinevertSearch({ itv: ITV });
+    expect(getReachable).toHaveBeenCalledTimes(2);
+  });
+
   it('checks from the position of the hub without address in the url (old link)', async () => {
     getReachable.mockResolvedValue({ data: answer });
     await ensureItinevertSearch({ itv: ITV });

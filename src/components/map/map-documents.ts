@@ -19,6 +19,8 @@ export type FeatureProperties = {
   image_url?: string;
   name?: string;
   isWalking?: boolean;
+  /** Its name always shown, not only when highlighted: the times of a journey (itinevert-journey.ts) */
+  alwaysLabel?: boolean;
   // a waypoint numbered as in the list next to the map, instead of its icon
   number?: number;
 };
@@ -494,7 +496,10 @@ export function featureStyle(
   if (part === 'point') {
     return {
       style: pointStyle(document, highlight, monochrome && group !== 'nearby'),
-      label: label(title, highlight),
+      label:
+        properties?.alwaysLabel && properties.name
+          ? { text: properties.name, publicTransport: true }
+          : label(title, highlight),
     };
   }
   if (geometry.type === 'Polygon' || geometry.type === 'MultiPolygon') {

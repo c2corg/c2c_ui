@@ -7,6 +7,7 @@ import {
   formatKilometers,
   formatMinutes,
   getCheck,
+  getReachable,
   maxSearchDate,
   parsePositionValue,
   parseQueryValue,
@@ -41,6 +42,14 @@ describe('itinevert search', () => {
     expect(parseQueryValue(toQueryValue(search))).toEqual(search);
   });
 
+  it('writes and reads a one-way search', () => {
+    const search = { origin: 'stop_area:1', date: '2026-12-05', oneWay: true };
+    expect(toQueryValue(search)).toBe('stop_area:1,2026-12-05,oneway');
+    expect(parseQueryValue(toQueryValue(search))).toEqual(search);
+    expect(parseQueryValue('stop_area:1,2026-12-05,return')).toBeNull();
+    expect(parseQueryValue('stop_area:1,2026-12-05,oneway,oneway')).toBeNull();
+  });
+
   it('ignores an invalid search', () => {
     expect(parseQueryValue(undefined)).toBeNull();
     expect(parseQueryValue(['stop_area:1,2026-12-05'])).toBeNull();
@@ -73,6 +82,23 @@ describe('itinevert search', () => {
     get.mockRestore();
   });
 
+  it('asks the outbound alone for a one-way trip', async () => {
+    const get = vi.spyOn(HttpClient.prototype, 'get').mockResolvedValue({ data: {} } as never);
+    await getCheck('2026-12-05', { lon: 5.715, lat: 45.191 }, 2, null);
+    expect(get).toHaveBeenCalledWith('/itinevert/check', {
+      params: { lon: 5.715, lat: 45.191, date: '2026-12-05', waypoint: 2, one_way: true },
+    });
+    await getReachable({ origin: 'stop_area:1', date: '2026-12-05', oneWay: true });
+    expect(get).toHaveBeenLastCalledWith('/itinevert/reachable', {
+      params: { origin: 'stop_area:1', date: '2026-12-05', one_way: true },
+    });
+    await getReachable({ origin: 'stop_area:1', date: '2026-12-05' });
+    expect(get).toHaveBeenLastCalledWith('/itinevert/reachable', {
+      params: { origin: 'stop_area:1', date: '2026-12-05' },
+    });
+    get.mockRestore();
+  });
+
   it('formats the times and the durations', () => {
     expect(formatMinutes(8 * 60 + 5)).toBe('08:05');
     expect(formatMinutes(1440 + 30)).toBe('+1 00:30');
@@ -85,6 +111,8 @@ describe('itinevert search', () => {
     expect(fitsDuration(access(300, 240))).toBe(true);
     expect(fitsDuration(access(200, 240))).toBe(false);
     expect(fitsDuration(access(200, null))).toBeNull();
+    // a one-way trip: no time on site
+    expect(fitsDuration({ ...access(0, 240), departure: null, time_on_site: null })).toBeNull();
   });
 
   it('gives the day in France', () => {

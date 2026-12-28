@@ -1,10 +1,12 @@
 <template>
   <span v-if="access" class="card-itinevert" :class="{ 'is-short': fits === false }" :title="title">
     <fa-icon icon="bus" class="card-icon" />
-    <template v-if="shown">
+    <template v-if="shown && shown.departure !== null && shown.time_on_site !== null">
       {{ formatMinutes(shown.arrival) }} → {{ formatMinutes(shown.departure) }} ·
       {{ formatDuration(shown.time_on_site) }} {{ $gettext('on site') }}
     </template>
+    <!-- a one-way trip: the arrival alone -->
+    <template v-else-if="shown">{{ $gettext('Arrival') }} {{ formatMinutes(shown.arrival) }}</template>
     <template v-else-if="checked?.answer">{{ $gettext('No public transport that day') }}</template>
 
     <span
@@ -14,7 +16,11 @@
     >
       <fa-icon :icon="fits === false ? 'xmark' : 'check'" aria-hidden="true" />
       <span>{{
-        fits === false ? $gettext('Not enough time on site by public transport') : $gettext('This route is accessible')
+        fits === false
+          ? $gettext('Not enough time on site by public transport')
+          : oneWay
+            ? $gettext('Reachable by public transport')
+            : $gettext('This route is accessible')
       }}</span>
     </span>
     <fa-icon v-else-if="checked?.loading" icon="circle-notch" spin :aria-label="$gettext('Checking')" />
@@ -41,18 +47,29 @@ import { formatDuration, formatMinutes } from '@/js/itinevert-search';
 const props = defineProps<{ documentId?: number }>();
 
 const { $gettext } = useGlobalProperties();
-const { routeAccess, routeCheck, checkRoute } = useItinevertSearch();
+const { search, routeAccess, routeCheck, checkRoute } = useItinevertSearch();
 const checkable = inject(ITINEVERT_CHECKABLE, true);
 
 /** The access of the route in the search of the url, from the cache of the API */
 const access = computed(() => routeAccess(props.documentId));
 const checked = computed(() => routeCheck(props.documentId));
 
-/** The times shown: the checked ones when there are, else the approximate ones. Null: no way to go there */
+const oneWay = computed(() => !!search.value?.one_way);
+
+/**
+ * The times shown: the checked ones when there are, else the approximate ones. Null: no way to go there. A one-way
+ * trip: the arrival alone
+ */
 const shown = computed(() => {
   const answer = checked.value?.answer;
   if (answer) {
-    return answer.arrival !== null && answer.departure !== null && answer.time_on_site !== null
+    if (answer.arrival === null) {
+      return null;
+    }
+    if (oneWay.value) {
+      return { arrival: answer.arrival, departure: null, time_on_site: null };
+    }
+    return answer.departure !== null && answer.time_on_site !== null
       ? { arrival: answer.arrival, departure: answer.departure, time_on_site: answer.time_on_site }
       : null;
   }
@@ -63,7 +80,7 @@ const shown = computed(() => {
 
 const fits = computed(() => {
   const duration = access.value?.duration;
-  if (!shown.value || duration === null || duration === undefined) {
+  if (!shown.value || shown.value.time_on_site === null || duration === null || duration === undefined) {
     return null;
   }
   return shown.value.time_on_site >= duration;
@@ -72,6 +89,11 @@ const fits = computed(() => {
 const title = computed(() => {
   if (!shown.value) {
     return '';
+  }
+  if (oneWay.value) {
+    return checked.value?.answer
+      ? $gettext('Arrival at the access, with the real timetables of the date')
+      : $gettext('Earliest arrival at the access by public transport (approximate)');
   }
   const times = checked.value?.answer
     ? $gettext('Arrival at the access and departure from it, with the real timetables of the date')

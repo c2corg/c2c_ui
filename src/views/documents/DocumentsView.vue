@@ -211,10 +211,11 @@ import { ApiData } from '@/js/apis/BaseApi';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import { useGlobalProperties } from '@/js/composables/global-properties';
-import { ensureItinevertSearch, resetItinevertSearch } from '@/js/composables/itinevert-search';
+import { ensureItinevertSearch, resetItinevertSearch, useItinevertSearch } from '@/js/composables/itinevert-search';
 import { usePullRefresh } from '@/js/composables/pull-refresh';
 import constants from '@/js/constants';
 import bus from '@/js/event-bus';
+import { checkDocuments, checkExtent } from '@/js/itinevert-journey';
 import { ITINEVERT_POSITION_QUERY_KEY, ITINEVERT_QUERY_KEY, parseQueryValue } from '@/js/itinevert-search';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 import { getPreferences } from '@/js/vue-plugins/local-storage';
@@ -306,7 +307,38 @@ const mapSearchDocuments = computed(() =>
   lastMapSearch.value?.type === documentType.value ? lastMapSearch.value.documents : []
 );
 
-const documentsShownOnMap = computed(() => filteredWaypoints.value.concat(mapSearchDocuments.value));
+// the journey of the route checked last (Itinévert): its lines, and the times where they are taken
+const { shownCheck, mapRequest } = useItinevertSearch();
+const journeyDocuments = computed(() =>
+  documentType.value === 'route' ? (checkDocuments(shownCheck.value) as C2cDocument[]) : []
+);
+
+const documentsShownOnMap = computed(() =>
+  filteredWaypoints.value.concat(mapSearchDocuments.value, journeyDocuments.value)
+);
+
+/** The map fitted to the journey shown, once drawn */
+async function fitToJourney() {
+  const extent = checkExtent(shownCheck.value);
+  if (!extent) {
+    return;
+  }
+  await nextTick();
+  mapInstance.value?.fitLonLat(extent);
+}
+// a journey found: shown at once on the map beside the list
+watch(shownCheck, (check) => {
+  if (check && showMap.value) {
+    void fitToJourney();
+  }
+});
+// asked from the card of the route ("See on the map"): the map shown, on a phone in place of the list
+watch(mapRequest, async () => {
+  if ($screen.isMobile && displayMode.value !== 'map') {
+    await setDisplayMode('map');
+  }
+  void fitToJourney();
+});
 
 usePullRefresh(() => {
   load();

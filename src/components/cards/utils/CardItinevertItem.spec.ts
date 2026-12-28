@@ -57,6 +57,29 @@ describe('CardItinevertItem', () => {
     expect(wrapper.find('button').text()).toBe('Check accessibility');
   });
 
+  it('shows the arrival alone for a one-way trip, and checks the outbound alone', async () => {
+    getReachable.mockResolvedValue({
+      data: {
+        origin: 'stop_area:1',
+        origin_lon: 5.7146,
+        origin_lat: 45.1914,
+        date: '2026-12-05',
+        routes: [{ ...access, departure: null, departure_waypoint_id: null, time_on_site: null }],
+        waypoints: [],
+      },
+    });
+    await ensureItinevertSearch({ itv: 'stop_area:1,2026-12-05,oneway', itvp: '5.715,45.191' });
+    getCheck.mockResolvedValue({ data: { arrival: 540, departure: null, time_on_site: null } });
+    const wrapper = mountItem();
+    expect(wrapper.text()).toContain('Arrival 08:20');
+    await wrapper.find('button').trigger('click');
+    await flushPromises();
+
+    expect(getCheck).toHaveBeenCalledWith('2026-12-05', { lon: 5.715, lat: 45.191 }, 2, null);
+    expect(wrapper.text()).toContain('Arrival 09:00');
+    expect(wrapper.text()).toContain('Reachable by public transport');
+  });
+
   it('offers no check where the user entered no address nor date', () => {
     const wrapper = mountItem({ [ITINEVERT_CHECKABLE]: false });
     expect(wrapper.text()).toContain('08:20 → 16:40');

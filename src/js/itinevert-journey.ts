@@ -1,0 +1,192 @@
+/**
+ * The journeys of the check of a route (/itinevert/check), to show them: their steps in the card of the route, their
+ * lines and times on the map of the listing (drawn as the journeys of the trip planner of a route, PlanATripSection).
+ */
+import start from '@/assets/img/boxes/geoloc-2.svg';
+import { fromLonLat } from '@/js/geo/projection';
+import { formatMinutes, type CheckAnswer, type CheckedJourney, type JourneySection } from '@/js/itinevert-search';
+
+/** A step of a journey: a walk, or a line taken from a stop to another */
+export type JourneyStep =
+  | { kind: 'walk'; minutes: number }
+  | {
+      kind: 'line';
+      /** The code of the line, else its mode (TER, Bus...) */
+      label: string;
+      mode: string | null;
+      /** Hexadecimal, with # */
+      color: string;
+      textColor: string;
+      departure: number;
+      arrival: number;
+      from: string | null;
+      to: string | null;
+      direction: string | null;
+    };
+
+const WALK_COLOR = '00008B';
+const DEFAULT_LINE_COLOR = '808080';
+
+const isLine = (section: JourneySection) =>
+  section.type === 'public_transport' || section.type === 'on_demand_transport';
+
+/** The colour of the line: grey for none or white (unseen on the map) */
+function lineColor(section: JourneySection): string {
+  if (!isLine(section)) {
+    return WALK_COLOR;
+  }
+  const color = section.color?.toUpperCase();
+  return !color || color === 'FFFFFF' ? DEFAULT_LINE_COLOR : color;
+}
+
+const lineLabel = (section: JourneySection) =>
+  section.line ?? section.commercial_mode ?? section.physical_mode ?? section.network ?? '?';
+
+/**
+ * The steps of a journey, from the address to the access of the route (`walkAfter`: the walk from the stop to the
+ * access waypoint, in the times of the check but not in the journey of Navitia) or back (`walkBefore`).
+ */
+export function journeySteps(
+  journey: CheckedJourney,
+  { walkBefore = 0, walkAfter = 0 }: { walkBefore?: number; walkAfter?: number } = {}
+): JourneyStep[] {
+  const steps: JourneyStep[] = [];
+  const walk = (minutes: number) => {
+    if (minutes <= 0) {
+      return;
+    }
+    const last = steps[steps.length - 1];
+    // the walks in a row (a walk then a transfer): one step
+    if (last?.kind === 'walk') {
+      last.minutes += minutes;
+    } else {
+      steps.push({ kind: 'walk', minutes });
+    }
+  };
+  walk(walkBefore);
+  for (const section of journey.sections ?? []) {
+    if (isLine(section)) {
+      steps.push({
+        kind: 'line',
+        label: lineLabel(section),
+        mode: section.commercial_mode ?? section.physical_mode,
+        color: `#${lineColor(section)}`,
+        textColor: section.text_color && section.color ? `#${section.text_color}` : '#FFFFFF',
+        departure: section.departure,
+        arrival: section.arrival,
+        from: section.from_name,
+        to: section.to_name,
+        direction: section.direction,
+      });
+    } else {
+      walk(section.arrival - section.departure);
+    }
+  }
+  walk(walkAfter);
+  return steps;
+}
+
+/** The steps of the outbound and of the return of a check, the walk to and from the access waypoint included */
+export function checkSteps(check: CheckAnswer) {
+  return {
+    outbound:
+      check.outbound?.sections?.length && check.arrival !== null
+        ? journeySteps(check.outbound, { walkAfter: check.arrival - check.outbound.arrival })
+        : null,
+    return:
+      check.return?.sections?.length && check.departure !== null
+        ? journeySteps(check.return, { walkBefore: check.return.departure - check.departure })
+        : null,
+  };
+}
+
+// the documents of the map (map-documents.ts) are in Web Mercator, with an elevation and a time
+const mercator = ([lon, lat]: number[]) => [...fromLonLat([lon, lat]), 0, 0];
+
+const point = (id: string, type: 'start' | 'p', [lon, lat]: number[], properties: Record<string, unknown>) => ({
+  document_id: id,
+  type,
+  geometry: { version: 1, geom: JSON.stringify({ type: 'Point', coordinates: mercator([lon, lat]) }) },
+  properties: { nonInteractive: true, ...properties },
+});
+
+function journeyDocuments(journey: CheckedJourney, prefix: string, isReturn: boolean) {
+  const documents: Record<string, unknown>[] = [];
+  const sections = (journey.sections ?? []).filter((section) => section.coordinates.length > 1);
+  sections.forEach((section, index) => {
+    const line = isLine(section);
+    documents.push({
+      document_id: `${prefix}-section-${index}`,
+      type: 'r',
+      geometry: {
+        version: 1,
+        geom: null,
+        geom_detail: JSON.stringify({ type: 'LineString', coordinates: section.coordinates.map(mercator) }),
+      },
+      properties: {
+        name: line ? lineLabel(section) : undefined,
+        color: lineColor(section),
+        isWalking: !line,
+        nonInteractive: true,
+      },
+    });
+    if (line) {
+      // where the line is taken: its time, permanently on the map
+      documents.push(
+        point(`${prefix}-board-${index}`, 'p', section.coordinates[0], {
+          name: `${formatMinutes(section.departure)} ${lineLabel(section)}`,
+          alwaysLabel: true,
+          color: '#FFFFFF',
+          border_color: '#000000',
+          radius: 6,
+        })
+      );
+    }
+  });
+  const last = sections[sections.length - 1];
+  if (last && !isReturn) {
+    // the arrival at the stop of the access
+    documents.push(
+      point(`${prefix}-end`, 'p', last.coordinates[last.coordinates.length - 1], {
+        name: formatMinutes(last.arrival),
+        alwaysLabel: true,
+        color: '#FFFFFF',
+        border_color: '#000000',
+        radius: 6,
+      })
+    );
+  }
+  return documents;
+}
+
+/** The journeys of a check as documents of the map: their lines, the address, the times where a line is taken */
+export function checkDocuments(check: CheckAnswer | null): Record<string, unknown>[] {
+  if (!check?.outbound?.sections?.length) {
+    return [];
+  }
+  return [
+    ...journeyDocuments(check.outbound, 'itinevert-outbound', false),
+    ...(check.return ? journeyDocuments(check.return, 'itinevert-return', true) : []),
+    point('itinevert-address', 'start', [check.lon, check.lat], {
+      name: formatMinutes(check.outbound.departure),
+      alwaysLabel: true,
+      color: '#4CAF50',
+      radius: 12,
+      image_url: start,
+    }),
+  ];
+}
+
+/** The extent of the journeys of a check, [west, south, east, north] (WGS84), null without sections */
+export function checkExtent(check: CheckAnswer | null): number[] | null {
+  const points = [check?.outbound, check?.return]
+    .flatMap((journey) => journey?.sections ?? [])
+    .flatMap((section) => section.coordinates);
+  if (!check || !points.length) {
+    return null;
+  }
+  points.push([check.lon, check.lat]);
+  const lons = points.map(([lon]) => lon);
+  const lats = points.map(([, lat]) => lat);
+  return [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)];
+}

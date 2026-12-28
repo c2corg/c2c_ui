@@ -41,7 +41,14 @@
 
       <div class="hub-search-field">
         <label :for="`${id}-date`">{{ $gettext('On') }}</label>
-        <input :id="`${id}-date`" v-model="date" type="date" class="input" :min="today" :max="maxDate" required />
+        <span class="hub-search-date">
+          <input :id="`${id}-date`" v-model="date" type="date" class="input" :min="today" :max="maxDate" required />
+          <!-- the return another day, or from elsewhere: the routes reached by the outbound -->
+          <label class="checkbox hub-search-one-way" :title="$gettext('The return another day, or from elsewhere')">
+            <input v-model="oneWay" type="checkbox" />
+            {{ $gettext('One way') }}
+          </label>
+        </span>
       </div>
 
       <div class="hub-search-actions">
@@ -114,6 +121,17 @@ const {
   rememberSelectedHub,
 } = useHubSearch(activeSearch.value?.date);
 
+// a one-way trip: the routes reached by the outbound, from the same search (no other request of the timetables)
+const oneWay = ref(!!activeSearch.value?.oneWay);
+watch(
+  () => activeSearch.value?.oneWay,
+  (value) => {
+    if (activeSearch.value) {
+      oneWay.value = !!value;
+    }
+  }
+);
+
 // arriving with a search in the url (a link, a reload): the form is shown, to change or remove it
 if (activeSearch.value) {
   panelOpen.value = true;
@@ -177,7 +195,10 @@ async function search() {
   const current = ++submission;
   searching.value = true;
   errorMessage.value = null;
-  const searchQuery = toSearchQuery({ origin: origin.value, date: date.value }, town.value);
+  const searchQuery = toSearchQuery(
+    { origin: origin.value, date: date.value, ...(oneWay.value ? { oneWay: true } : {}) },
+    town.value
+  );
   try {
     // computed before the listing reads it
     await ensureItinevertSearch(searchQuery);
@@ -244,6 +265,26 @@ function clearSearch() {
   .hub-search-caption {
     font-weight: bold;
   }
+}
+
+/* the date and the one-way trip on one line */
+.hub-search-date {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+
+  .input {
+    width: auto;
+  }
+}
+
+.hub-search-field .hub-search-one-way {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: normal;
+  white-space: nowrap;
 }
 
 .hub-search-hub {

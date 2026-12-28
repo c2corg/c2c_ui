@@ -7,6 +7,7 @@ import {
   ITINEVERT_QUERY_KEY,
   parsePositionValue,
   parseQueryValue,
+  searchOf,
   toPositionValue,
   toQueryValue,
   type CheckAnswer,
@@ -29,7 +30,6 @@ let checksGeneration = 0;
 /** Whether the form of the search is unfolded: shared by its button (in the filters) and the form (below them) */
 const panelOpen = ref(false);
 
-/** The checks of the routes of the search, by route: loading, answered or failed */
 /**
  * Whether the route cards below offer to check their times: not where the user entered neither an address nor a date
  * (the ideas of a town page, searched from its hubs on a Saturday chosen for them).
@@ -37,11 +37,17 @@ const panelOpen = ref(false);
 export const ITINEVERT_CHECKABLE: InjectionKey<boolean> = Symbol('itinevert-checkable');
 
 export type RouteCheck = { loading: boolean; answer: CheckAnswer | null; failed: boolean };
+/** The checks of the routes of the search, by route: loading, answered or failed */
 const checks = ref<Record<number, RouteCheck>>({});
+/** The route whose checked journey the map of the listing shows: the last one checked, or the one asked */
+const shownRoute = ref<number | null>(null);
+/** Changed when a journey is asked to be seen on the map: the listing shows its map (a phone) and fits it */
+const mapRequest = ref(0);
 
 function resetChecks() {
   checksGeneration += 1;
   checks.value = {};
+  shownRoute.value = null;
 }
 
 function setPosition(newPosition: Position | null) {
@@ -76,7 +82,7 @@ export function ensureItinevertSearch(query: Record<string, unknown>): Promise<R
     return Promise.resolve(null);
   }
   const key = toQueryValue(search);
-  if (current.value && toQueryValue(current.value) === key) {
+  if (current.value && toQueryValue(searchOf(current.value)) === key) {
     // back to the search shown: a search asked meanwhile is obsolete
     searchGeneration += 1;
     pending = null;
@@ -93,7 +99,8 @@ export function ensureItinevertSearch(query: Record<string, unknown>): Promise<R
     .then(({ data }) => {
       // the address stays the one of the search shown until this one succeeds, then both change together
       if (generation === searchGeneration) {
-        current.value = data;
+        // the answer does not tell a one-way search: kept with it
+        current.value = search.oneWay ? { ...data, one_way: true } : data;
         // the checks are those of another search
         resetChecks();
         setPosition(pending?.promise === promise ? pending.position : newPosition);
@@ -123,15 +130,27 @@ async function checkRoute(access: RouteAccess) {
   const generation = checksGeneration;
   checks.value[access.id] = { loading: true, answer: null, failed: false };
   try {
-    const { data } = await getCheck(search.date, from, access.arrival_waypoint_id, access.departure_waypoint_id);
+    // a one-way trip: the outbound alone
+    const returnWaypoint = search.one_way ? null : access.departure_waypoint_id;
+    const { data } = await getCheck(search.date, from, access.arrival_waypoint_id, returnWaypoint);
     // the search or its address changed meanwhile: the answer is not the one of the checks shown
     if (generation === checksGeneration) {
       checks.value[access.id] = { loading: false, answer: data, failed: false };
+      // the journey found, on the map of the listing
+      shownRoute.value = access.id;
     }
   } catch {
     if (generation === checksGeneration) {
       checks.value[access.id] = { loading: false, answer: null, failed: true };
     }
+  }
+}
+
+/** Show the journey of a route checked on the map of the listing: its map shown (a phone), fitted to it */
+function showJourneyOnMap(id: number) {
+  if (checks.value[id]?.answer) {
+    shownRoute.value = id;
+    mapRequest.value += 1;
   }
 }
 
@@ -143,6 +162,11 @@ export function useItinevertSearch() {
     /** The check of a route, undefined until it is asked */
     routeCheck: (id: number | undefined): RouteCheck | undefined => (id === undefined ? undefined : checks.value[id]),
     checkRoute,
+    /** The check whose journey the map shows, null when none */
+    shownCheck: computed(() => (shownRoute.value === null ? null : (checks.value[shownRoute.value]?.answer ?? null))),
+    shownRoute: computed(() => shownRoute.value),
+    showJourneyOnMap,
+    mapRequest: computed(() => mapRequest.value),
     /** The access of a route in the search, undefined when it is not reachable or there is no search */
     routeAccess: (id: number | undefined): RouteAccess | undefined =>
       id === undefined ? undefined : routes.value.get(id),
