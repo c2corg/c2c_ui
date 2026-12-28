@@ -107,7 +107,13 @@ const author = computed(() => (document.value!.author ? document.value!.author :
 
 function show(documentId: number) {
   visible.value = true;
-  promise.value = (c2c.image as DocumentService).getCooked(documentId, c2c.getApiLang($language.current ?? undefined)!);
+  promise.value = (c2c.image as DocumentService).getCooked(
+    documentId,
+    c2c.getApiLang($language.current ?? undefined)!,
+    {
+      view: true,
+    }
+  );
 }
 
 function hide() {

@@ -204,6 +204,7 @@
       { "id": "partial_trip" },
       { "id": "participant_count" },
       { "id": "public_transport", "properties": { "url": "owpt" } },
+      { "id": "public_view_count" },
       { "id": "quality", "properties": { "url": "qa" } },
       { "id": "rock_free_rating", "properties": { "url": "frat", "activities": ["rock_climbing"] } },
       { "id": "ski_rating", "properties": { "url": "trat", "activities": ["skitouring"] } },

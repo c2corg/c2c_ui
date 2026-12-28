@@ -142,6 +142,7 @@
     <span v-translate>public_transport</span>
     <span v-translate>public_transportation_rating</span>
     <span v-translate>public_transportation_types</span>
+    <span v-translate>public_view_count</span>
     <span v-translate>publication_date</span>
     <span v-translate>qualification</span>
     <span v-translate>quality</span>

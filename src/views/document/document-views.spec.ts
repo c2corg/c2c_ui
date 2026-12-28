@@ -128,7 +128,7 @@ describe('document views', () => {
     const errors = vi.spyOn(console, 'warn');
     const wrapper = await mountView(type, view as Component);
 
-    expect(api.getCooked).toHaveBeenCalledWith(12, 'fr');
+    expect(api.getCooked).toHaveBeenCalledWith(12, 'fr', { view: true });
     expect(wrapper.html()).not.toBe('');
     // a binding the template reads missing from the setup, or a child component not imported
     const missing = errors.mock.calls.filter(([message]) =>

@@ -712,6 +712,10 @@
     "values": "public_transportation_types",
     "multiple": true
   },
+  "public_view_count": {
+    "type": "boolean",
+    "default": false
+  },
   "publication_date": {
     "type": "text"
   },

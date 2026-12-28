@@ -95,7 +95,7 @@ describe('useDocumentView', () => {
   it('loads the document of the route, and puts its title in the url', async () => {
     const { vm } = await mountAt('/routes/12/fr');
 
-    expect(api.getCooked).toHaveBeenCalledExactlyOnceWith(12, 'fr');
+    expect(api.getCooked).toHaveBeenCalledExactlyOnceWith(12, 'fr', { view: true });
     expect(vm.documentType).toBe('route');
     expect(vm.documentId).toBe(12);
     expect(vm.document?.document_id).toBe(12);
@@ -141,7 +141,7 @@ describe('useDocumentView', () => {
   it('asks the document in the language of the interface when the url has none', async () => {
     await mountAt('/routes/12');
 
-    expect(api.getCooked).toHaveBeenCalledWith(12, 'en');
+    expect(api.getCooked).toHaveBeenCalledWith(12, 'en', { view: true });
   });
 
   it('loads another document on navigation', async () => {
@@ -151,7 +151,7 @@ describe('useDocumentView', () => {
     await router.push('/routes/13/fr');
     await flushPromises();
 
-    expect(api.getCooked).toHaveBeenLastCalledWith(13, 'fr');
+    expect(api.getCooked).toHaveBeenLastCalledWith(13, 'fr', { view: true });
   });
 
   it('sets the head tags of the document, and removes them when unmounted', async () => {

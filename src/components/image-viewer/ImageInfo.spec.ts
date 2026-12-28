@@ -57,7 +57,7 @@ describe('ImageInfo', () => {
       books: [doc('b', 4, 'Topo Vercors')],
     });
 
-    expect(getCooked).toHaveBeenCalledWith(42, 'fr');
+    expect(getCooked).toHaveBeenCalledWith(42, 'fr', { view: true });
     expect(wrapper.text()).toContain('Associations');
     const links = wrapper.findAll('a');
     expect(links.map((link) => link.text())).toEqual(['Belle journée', 'Fissure en Arc', 'Presles', 'Topo Vercors']);

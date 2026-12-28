@@ -221,7 +221,7 @@ export function useDocumentView<D extends C2cDocument = C2cDocument>(props: { dr
 
       globals.$imageViewer.clear();
       promise.value = service()
-        .getCooked(documentId.value, expectedLang.value)
+        .getCooked(documentId.value, expectedLang.value, { view: true })
         .then(handleRedirection)
         .then(() => {
           bus.emit('trigger-scroll');

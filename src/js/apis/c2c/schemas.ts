@@ -282,6 +282,9 @@ export const outing = fullDocument(
     avalanche_signs: z.nullish(z.array(oneOf('avalanche_signs'))),
     hut_status: z.nullish(oneOf('hut_status')),
     disable_comments: z.nullish(z.boolean()),
+    // the views: null for a reader who may not see them, private unless public_view_count (v6_api views/outing.py)
+    view_count: z.nullish(z.number()),
+    public_view_count: z.nullish(z.boolean()),
     hiking_rating: z.nullish(oneOf('hiking_ratings')),
     ski_rating: z.nullish(oneOf('ski_ratings')),
     labande_global_rating: z.nullish(oneOf('global_ratings')),
