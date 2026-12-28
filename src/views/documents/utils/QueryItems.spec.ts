@@ -74,6 +74,13 @@ describe('QueryItems', () => {
 
       await button(wrapper, 'Show results').trigger('click');
       expect(wrapper.findAllComponents(QueryItem)).toHaveLength(0);
+
+      // the ratings, hidden without their activity, still filter the list: they can be reset too
+      expect(button(wrapper, 'ratings').text()).toBe('ratings 1');
+      await button(wrapper, 'ratings').trigger('click');
+      await button(wrapper, 'Reset').trigger('click');
+      await flushPromises();
+      expect(router.currentRoute.value.query).toEqual({});
     });
 
     it('lets choose an activity where the ratings depend on it', async () => {

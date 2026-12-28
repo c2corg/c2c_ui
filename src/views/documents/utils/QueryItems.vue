@@ -283,6 +283,8 @@ const categorizedFields = computed(() => {
   for (const category of Object.keys(fieldsByCategory[documentType.value])) {
     const temp = {
       name: category,
+      // the keys of all its filters in the URL, also those of the filters hidden without their activity
+      keys: [] as string[],
       activeCount: 0,
       fields: [] as (typeof fields.value)[string][],
     };
@@ -293,6 +295,7 @@ const categorizedFields = computed(() => {
       const field = fields.value[name];
       if (field !== undefined && field.url) {
         addCategory = true;
+        temp.keys.push(field.url);
 
         if (route.query[field.url] !== undefined) {
           temp.activeCount += 1;
@@ -338,7 +341,7 @@ const typeField = computed(() => fields.value[documentType.value === 'waypoint' 
 const sheetKeys = computed<string[]>(() => {
   if (sheet.value === MULTI_SEARCH) return associations.value.map((type) => constants.objectDefinitions[type].letter);
   if (sheet.value === SORT) return ['sort'];
-  return (sheetCategory.value?.fields ?? []).map((field) => field.url!);
+  return sheetCategory.value?.keys ?? [];
 });
 const sheetIsFiltering = computed(() => sheetKeys.value.some((key) => route.query[key] !== undefined));
 
