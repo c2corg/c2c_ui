@@ -126,7 +126,7 @@ import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef, watch }
 import { useRoute, useRouter } from 'vue-router';
 
 import WeatherStationTable from '@/components/weather-stations/WeatherStationTable.vue';
-import { massifsOf } from '@/components/weather-stations/station-table';
+import { massifsOf, regionHolds } from '@/components/weather-stations/station-table';
 import { useWeatherStations } from '@/components/weather-stations/use-weather-stations';
 import avalancheBulletins from '@/js/apis/avalanche-bulletin-service';
 import { useGlobalProperties } from '@/js/composables/global-properties';
@@ -183,7 +183,8 @@ function setQuery(patch: Record<string, string>) {
   if ('q' in patch || 'mine' in patch) patch = { open: '', ...patch };
   const query = { ...route.query, ...patch };
   for (const [key, value] of Object.entries(patch)) if (!value) delete query[key];
-  void router.replace({ query });
+  // the hash stays: losing it would be another page for the router, which would scroll to the top
+  void router.replace({ query, hash: route.hash });
 }
 
 const starred = shallowRef<ReadonlySet<string>>(new Set(readStars()));
@@ -277,7 +278,15 @@ const massifs = computed(() =>
   )
 );
 
+// --- the massif, or the region, the page is linked for (#FR-07): its massifs are open, the page scrolls to the first
+
+const linked = computed(() => route.hash.slice(1));
+const linkedKeys = computed(() =>
+  linked.value ? massifs.value.filter(({ regionId }) => regionHolds(linked.value, regionId)).map(({ key }) => key) : []
+);
+
 // --- the open massifs, in the URL (?open=all, none, or their keys): without it, those searched for, else the starred
+// and the linked ones
 
 const openMassifs = computed<ReadonlySet<string>>(() => {
   const open = param('open');
@@ -285,7 +294,7 @@ const openMassifs = computed<ReadonlySet<string>>(() => {
   if (open === 'all') return new Set(keys);
   if (open) return new Set(open.split(','));
   if (text.value.trim() || mine.value || near.value) return new Set(keys);
-  return new Set(keys.filter((key) => starred.value.has(key)));
+  return new Set(keys.filter((key) => starred.value.has(key) || linkedKeys.value.includes(key)));
 });
 
 const allOpen = computed(() => massifs.value.every((massif) => openMassifs.value.has(massif.key)));
@@ -296,19 +305,41 @@ function toggleMassif(key: string) {
   setQuery({ open: [...next].join(',') || 'none' });
 }
 
-// a filter changed from further down the page: back to the top of the table, else the reader is left at its end
 const table = useTemplateRef('table');
+
+// brings an element of the table under its header, which stays in view; only upwards with `upOnly`
+function scrollUnderHeader(element: HTMLElement, header: HTMLElement, upOnly = false) {
+  // where the header of the table sticks
+  const stuck = parseFloat(getComputedStyle(header).top) || 0;
+  const offset = element.getBoundingClientRect().top - stuck - (upOnly ? 0 : header.offsetHeight);
+  if (!upOnly || offset < 0) window.scrollBy({ top: offset, behavior: 'instant' });
+}
+
+// once the table is there: it waits for the stations and the names of the massifs, which order them
+const ready = computed(() => !loading.value && !!stations.value?.length && namesSettled.value);
+watch(
+  [ready, linked],
+  async () => {
+    if (!ready.value || !linked.value) return;
+    await nextTick();
+    const element = table.value?.$el as HTMLElement | undefined;
+    const header = element?.querySelector('thead');
+    const massif = element?.querySelector<HTMLElement>(`tbody[data-massif="${linkedKeys.value[0]}"]`);
+    if (header && massif) scrollUnderHeader(massif, header);
+    // the router left the page where the link was
+    else window.scrollTo({ top: 0, behavior: 'instant' });
+  },
+  { immediate: true }
+);
+
+// a filter changed from further down the page: back to the top of the table, else the reader is left at its end
 watch(
   () => [text.value, country.value, mine.value, near.value],
   async () => {
     await nextTick();
     const element = table.value?.$el as HTMLElement | undefined;
     const header = element?.querySelector('thead');
-    if (!element || !header) return;
-    // where the header of the table sticks
-    const stuck = parseFloat(getComputedStyle(header).top) || 0;
-    const { top } = element.getBoundingClientRect();
-    if (top < stuck) window.scrollBy({ top: top - stuck, behavior: 'instant' });
+    if (element && header) scrollUnderHeader(element, header, true);
   }
 );
 
