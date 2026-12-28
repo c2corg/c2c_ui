@@ -61,6 +61,8 @@
         </h1>
       </div>
 
+      <section-links v-if="isNormalView && $screen.isMobile" />
+
       <images-uploader ref="uploader" :lang="lang!" :parent-document="document" />
     </div>
   </div>
@@ -73,6 +75,7 @@ import DocumentVersionBanner from './DocumentVersionBanner.vue';
 import FavouriteButton from './FavouriteButton.vue';
 import FollowButton from './FollowButton.vue';
 import GotopButton from './GotopButton.vue';
+import SectionLinks from './SectionLinks.vue';
 import SocialNetworkSharing from './SocialNetworkSharing.vue';
 
 import ImagesUploader from '@/components/images-uploader/ImagesUploader.vue';
