@@ -6,6 +6,7 @@ import {
   documentFlights,
   documentPoints,
   documentTrack,
+  meetingPoint,
   pointsDistance,
   segmentCrossedAreas,
   trackRelation,
@@ -99,6 +100,19 @@ describe('documentPoints', () => {
     expect(points[1]![0]).toBeCloseTo(6.1);
   });
 
+  it('reads only the point of a waypoint, an image or an incident, not those of what it is linked to', () => {
+    const linked = [{ geometry: { geom: apiGeometry('Point', [[6.1, 45.1]]) } }];
+    for (const type of ['w', 'i', 'x']) {
+      const points = documentPoints({
+        type,
+        geometry: { geom: apiGeometry('Point', [[6, 45]]) },
+        associations: { waypoints: linked, routes: linked },
+      });
+      expect(points).toHaveLength(1);
+      expect(points[0]![0]).toBeCloseTo(6);
+    }
+  });
+
   it('is empty without a geometry', () => {
     expect(documentPoints(null)).toEqual([]);
     expect(documentPoints({ geometry: { geom: 'not json' } })).toEqual([]);
@@ -163,6 +177,21 @@ describe('trackRelation', () => {
         ],
       ])
     ).toBeNull();
+  });
+});
+
+describe('meetingPoint', () => {
+  it('is the middle point in the area, or else one close to it', () => {
+    const [far, near, a, b, c] = [
+      [5.9, 45.005],
+      [6.0105, 45.005],
+      [6.002, 45.005],
+      [6.004, 45.005],
+      [6.006, 45.005],
+    ];
+    expect(meetingPoint([square], [far!, near!, a!, b!, c!])).toBe(b);
+    expect(meetingPoint([square], [far!, near!])).toBe(near);
+    expect(meetingPoint([square], [far!])).toBeNull();
   });
 });
 

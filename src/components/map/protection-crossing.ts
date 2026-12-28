@@ -251,6 +251,19 @@ export function pointsDistance(geometry: Geometry, points: Position[]): number {
   return distance;
 }
 
+/**
+ * Where a document meets areas: the middle one of its points in them, or else the first one close to them. Null when
+ * none is.
+ */
+export function meetingPoint(geometries: Geometry[], points: Position[]): Position | null {
+  const parts = geometries.flatMap(polygons);
+  const inside = points.filter((point) =>
+    parts.some(([outer, ...holes]) => inRing(point, outer!) && !holes.some((hole) => inRing(point, hole)))
+  );
+  if (inside.length) return inside[Math.floor(inside.length / 2)]!;
+  return points.find((point) => parts.some((polygon) => nearPolygon(point, polygon, NEAR_METRES))) ?? null;
+}
+
 // the lines of a geometry of the API (EPSG:3857, as JSON), in longitude and latitude; a point is a line of one
 function geometryLines(json: string | null | undefined): Position[][] {
   if (!json) return [];
@@ -276,6 +289,7 @@ const positions = (json: string | null | undefined): Position[] => geometryLines
 
 // a document of the API, as far as its geometry and those of its waypoints go
 interface LocatedDocument {
+  type?: string;
   geometry?: { geom?: string | null; geom_detail?: string | null } | null;
   waypoint_type?: string | null;
   associations?: { waypoints?: LocatedDocument[]; routes?: LocatedDocument[] } | null;
@@ -299,12 +313,14 @@ export function documentTrack(document: LocatedDocument | null | undefined): Pos
 
 /**
  * The points of a document to test against the areas: its track when it has one (thinned), or else its point and the
- * points of its associated waypoints and routes (those of an outing). Empty when nothing is located.
+ * points of its associated waypoints and routes (those of an outing). A waypoint, an image or an incident is where its
+ * point is, not where what it is linked to is. Empty when nothing is located.
  */
 export function documentPoints(document: LocatedDocument | null | undefined): Position[] {
   if (!document) return [];
   const track = documentTrack(document);
   if (track) return track.flat();
+  if (document.type && !['r', 'o'].includes(document.type)) return positions(document.geometry?.geom);
   return [
     ...positions(document.geometry?.geom),
     ...positions(document.geometry?.geom_detail),

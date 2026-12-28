@@ -913,6 +913,7 @@ import {
   documentFlights,
   documentPoints,
   documentTrack,
+  meetingPoint,
   pointsDistance,
   segmentCrossedAreas,
   trackRelation,
@@ -4792,9 +4793,10 @@ function showProtectionAreas(ids: number[]) {
   if (zoom >= PROTECTION_AREAS_MIN_ZOOM) {
     fitLonLat(extent);
   } else {
-    const points = documentPoints(props.documents?.[0]);
-    const inside = points.filter((point) => crossedAreas(areas, [point]).length);
-    const center = inside[Math.floor(inside.length / 2)] ?? [(extent[0] + extent[2]) / 2, (extent[1] + extent[3]) / 2];
+    const center = meetingPoint(
+      areas.map((area) => area.geometry),
+      documentPoints(props.documents?.[0])
+    ) ?? [(extent[0] + extent[2]) / 2, (extent[1] + extent[3]) / 2];
     map.easeTo({ center: center as [number, number], zoom: PROTECTION_AREAS_MIN_ZOOM + 1 });
   }
   openProtectionCard(BiodivInformation, { data: JSON.parse(areas[0]!.properties!.biodivData as string) });
