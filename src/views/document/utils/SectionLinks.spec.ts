@@ -12,6 +12,7 @@ const Page = defineComponent({
     <section-links />
     <div><h2 class="title is-2"><span> Description </span></h2></div>
     <div class="box image-box" />
+    <div class="modal"><h2 class="title is-2">Images</h2></div>
     <div v-if="outings" class="box"><div class="title is-2">Last outings</div></div>
   </div>`,
 });

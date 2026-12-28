@@ -32,8 +32,8 @@ interface Section {
 
 // a page with fewer sections has little to scroll through
 const MIN_SECTIONS = 3;
-// the titles of the sections; the images have none
-const SECTIONS = '.title.is-2, .avalanche-box > .title, .image-box';
+// the titles of the sections (the images have none), but not those of the closed popups of the page
+const SECTIONS = ':is(.title.is-2, .avalanche-box > .title, .image-box):not(.modal *)';
 
 const { $gettext } = useGlobalProperties();
 const nav = useTemplateRef<HTMLElement>('nav');
