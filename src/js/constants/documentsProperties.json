@@ -538,6 +538,10 @@
         "properties": { "waypoint_types": ["access", "camp_site", "climbing_outdoor", "gite", "hut", "local_product"] }
       },
       { "id": "lang", "properties": { "url": "l" } },
+      {
+        "id": "public_transport_access",
+        "properties": { "url": "rtp", "waypoint_types": ["access"], "visibleWithoutType": true }
+      },
 
       {
         "id": "access_time",

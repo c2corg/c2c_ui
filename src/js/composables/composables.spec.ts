@@ -169,6 +169,21 @@ describe('useUrlFilters', () => {
     expect(waypoints.fieldIsVisible(fields.climbing_outdoor_types)).toBe(true);
     expect(waypoints.fieldIsVisible(fields.capacity)).toBe(false);
   });
+
+  it('shows the public transport filter of the waypoints unless the types chosen have no access', async () => {
+    const { fields } = constants.objectDefinitions.waypoint;
+    for (const [path, visible] of [
+      ['/waypoints', true],
+      ['/waypoints?wtyp=access,hut', true],
+      ['/waypoints?wtyp=hut', false],
+    ] as const) {
+      const { result } = await withRouter(path, useUrlFilters);
+      expect(result.fieldIsVisible(fields.public_transport_access)).toBe(visible);
+    }
+    // the other filters of the access points still wait for the type
+    const { result } = await withRouter('/waypoints', useUrlFilters);
+    expect(result.fieldIsVisible(fields.public_transportation_rating)).toBe(false);
+  });
 });
 
 describe('useQueryItem', () => {
