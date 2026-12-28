@@ -20,7 +20,7 @@ const area = (overrides: Partial<CrossedArea> = {}): CrossedArea => ({
   ...overrides,
 });
 
-const mountNotice = (areas: CrossedArea[], props: Record<string, unknown> = {}) =>
+const mountNotice = (areas: CrossedArea[], props: Record<string, unknown> = {}, isMobile = false) =>
   mount(ProtectionAreasNotice, {
     props: { areas, ...props },
     global: {
@@ -35,6 +35,7 @@ const mountNotice = (areas: CrossedArea[], props: Record<string, unknown> = {}) 
             hasSinglePeriod: () => true,
           },
           $language: { current: 'en' },
+          $screen: { isMobile },
         } as never,
       },
     },
@@ -126,7 +127,7 @@ describe('ProtectionAreasNotice', () => {
     expect(tip()).toContain('even a friendly dog frightens wildlife');
     // no pictogram: a sign drawn as the pictograms are, a plane for the flights
     expect(rules[1]!.find('img').exists()).toBe(false);
-    expect(rules[1]!.find('.protection-area-rule-fallback').exists()).toBe(true);
+    expect(rules[1]!.find('.is-fallback').exists()).toBe(true);
   });
 
   it('counts several areas, then shows a line each, those in force first, the only one set by law unfolded', () => {
@@ -146,8 +147,9 @@ describe('ProtectionAreasNotice', () => {
     // two set by law: too much to read
     const two = mountNotice([1, 2].map((id) => area({ id, title: `${id}`, kind: 'nature-reserve' })));
     expect(two.find('details[open]').exists()).toBe(false);
-    // its signs only in its text
-    expect(lines[1]!.find('summary img').exists()).toBe(false);
+    // its signs in small under its name, then in large with their meaning, before the text
+    expect(lines[1]!.findAll('summary .protection-area-mini-rules img')).toHaveLength(2);
+    expect(lines[1]!.find('summary + *').find('.protection-area-rule-tip').exists()).toBe(true);
     expect(lines[1]!.findAll('.protection-area-rule img')).toHaveLength(2);
     // a line unfolded shows it all: no second fold
     expect(lines[0]!.find('details').exists()).toBe(false);
@@ -176,6 +178,15 @@ describe('ProtectionAreasNotice', () => {
     const places = summed.find('.protection-area-rule-places').text();
     expect(places).toContain('A');
     expect(places).toContain('B (month 7 to month 7)');
+
+    // a reserve whose regulations are not listed: the sum would miss them, unless it does not apply on the outing
+    const reserve = (period: boolean[]) => area({ id: 4, title: 'D', kind: 'nature-reserve', period });
+    const summedUp = (last: CrossedArea) =>
+      mountNotice([...areas, last], outing)
+        .text()
+        .includes('B (month 7');
+    expect(summedUp(reserve(only(7)))).toBe(false);
+    expect(summedUp(reserve(only(1)))).toBe(true);
 
     // one area: its own signs are enough
     expect(mountNotice([areas[1]!]).findAllComponents(ProtectionAreaRules)).toHaveLength(1);
@@ -311,6 +322,14 @@ describe('ProtectionAreasNotice', () => {
     await wrapper.find('.protection-area-show').trigger('click');
     expect(heard).not.toHaveBeenCalled();
     expect(wrapper.emitted('show-on-map')).toEqual([[[1, 2]]]);
+  });
+
+  it('has only the icon of the link to the map on a phone, in a button', () => {
+    const link = (isMobile: boolean) => mountNotice([area()], {}, isMobile).find('.protection-area-show');
+    expect(link(false).text()).toBe('Show on the map');
+    expect(link(true).text()).toBe('');
+    expect(link(true).classes()).toContain('button');
+    expect(link(true).attributes('aria-label')).toBe('Show on the map');
   });
 
   it('speaks of the document: an outing crosses the areas, an image or an incident is in them', () => {
