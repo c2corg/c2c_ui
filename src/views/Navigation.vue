@@ -423,12 +423,10 @@ nav {
   line-height: 1.5;
 }
 
-/* "Join us": like the green add button next to it, no grey border and darker on hover;
-   the padding is on the link (below), so that the whole button can be clicked */
+/* "Join us": like the green add button next to it, no grey border and darker on hover */
 .c2c-color {
   background-color: var(--c2c-color-base-c2c);
   border-color: transparent;
-  padding: 0;
 
   &:hover {
     background-color: #e6791f;
@@ -662,12 +660,6 @@ nav.with-ad {
 
 <style>
 @import '@/assets/css/media.css';
-
-.c2c-color > a {
-  /* Bulma's button padding */
-  padding: calc(0.375em - 1px) 0.75em;
-  color: var(--c2c-color-text);
-}
 
 @media screen and (--c2c-max-tablet) {
   .add-button .dropdown-content {

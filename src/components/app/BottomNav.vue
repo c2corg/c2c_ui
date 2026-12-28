@@ -114,7 +114,24 @@ const tabs = computed<Tab[]>(() =>
       label: $gettext('Topoguide'),
       iconComponent: IconTopoguide,
       to: { name: 'topoguide' },
-      match: ['topoguide', 'routes', 'waypoints', 'areas', 'maps', 'images', 'route', 'waypoint', 'area'],
+      // the documents its page leads to
+      match: [
+        'topoguide',
+        'routes',
+        'waypoints',
+        'areas',
+        'maps',
+        'images',
+        'outings',
+        'articles',
+        'books',
+        'route',
+        'waypoint',
+        'area',
+        'outing',
+        'article',
+        'book',
+      ],
     },
     {
       // the documents saved on the device

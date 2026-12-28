@@ -111,7 +111,7 @@ const syncedPreferences = useSyncedPreferencesStore();
 const { $user } = useGlobalProperties();
 const appSettings = useAppSettingsStore();
 
-// the toggles of the page, stored when changed (the banner is shown to the visitors, hidden to the users)
+// the toggles of the page, stored when changed (the banner is first shown to the visitors, hidden to the users)
 const toggles = {
   isPersonal: computed<boolean>({
     get: () => syncedPreferences.get<boolean>('home.personal_feed') ?? false,
@@ -119,7 +119,7 @@ const toggles = {
   }),
   // in the phone layout of the app, the activity feed: what its Recent tab promises
   feed: ref<boolean>(preferences.get('feed', appSettings.isMobileShell)),
-  visible: ref(!$user.isLogged),
+  visible: ref<boolean>(preferences.get('visible', !$user.isLogged)),
 };
 const { isPersonal, feed, visible } = toggles;
 

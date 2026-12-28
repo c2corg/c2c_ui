@@ -180,9 +180,9 @@
         <routes-box :document="document" hide-buttons disable-activity-split />
         <images-box :document="document" />
 
-        <recent-outings-box :document="document" />
-
         <avalanche-box :document="document" v-if="$screen.isMobile" />
+
+        <recent-outings-box :document="document" />
 
         <tool-box :document="document" v-if="$screen.isMobile" />
 
