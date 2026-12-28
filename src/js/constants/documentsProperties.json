@@ -540,7 +540,21 @@
       { "id": "lang", "properties": { "url": "l" } },
       {
         "id": "public_transport_access",
-        "properties": { "url": "rtp", "waypoint_types": ["access"], "visibleWithoutType": true }
+        "properties": {
+          "url": "rtp",
+          "waypoint_types": [
+            "access",
+            "hut",
+            "gite",
+            "climbing_outdoor",
+            "climbing_indoor",
+            "paragliding_landing",
+            "shelter",
+            "bivouac",
+            "camp_site"
+          ],
+          "visibleWithoutType": true
+        }
       },
 
       {

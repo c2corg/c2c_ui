@@ -203,18 +203,8 @@ const showMainBox = computed(() => {
   return summary || access_period || description || access || external_resources || hasProtectionArea.value;
 });
 
-const showTransportBox = computed(() => {
-  const TRANSPORT_BOX_TYPES = [
-    'access',
-    'hut',
-    'gite',
-    'climbing_outdoor',
-    'climbing_indoor',
-    'paragliding_landing',
-    'shelter',
-    'bivouac',
-    'camp_site',
-  ];
-  return TRANSPORT_BOX_TYPES.includes(document.value!.waypoint_type as string);
-});
+// the types of the filter of the lists: it finds the waypoints whose box says "Accessible by public transport"
+const showTransportBox = computed(() =>
+  fields.value.public_transport_access.isVisibleForWaypointType(document.value!.waypoint_type)
+);
 </script>

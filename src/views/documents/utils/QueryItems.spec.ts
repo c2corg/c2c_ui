@@ -72,8 +72,8 @@ describe('QueryItems', () => {
       const { wrapper } = await mountItems(path, { DropdownButton: OpenMenu });
       return wrapper.findAllComponents(QueryItem).map((item) => item.props('field').name);
     };
-    expect(await shown('/waypoints?wtyp=hut&rtp=true')).toContain('public_transport_access');
-    expect(await shown('/waypoints?wtyp=hut')).not.toContain('public_transport_access');
+    expect(await shown('/waypoints?wtyp=summit&rtp=true')).toContain('public_transport_access');
+    expect(await shown('/waypoints?wtyp=summit')).not.toContain('public_transport_access');
   });
 
   it('adds and removes association filters in the URL', async () => {

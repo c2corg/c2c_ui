@@ -170,12 +170,13 @@ describe('useUrlFilters', () => {
     expect(waypoints.fieldIsVisible(fields.capacity)).toBe(false);
   });
 
-  it('shows the public transport filter of the waypoints unless the types chosen have no access', async () => {
+  it('shows the public transport filter of the waypoints unless the types chosen are never served', async () => {
     const { fields } = constants.objectDefinitions.waypoint;
     for (const [path, visible] of [
       ['/waypoints', true],
-      ['/waypoints?wtyp=access,hut', true],
-      ['/waypoints?wtyp=hut', false],
+      ['/waypoints?wtyp=hut', true],
+      ['/waypoints?wtyp=summit,access', true],
+      ['/waypoints?wtyp=summit', false],
     ] as const) {
       const { result } = await withRouter(path, useUrlFilters);
       expect(result.fieldIsVisible(fields.public_transport_access)).toBe(visible);
