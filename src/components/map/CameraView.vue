@@ -220,6 +220,7 @@ import { type TerrainRenderer, terrainRenderer, type TerrainSheet } from './pano
 
 import { useEscapeLayer } from '@/js/composables/escape-layer';
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import { nativeFullscreenElement, onFullscreenChange } from '@/js/fullscreen';
 import { formatLength, formatNumber } from '@/js/length-format';
 import { useAppSettingsStore } from '@/stores/app-settings';
 
@@ -1869,11 +1870,12 @@ const message = computed<{ text: string; error?: boolean } | null>(() => {
 // are wrong. Where it cannot (no full screen, iOS, refused), the view turns itself (checkTurn)
 type LockableOrientation = ScreenOrientation & { lock?: (type: string) => Promise<void>; unlock?: () => void };
 let screenLocked = false;
+let stopListenFullscreen: (() => void) | null = null;
 function lockScreen() {
   const orientation = screen.orientation as LockableOrientation | undefined;
   // full screen left: unlocked with it
-  if (!document.fullscreenElement) screenLocked = false;
-  if (!document.fullscreenElement || !orientation?.lock || screenLocked) return;
+  if (!nativeFullscreenElement()) screenLocked = false;
+  if (!nativeFullscreenElement() || !orientation?.lock || screenLocked) return;
   orientation.lock('any').then(
     () => {
       screenLocked = true;
@@ -1964,7 +1966,7 @@ onMounted(() => {
   screen.orientation?.addEventListener('change', onScreenTurn);
   // the full screen asked for by the map, granted now or soon
   lockScreen();
-  document.addEventListener('fullscreenchange', lockScreen);
+  stopListenFullscreen = onFullscreenChange(lockScreen);
   document.addEventListener('visibilitychange', onVisibility);
   void startCamera();
   void startSensors();
@@ -1976,7 +1978,7 @@ onBeforeUnmount(() => {
   request++;
   observer?.disconnect();
   screen.orientation?.removeEventListener('change', onScreenTurn);
-  document.removeEventListener('fullscreenchange', lockScreen);
+  stopListenFullscreen?.();
   document.removeEventListener('visibilitychange', onVisibility);
   unlockScreen();
   clearTimeout(turnTimer);

@@ -12,7 +12,6 @@
       'c2c-map--narrow': mapSize.width < PHONE_BREAKPOINT,
       'c2c-map--track-times': bigEnoughForTrackTimes || isFullscreen,
       [`c2c-map--cursor-${pointerCursor}`]: !!pointerCursor,
-      'c2c-map--flyover-window': flyoverWindow || panoramaWindow,
     }"
   >
     <div
@@ -948,6 +947,13 @@ import { viewMode } from '@/js/composables/view-mode';
 import config from '@/js/config';
 import debounce from '@/js/debounce';
 import bus from '@/js/event-bus';
+import {
+  enterFullscreen,
+  enterFullWindow,
+  exitFullscreen,
+  fullscreenElement,
+  onFullscreenChange as listenFullscreen,
+} from '@/js/fullscreen';
 import { DEM_ZOOM } from '@/js/geo/elevation';
 import { distance, lineCoordinates } from '@/js/geo/geometry';
 import {
@@ -4739,26 +4745,28 @@ function loadProtectionAreas() {
 
 // --- full screen ---
 
+let stopListenFullscreen: (() => void) | null = null;
 const fullScreenElement = () =>
   (props.fullScreenElementId && document.getElementById(props.fullScreenElementId)) || rootElementEl.value!;
 
 function toggleFullscreen() {
-  if (document.fullscreenElement) {
-    document.exitFullscreen();
+  if (fullscreenElement()) {
+    void exitFullscreen();
   } else {
-    fullScreenElement().requestFullscreen();
+    void enterFullscreen(fullScreenElement());
   }
 }
 
 function onFullscreenChange() {
   // the full screen of the panorama left (Esc, the system), its own or that of the map before it: the panorama with it
   const root = rootElementEl.value;
-  if ((panoramaFullscreen || panoramaKeptFullscreen) && !(root && document.fullscreenElement?.contains(root))) {
+  if ((panoramaFullscreen || panoramaKeptFullscreen) && !(root && fullscreenElement()?.contains(root))) {
     // one step back at a time: the sheet of a summit, the picker of a point first, the view then stays over the whole window
     if (panoramaEl.value?.stepBack?.() || cameraEl.value?.stepBack?.()) {
       panoramaFullscreen = false;
       panoramaKeptFullscreen = false;
-      panoramaWindow.value = true;
+      enterFullWindow(root!, { escape: false });
+      panoramaFullscreen = true;
     } else {
       panoramaFullscreen = false;
       closePanorama();
@@ -4767,17 +4775,17 @@ function onFullscreenChange() {
   }
   // the full screen of the flyover left (Esc, the system), or that the map was in: the flyover with it
   if (
-    (flyoverFrom?.fullscreen && document.fullscreenElement !== root) ||
-    (flyoverFrom?.keptFullscreen && !(root && document.fullscreenElement?.contains(root)))
+    (flyoverFrom?.fullscreen && fullscreenElement() !== root) ||
+    (flyoverFrom?.keptFullscreen && !(root && fullscreenElement()?.contains(root)))
   ) {
     void stopFlyover();
   }
-  const fullscreen = !!document.fullscreenElement && document.fullscreenElement === fullScreenElement();
+  const fullscreen = !!fullscreenElement() && fullscreenElement() === fullScreenElement();
   if (fullscreen === isFullscreen.value) return;
   isFullscreen.value = fullscreen;
   showLayerSwitcher.value = false;
   // the size of the map changed: the same rule as a resize (see fitMapToDocuments); the flyover has its own camera
-  if (!flyoverFrom) setTimeout(() => fitMapToDocuments(), 0);
+  if (!flyoverFrom) setTimeout(() => map && fitMapToDocuments(), 0);
 }
 
 // --- the elevation profile ---
@@ -5138,8 +5146,6 @@ function close3d() {
 // the flyover: shown, and its component and the flights it may follow being loaded
 const flyover = ref(false);
 const flyoverLoading = ref(false);
-// without the Fullscreen API (iPhone): the map over the whole window
-const flyoverWindow = ref(false);
 const flyoverParts = shallowRef<number[][][]>([]);
 // what to go back to: the 3D view or not, its camera and its layer, the full screen entered by the flyover (left when it
 // closes), or the full screen the map was already in (kept)
@@ -5225,50 +5231,21 @@ function centreOnPeak(lonLat: [number, number]) {
 // The panorama over the whole screen: the map in full screen, asked on the click (a browser only allows it then),
 // else over the whole window (an iPhone has no full screen for a page). Left with the panorama, and the panorama with
 // it (Esc).
-const panoramaWindow = ref(false);
 // in full screen for the panorama, or already before it (the button of the map, kept when the panorama is closed)
 let panoramaFullscreen = false;
 let panoramaKeptFullscreen = false;
 
-// Over the whole window (the flyover or the panorama without the Fullscreen API): an ancestor with a z-index of its own
-// (the map pinned to the top of a waypoint, under the navigation bar) would keep the map under the bar and the menu,
-// whatever the z-index of the map. Raised meanwhile, its own z-index back after
-let raisedAncestors: { element: HTMLElement; zIndex: string }[] = [];
-function lowerAncestors() {
-  raisedAncestors.forEach(({ element, zIndex }) => (element.style.zIndex = zIndex));
-  raisedAncestors = [];
-}
-watch(
-  () => flyoverWindow.value || panoramaWindow.value,
-  (overWindow) => {
-    lowerAncestors();
-    if (!overWindow) return;
-    for (let element = rootElementEl.value?.parentElement; element; element = element.parentElement) {
-      if (getComputedStyle(element).zIndex === 'auto') continue;
-      raisedAncestors.push({ element, zIndex: element.style.zIndex });
-      element.style.zIndex = '2000';
-    }
-  }
-);
 function enterPanoramaScreen() {
   const root = rootElementEl.value!;
   // the map in full screen already (its button): it stays so
-  panoramaKeptFullscreen = !!document.fullscreenElement?.contains(root);
+  panoramaKeptFullscreen = !!fullscreenElement()?.contains(root);
   if (panoramaKeptFullscreen) return;
-  if (!document.fullscreenEnabled) {
-    panoramaWindow.value = true;
-    return;
-  }
-  root.requestFullscreen().then(
-    () => {
-      // granted after the panorama was closed: left at once
-      if (overScreenOpen()) panoramaFullscreen = true;
-      else if (document.fullscreenElement === root) document.exitFullscreen().catch(() => undefined);
-    },
-    () => {
-      if (overScreenOpen()) panoramaWindow.value = true;
-    }
-  );
+  void enterFullscreen(root, { escape: false }).then(() => {
+    if (fullscreenElement() !== root) return;
+    // granted after the panorama was closed: left at once
+    if (overScreenOpen()) panoramaFullscreen = true;
+    else void exitFullscreen();
+  });
 }
 
 function closePanorama() {
@@ -5281,10 +5258,7 @@ function closePanorama() {
 const overScreenOpen = () => !!panoramaFrom.value || !!cameraPosition.value;
 
 function leaveOverScreen() {
-  panoramaWindow.value = false;
-  if (panoramaFullscreen && document.fullscreenElement === rootElementEl.value) {
-    document.exitFullscreen().catch(() => undefined);
-  }
+  if (panoramaFullscreen && fullscreenElement() === rootElementEl.value) void exitFullscreen();
   panoramaFullscreen = false;
   panoramaKeptFullscreen = false;
 }
@@ -5417,7 +5391,7 @@ async function startFlyover() {
     base3d: base3d.value,
     fullscreen: false,
     // the map in full screen already (its button): the flyover plays in it, and leaves it as it was
-    keptFullscreen: !!document.fullscreenElement?.contains(rootElementEl.value!),
+    keptFullscreen: !!fullscreenElement()?.contains(rootElementEl.value!),
   };
   flyoverFrom = from;
   flyoverLoading.value = true;
@@ -5437,25 +5411,14 @@ async function startFlyover() {
   hideProfileCursor();
   // asked first: the browser only allows it on the click itself
   const root = rootElementEl.value!;
-  // a browser may never answer (some embedded views): over the window after a while, in full screen if it comes later
-  const entered: Promise<boolean> = from.keptFullscreen
-    ? Promise.resolve(true)
-    : document.fullscreenEnabled
-      ? root.requestFullscreen().then(
-          () => {
-            // granted after the flyover was closed: left at once, unless another flyover plays in it
-            if (flyoverFrom !== from) {
-              if (!flyoverFrom && document.fullscreenElement === root) document.exitFullscreen().catch(() => undefined);
-              return false;
-            }
-            from.fullscreen = true;
-            flyoverWindow.value = false;
-            return true;
-          },
-          () => false
-        )
-      : Promise.resolve(false);
-  const fullscreen = Promise.race([entered, new Promise<boolean>((resolve) => setTimeout(resolve, 1500, false))]);
+  const fullscreen = from.keptFullscreen
+    ? Promise.resolve()
+    : enterFullscreen(root, { escape: false }).then(() => {
+        if (fullscreenElement() !== root) return;
+        // granted after the flyover was closed: left at once, unless another flyover plays in it
+        if (flyoverFrom === from) from.fullscreen = true;
+        else if (!flyoverFrom) void exitFullscreen();
+      });
   if (!is3d.value) open3d();
   // over the ground as it is, whatever map the 3D view showed: the orthophoto of the country of the document (its
   // areas: the boxes of the countries overlap, Chamonix is in that of Switzerland), else of the place of its track, else
@@ -5468,7 +5431,7 @@ async function startFlyover() {
     orthoLayerOf(points) ||
     worldLayer
   ).title;
-  const [inFullscreen, loaded] = await Promise.all([
+  const [, loaded] = await Promise.all([
     fullscreen,
     loadFlyover().then(
       () => true,
@@ -5483,7 +5446,6 @@ async function startFlyover() {
     return;
   }
   flyoverLoading.value = false;
-  flyoverWindow.value = !inFullscreen && !from.fullscreen;
   flyoverParts.value = parts;
   flyover.value = true;
   showLayers();
@@ -5496,10 +5458,7 @@ async function stopFlyover() {
   flyoverClosedAt = performance.now();
   flyover.value = false;
   flyoverLoading.value = false;
-  flyoverWindow.value = false;
-  if (from.fullscreen && document.fullscreenElement === rootElementEl.value) {
-    document.exitFullscreen().catch(() => undefined);
-  }
+  if (from.fullscreen && fullscreenElement() === rootElementEl.value) void exitFullscreen();
   // MapFlyover removed its layers
   await nextTick();
   if (!map) return;
@@ -6004,7 +5963,7 @@ onMounted(() => {
   updateViewPlace();
   updateEditMapLink();
 
-  document.addEventListener('fullscreenchange', onFullscreenChange);
+  stopListenFullscreen = listenFullscreen(onFullscreenChange);
   document.addEventListener('click', onSheetOutsideClick);
   window.addEventListener('resize', placeSheet);
   // scrolling the page past the map does not zoom or pan it; nothing to scroll in full screen
@@ -6019,10 +5978,11 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
-  // the page left while the map covered the window (a peak of the panorama clicked)
-  lowerAncestors();
-  if (flyoverFrom?.fullscreen && document.fullscreenElement === rootElementEl.value) {
-    document.exitFullscreen().catch(() => undefined);
+  // the page left while the map was in full screen (a peak of the panorama clicked); not listened to: no map to fit
+  stopListenFullscreen?.();
+  const inFullscreen = fullscreenElement();
+  if (inFullscreen?.contains(rootElementEl.value!)) {
+    void exitFullscreen();
   }
   flyoverFrom = null;
   DENSITY_TYPES.forEach(cancelDensityRequest);
@@ -6035,7 +5995,6 @@ onBeforeUnmount(() => {
   clearTimeout(sheetTimeout);
   document.removeEventListener('click', onSheetOutsideClick);
   window.removeEventListener('resize', placeSheet);
-  document.removeEventListener('fullscreenchange', onFullscreenChange);
   showLayerSwitcher.value = false;
   stopScrollPassthrough?.();
   stopScrollPassthrough = null;
@@ -6699,15 +6658,6 @@ button.ol-control-layer-switcher-close {
 .c2c-map--flyover :deep(.maplibregl-ctrl-bottom-right),
 .c2c-map--flyover :deep(.maplibregl-marker) {
   display: none !important;
-}
-
-/* without the Fullscreen API: over the whole window */
-.c2c-map--flyover-window {
-  position: fixed !important;
-  inset: 0;
-  z-index: 2000;
-  width: 100vw !important;
-  height: 100dvh !important;
 }
 
 .ol-control-use-map-as-filter {

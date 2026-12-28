@@ -105,6 +105,7 @@ import type { RouteLine, SelectedBulletin, WinterRoute } from '@/components/yeti
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import { exitFullscreen, fullscreenElement } from '@/js/fullscreen';
 import { hasGpsTrack } from '@/js/geo/document-gps-file';
 import { fromLonLat, geometryToLonLat, toLonLat } from '@/js/geo/projection';
 import type { EditGeometry } from '@/js/geo/track-edit/track-ops';
@@ -280,8 +281,8 @@ const credits = computed(() => Object.values(creditsByOwner.value).flat());
 // in the Bulletin tab of the panel (YetiView), which the map in fullscreen would hide: left first, for the tab to be
 // scrolled to in the page
 async function openBulletin(bulletin: SelectedBulletin) {
-  if (document.getElementById(fullscreenId)?.contains(document.fullscreenElement)) {
-    await document.exitFullscreen().catch(() => undefined);
+  if (document.getElementById(fullscreenId)?.contains(fullscreenElement())) {
+    await exitFullscreen();
   }
   Yetix.setSelectedBulletin(bulletin);
 }

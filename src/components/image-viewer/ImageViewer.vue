@@ -65,7 +65,12 @@
         </edit-link>
 
         <fa-icon class="has-cursor-pointer" icon="info-circle" @click="toggleImageInfo(activeDocument)" />
-        <fa-icon class="has-cursor-pointer" :icon="isFullscreen ? 'compress' : 'expand'" @click="toggleFullscreen" />
+        <fa-icon
+          v-if="canFullscreen"
+          class="has-cursor-pointer"
+          :icon="isFullscreen ? 'compress' : 'expand'"
+          @click="toggleFullscreen"
+        />
         <fa-icon class="has-cursor-pointer" icon="plus" transform="rotate-45" @click="close()" />
       </span>
     </div>
@@ -133,6 +138,13 @@ import '@/js/swiper-element';
 import { useBackCloses } from '@/js/composables/back-closes';
 import { useEscapeLayer } from '@/js/composables/escape-layer';
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import {
+  enterFullscreen,
+  exitFullscreen,
+  fullscreenElement,
+  hasNativeFullscreen,
+  onFullscreenChange,
+} from '@/js/fullscreen';
 import { editableFromListing, loadEditableImage, saveImageTitle, titleLang } from '@/js/image-title';
 import { fallBackToBasicImage, getImageUrl } from '@/js/image-urls';
 import { toast } from '@/js/toast';
@@ -148,30 +160,6 @@ type ShownImage = ViewerImage & {
   miSrc?: string;
   miAvifSrc?: string;
 };
-// Safari
-type WebkitFullscreen = { webkitRequestFullscreen?(): void; webkitExitFullscreen?(): void };
-
-const requestFullscreen = function (wrapper: HTMLElement & WebkitFullscreen) {
-  if (wrapper.requestFullscreen) {
-    // refused (not allowed in an iframe, no user gesture): the icon stays, see onFullscreenChange
-    wrapper.requestFullscreen().catch(() => {});
-  } else if (wrapper.webkitRequestFullscreen) {
-    /* Safari */
-    wrapper.webkitRequestFullscreen();
-  }
-};
-
-const exitFullscreen = function () {
-  const doc = document as Document & WebkitFullscreen;
-  if (doc.exitFullscreen) {
-    // already left by the browser
-    doc.exitFullscreen().catch(() => {});
-  } else if (doc.webkitExitFullscreen) {
-    /* Safari */
-    doc.webkitExitFullscreen();
-  }
-};
-
 const { $screen, $user, $gettext, $language } = useGlobalProperties();
 
 // the back button (browser, phone) closes the viewer instead of leaving the page
@@ -181,6 +169,7 @@ const visible = ref(false);
 const images = ref<ShownImage[]>([]);
 const activeDocument = ref<ShownImage | null>(null);
 const isFullscreen = ref(false);
+const canFullscreen = hasNativeFullscreen();
 const hideButtons = ref(false);
 
 const root = useTemplateRef<HTMLElement>('root');
@@ -245,7 +234,7 @@ function onWheel(event: WheelEvent) {
 
 function close() {
   if (isFullscreen.value) {
-    exitFullscreen();
+    void exitFullscreen();
   }
   visible.value = false;
   // clean handlers
@@ -258,6 +247,7 @@ function close() {
     zt = null;
   }
   hideButtons.value = false;
+  if (root.value && fullscreenElement() === root.value) void exitFullscreen();
   backCloses.closed();
 }
 
@@ -455,31 +445,28 @@ function onSlideChange(event: CustomEvent<[Swiper]>) {
 
 function toggleFullscreen() {
   if (isFullscreen.value) {
-    exitFullscreen();
+    void exitFullscreen();
   } else {
-    requestFullscreen(root.value!);
+    // it covers the window already: nothing more where the browser has no full screen or refuses it
+    void enterFullscreen(root.value!, { fallback: false });
   }
 }
 
 // the icon follows the browser: fullscreen is also left by Escape, F11, the back button (the viewer is removed) or a
 // refused request, without a click on it
-function onFullscreenChange() {
-  const doc = document as Document & { webkitFullscreenElement?: Element | null };
-  const element = doc.fullscreenElement ?? doc.webkitFullscreenElement ?? null;
-  isFullscreen.value = !!element && element === root.value;
+function updateFullscreen() {
+  isFullscreen.value = !!root.value && fullscreenElement() === root.value;
 }
 
 // in setup, not mounted(): pages call it while they are created, before the app tree is mounted
 registerImageViewer({ push, show, clear });
 // this component is never destroyed, don't need a call to removeListener
-document.addEventListener('fullscreenchange', onFullscreenChange);
-document.addEventListener('webkitfullscreenchange', onFullscreenChange);
+const stopListenFullscreen = onFullscreenChange(updateFullscreen);
 
 onBeforeUnmount(() => {
   window.removeEventListener('wheel', onWheel);
   registerImageViewer(null);
-  document.removeEventListener('fullscreenchange', onFullscreenChange);
-  document.removeEventListener('webkitfullscreenchange', onFullscreenChange);
+  stopListenFullscreen();
 });
 </script>
 

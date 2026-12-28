@@ -3742,7 +3742,8 @@ describe('C2cMap', () => {
 
         expect(map.terrain).toMatchObject({ source: 'terrain' });
         // no Fullscreen API in jsdom
-        expect(wrapper.classes()).toEqual(expect.arrayContaining(['c2c-map--flyover', 'c2c-map--flyover-window']));
+        expect(wrapper.classes()).toContain('c2c-map--flyover');
+        expect(wrapper.attributes('data-fullscreen')).toBe('window');
         expect(map.getLayer('flyover-played')).toBeTruthy();
         // the end of the played line, sent again at each frame (playedSplit)
         expect(map.getLayer('flyover-tip')).toBeTruthy();
@@ -3828,6 +3829,25 @@ describe('C2cMap', () => {
         wrapper.unmount();
       });
 
+      it('has its full screen button over the window without the Fullscreen API (iPhone)', async () => {
+        const { wrapper } = await mountMap({ documents: [outing] });
+        const button = wrapper.find('.ol-full-screen button');
+        await button.trigger('click');
+        await flushPromises();
+        expect(wrapper.attributes('data-fullscreen')).toBe('window');
+        expect(wrapper.find('.ol-full-screen fa-icon-stub').attributes('icon')).toBe('xmark');
+
+        await button.trigger('click');
+        await flushPromises();
+        expect(wrapper.attributes('data-fullscreen')).toBeUndefined();
+        expect(wrapper.find('.ol-full-screen fa-icon-stub').attributes('icon')).toBe('expand');
+
+        // the page left while in it
+        await button.trigger('click');
+        wrapper.unmount();
+        expect(document.documentElement.style.overflow).toBe('');
+      });
+
       it('plays in the full screen the map was already in, and leaves it so', async () => {
         const { wrapper } = await mountMap({ documents: [outing], show3d: true });
         const root = wrapper.element as HTMLElement;
@@ -3841,7 +3861,7 @@ describe('C2cMap', () => {
         try {
           await play(wrapper);
           expect(requestFullscreen).not.toHaveBeenCalled();
-          expect(wrapper.classes()).not.toContain('c2c-map--flyover-window');
+          expect(wrapper.attributes('data-fullscreen')).not.toBe('window');
           await wrapper.find('.map-flyover-close button').trigger('click');
           await flushPromises();
           expect(exitFullscreen).not.toHaveBeenCalled();
@@ -4928,7 +4948,7 @@ describe('C2cMap', () => {
         expect(start[0]).toBeCloseTo(6.8, 6);
         expect(end[1]).toBeCloseTo(45.91, 6);
         // over the whole window (no Fullscreen API in jsdom)
-        expect(wrapper.classes()).toContain('c2c-map--flyover-window');
+        expect(wrapper.attributes('data-fullscreen')).toBe('window');
 
         fix({ longitude: 6.86, latitude: 45.91 });
         await flushPromises();
@@ -4937,7 +4957,7 @@ describe('C2cMap', () => {
         wrapper.findComponent({ name: 'CameraView' }).vm.$emit('close');
         await flushPromises();
         expect(view().exists()).toBe(false);
-        expect(wrapper.classes()).not.toContain('c2c-map--flyover-window');
+        expect(wrapper.attributes('data-fullscreen')).not.toBe('window');
         wrapper.unmount();
       });
 
@@ -4981,7 +5001,7 @@ describe('C2cMap', () => {
         fail(1);
         await flushPromises();
         expect(view().exists()).toBe(false);
-        expect(wrapper.classes()).not.toContain('c2c-map--flyover-window');
+        expect(wrapper.attributes('data-fullscreen')).not.toBe('window');
         wrapper.unmount();
       });
 
@@ -5022,7 +5042,7 @@ describe('C2cMap', () => {
           await change(null);
           await flushPromises();
           expect(wrapper.find('.camera-view-stub').exists()).toBe(true);
-          expect(wrapper.classes()).toContain('c2c-map--flyover-window');
+          expect(wrapper.attributes('data-fullscreen')).toBe('window');
 
           wrapper.findComponent({ name: 'CameraView' }).vm.$emit('show', [6.9, 46]);
           await flushPromises();

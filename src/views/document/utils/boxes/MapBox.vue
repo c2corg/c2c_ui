@@ -100,6 +100,7 @@ import { documentOverlayScope } from '@/components/map/waypoints-overlay';
 import { useEscapeLayer } from '@/js/composables/escape-layer';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import bus from '@/js/event-bus';
+import { fullscreenElement } from '@/js/fullscreen';
 import { GPX_MIME, writeGpx } from '@/js/geo/formats/gpx';
 import { KML_MIME, writeKml } from '@/js/geo/formats/kml';
 import type { ExportedFeature } from '@/js/geo/formats/xml';
@@ -214,7 +215,7 @@ function setPinnedMode(mode: number) {
 
 // Esc leaves the full window map (in the OS full screen, the browser takes it to leave the full screen first)
 useEscapeLayer(fullWindow, () => {
-  if (!window.document.fullscreenElement) setPinnedMode(0);
+  if (!fullscreenElement()) setPinnedMode(0);
 });
 
 function resizePin() {
@@ -327,7 +328,7 @@ onBeforeUnmount(() => {
   }
 }
 
-:not(:fullscreen) > .map-container {
+:not([data-fullscreen]) > .map-container {
   &.pinned {
     position: fixed;
     top: var(--c2c-header-height);
@@ -348,7 +349,7 @@ onBeforeUnmount(() => {
 }
 
 /* the whole window below the navbar, with the elevation profile of an outing as in full screen */
-.full-window:not(:fullscreen) {
+.full-window:not([data-fullscreen]) {
   position: fixed;
   top: var(--c2c-header-height);
   right: 0;
@@ -360,8 +361,8 @@ onBeforeUnmount(() => {
 
 /* beside the side menu, where it is shown (data-shell, as App.vue) */
 html[data-shell='desktop'] {
-  :not(:fullscreen) > .map-container.pinned-to-top,
-  .full-window:not(:fullscreen) {
+  :not([data-fullscreen]) > .map-container.pinned-to-top,
+  .full-window:not([data-fullscreen]) {
     left: var(--c2c-sidemenu-width);
   }
 }
@@ -372,7 +373,7 @@ html[data-shell='desktop'] {
  * element that goes into fullscreen mode, so the
  * rule doesn't apply
  */
-:is(:fullscreen, .full-window) .map-container {
+:is([data-fullscreen], .full-window) .map-container {
   height: 100%;
   max-height: 100%;
   margin: 0;
