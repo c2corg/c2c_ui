@@ -183,7 +183,7 @@ function onLinkClick(event: MouseEvent) {
   flex-direction: column;
   gap: 0.75rem;
   min-height: 0;
-  padding: 0.35rem 1rem var(--sheet-padding-bottom, calc(env(safe-area-inset-bottom) + 0.9rem));
+  padding: 0.35rem 1rem var(--sheet-padding-bottom, calc(var(--c2c-safe-area-bottom) + 0.9rem));
   overflow-y: auto;
   overscroll-behavior: contain;
 }

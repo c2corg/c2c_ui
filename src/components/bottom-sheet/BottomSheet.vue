@@ -160,7 +160,7 @@ onBeforeUnmount(() => props.open && lockScroll(false));
   display: flex;
   flex: none;
   gap: 0.6rem;
-  padding: 0.6rem 1rem calc(env(safe-area-inset-bottom) + 0.6rem);
+  padding: 0.6rem 1rem calc(var(--c2c-safe-area-bottom) + 0.6rem);
   border-top: 1px solid var(--app-border);
 
   :deep(.button) {
