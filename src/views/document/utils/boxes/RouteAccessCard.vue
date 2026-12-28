@@ -18,6 +18,22 @@
       <div class="question">
         <p class="has-text-weight-semibold">{{ question }}</p>
         <p>{{ reason }}</p>
+        <p class="details collaborative">
+          <translated-parts
+            :message="
+              $gettext('A route is a collaborative document, under the %{licence} licence: everyone can complete it.')
+            "
+          >
+            <template #licence>
+              <a
+                :href="'https://creativecommons.org/licenses/by-sa/3.0/deed.' + $language.current"
+                target="_blank"
+                rel="noopener"
+                >CC BY-SA</a
+              >
+            </template>
+          </translated-parts>
+        </p>
       </div>
 
       <div class="content-box">

@@ -123,6 +123,9 @@ describe('the question on the access of the route', () => {
     });
     expect(wrapper.find('.question').text()).toContain('Does the route “Normal route” start here?');
     expect(wrapper.find('.question').text()).toContain('your track starts 110 m from this one.');
+    expect(wrapper.find('.collaborative').text()).toBe(
+      'A route is a collaborative document, under the CC BY-SA licence: everyone can complete it.'
+    );
     expect(wrapper.find('.answer').text()).toContain('Access 101');
     expect(wrapper.find('.answer').text()).toContain('1 of the 2 latest tracks starts or ends nearby');
   });
