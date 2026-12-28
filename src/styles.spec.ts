@@ -1,9 +1,10 @@
 // @vitest-environment node
 import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join, relative } from 'node:path/posix';
 import { fileURLToPath } from 'node:url';
 
 import { bundleAsync } from 'lightningcss';
+import { normalizePath } from 'vite';
 import { describe, expect, it } from 'vitest';
 import { compileStyle, parse } from 'vue/compiler-sfc';
 
@@ -14,7 +15,8 @@ import { DESKTOP_BREAKPOINT, PHONE_BREAKPOINT, TABLET_BREAKPOINT, WIDESCREEN_BRE
 // The styles are plain CSS, and compile as the build does (the specs run with `css: false`): the global CSS files of
 // src/assets/css, Bulma's included, and the <style> blocks of the components, with Vue and Lightning CSS.
 
-const root = fileURLToPath(new URL('..', import.meta.url));
+// with forward slashes on Windows too, as the paths the specs compare
+const root = normalizePath(fileURLToPath(new URL('..', import.meta.url)));
 const src = join(root, 'src');
 
 const files = (dir: string, pattern: RegExp): string[] =>
