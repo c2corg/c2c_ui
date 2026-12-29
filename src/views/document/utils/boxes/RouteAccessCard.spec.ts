@@ -182,6 +182,20 @@ describe('the question on the access of the route', () => {
     expect(useSyncedPreferencesStore().get('route_question.asked')).toBeUndefined();
   });
 
+  it('tells the page whether it asks, once it knows: another question may be asked else', async () => {
+    const wrapper = await open();
+    expect(wrapper.emitted('asked')).toEqual([[null], [true]]);
+    await wrapper.find('.link').trigger('click');
+    await flushPromises();
+    expect(wrapper.emitted('asked')).toHaveLength(2);
+
+    api.route.get.mockReturnValue(answer(route('access')));
+    expect(
+      (await open(outing({ document_id: 13, associations: { routes: [{ document_id: 2 }] } }))).emitted('asked')
+    ).toEqual([[null], [false]]);
+    expect((await open(outing({ geometry: null }))).emitted('asked')).toEqual([[false]]);
+  });
+
   it('does not ask when the API does not answer', async () => {
     api.getAccessSuggestions.mockImplementation(() => refusal(new Error('down')));
     expect(await isAsked()).toBe(false);

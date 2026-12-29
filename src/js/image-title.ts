@@ -111,6 +111,11 @@ export async function saveImageTitle(image: C2cDocument, title: string, comment:
     throw new Error('image without a locale in this language');
   }
   locale.title = title;
+  await saveImageOnly(image, comment);
+}
+
+/** Save an image read whole. Its associations are left as they are. */
+export async function saveImageOnly(image: C2cDocument, comment: string) {
   // without associations, the API leaves them as they are
   const document = { ...image };
   delete document.associations;

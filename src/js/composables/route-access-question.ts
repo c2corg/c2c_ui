@@ -1,10 +1,7 @@
 // The question asked to the author of a new outing, on its page (RouteAccessCard.vue): does its route, which has no
 // access, start from the one near the track? When none is near, where does it start: an access to create, or to find by
 // its name. Linking it saves nothing else of the route, and makes no version of it.
-//
-// Asked during the day after the creation, wherever the outing was published from (the form, a draft of the device), for
-// an outing with a track and a single route: with several, nothing tells whose access it is. Once per route, not during
-// the week after a "Not now", and never after "Do not ask me again" (kept on the account).
+// When it is asked: route-questions.ts, for an outing with a track.
 // Never for a route that a moderator told needs no access.
 
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
@@ -13,28 +10,15 @@ import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import type { Outing } from '@/js/apis/c2c/schemas';
 import { type Access, accessOf, isAccess, isDoneAlready, routeNeedsAccess } from '@/js/composables/access-suggestions';
+import { useRouteQuestion } from '@/js/composables/route-questions';
 import { distance, lineCoordinates } from '@/js/geo/geometry';
 import { toLonLat } from '@/js/geo/projection';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
-import { useSyncedPreferencesStore } from '@/stores/synced-preferences';
-import { useUserStore } from '@/stores/user';
 
-const DAY_MS = 24 * 3600 * 1000;
-/** How long after its creation an outing asks */
-export const ASKED_DURING_MS = DAY_MS;
-/** No question after a "Not now" */
-export const PAUSE_MS = 7 * DAY_MS;
 /** How far from an access a track starts or ends, as the API counts them (v6_api views/missing_access.py) */
 export const NEAR_METERS = 1000;
-const ROUTES_MAX = 50;
 // the API takes 100 at most
 const WAYPOINTS_MAX = 100;
-
-const OFF = 'route_question.off';
-const NOT_NOW = 'route_question.not_now';
-const ASKED = 'route_question.asked';
-// the route, and the outing it was asked on, 0 once answered
-type Asked = [route: number, outing: number];
 
 /** The first and last positions of a track, in longitude and latitude */
 type Ends = { start: number[]; end: number[] };
@@ -63,31 +47,11 @@ function nearestEnd(access: Access, ends: Ends): Nearest | null {
 }
 
 export function useRouteAccessQuestion(outing: Outing) {
-  const preferences = useSyncedPreferencesStore();
-  const user = useUserStore();
+  const question = useRouteQuestion(outing, 'access');
+  const { routeId, isAuthor, rememberAsked, rememberAnswered } = question;
 
   const ends = endsOf(outing.geometry?.geom_detail);
-  const routes = outing.associations?.routes ?? [];
-  const routeId = routes.length === 1 ? routes[0].document_id! : null;
-
-  const asked = () => preferences.get<Asked[]>(ASKED) ?? [];
-  const isRecent = () => {
-    const age = Date.now() - Date.parse(outing.author?.created_at ?? '');
-    return age < ASKED_DURING_MS;
-  };
-  // read again when the preferences of the account arrive: refused on another device meanwhile
-  const allowed = computed(
-    () =>
-      routeId !== null &&
-      ends !== null &&
-      user.id !== null &&
-      outing.author?.user_id === user.id &&
-      isRecent() &&
-      preferences.get<boolean>(OFF) !== true &&
-      !(Date.now() - Date.parse(preferences.get<string>(NOT_NOW) ?? '') < PAUSE_MS) &&
-      // asked on this outing and not answered: still there when the page is opened again
-      !asked().some(([route, on]) => route === routeId && on !== outing.document_id)
-  );
+  const allowed = computed(() => ends !== null && question.allowed.value);
 
   const route = shallowRef<C2cDocument | null>(null);
   /** The accesses near an end of the track, those of the most outings first */
@@ -102,17 +66,15 @@ export function useRouteAccessQuestion(outing: Outing) {
   // an access was created, and is not linked yet: the question stays too, to link it again
   const unlinked = ref(false);
 
-  const isAuthor = () => user.id !== null && user.id === outing.author?.user_id;
   const shown = computed(
     () => linked.value || (route.value !== null && (allowed.value || creating.value || (unlinked.value && isAuthor())))
   );
   const nearest = computed(() => access.value && nearestEnd(access.value, ends!));
 
-  const remember = (on: number) =>
-    preferences.set(
-      ASKED,
-      [...asked().filter(([id]) => id !== routeId), [routeId!, on] satisfies Asked].slice(-ROUTES_MAX)
-    );
+  // reading the route and the accesses
+  const loading = ref(false);
+  /** Whether the question is asked on this page, answered or not; null while it is not known */
+  const asked = computed(() => (route.value ? true : loading.value ? null : false));
 
   let left = false;
   onScopeDispose(() => {
@@ -143,7 +105,7 @@ export function useRouteAccessQuestion(outing: Outing) {
     route.value = data;
     accesses.value = near;
     access.value = near[0] ?? null;
-    remember(outing.document_id!);
+    rememberAsked();
   }
 
   // signed in, or the preferences read, after the page: asked then. A question less when the API does not answer
@@ -153,7 +115,12 @@ export function useRouteAccessQuestion(outing: Outing) {
     (now) => {
       if (now && !loaded) {
         loaded = true;
-        load().catch(() => undefined);
+        loading.value = true;
+        load()
+          .catch(() => undefined)
+          .finally(() => {
+            loading.value = false;
+          });
       }
     },
     { immediate: true }
@@ -182,7 +149,7 @@ export function useRouteAccessQuestion(outing: Outing) {
     }
     // signed out meanwhile: the preferences are those of the visitors, or of another account
     if (linked.value && isAuthor()) {
-      remember(0);
+      rememberAnswered();
     }
   }
 
@@ -194,6 +161,7 @@ export function useRouteAccessQuestion(outing: Outing) {
 
   return {
     shown,
+    asked,
     route,
     accesses,
     access,
@@ -213,12 +181,11 @@ export function useRouteAccessQuestion(outing: Outing) {
     },
     notNow() {
       unlinked.value = false;
-      remember(0);
-      preferences.set(NOT_NOW, new Date().toISOString());
+      question.notNow();
     },
     neverAgain() {
       unlinked.value = false;
-      preferences.set(OFF, true);
+      question.neverAgain();
     },
   };
 }

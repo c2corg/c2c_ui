@@ -1,0 +1,70 @@
+// The questions asked to the author of a new outing, on its page, to complete its route: its access
+// (route-access-question.ts), else a photo (route-photo-question.ts). When they may be asked, and what is remembered.
+//
+// Asked during the day after the creation, wherever the outing was published from (the form, a draft of the device), for
+// an outing with a single route: with several, nothing tells which one it is about. One question per outing, each one
+// once per route, none during the week after a "Not now", and never after "Do not ask me again" (kept on the account).
+
+import { computed } from 'vue';
+
+import type { Outing } from '@/js/apis/c2c/schemas';
+import { useSyncedPreferencesStore } from '@/stores/synced-preferences';
+import { useUserStore } from '@/stores/user';
+
+const DAY_MS = 24 * 3600 * 1000;
+/** How long after its creation an outing asks */
+const ASKED_DURING_MS = DAY_MS;
+/** No question after a "Not now" */
+const PAUSE_MS = 7 * DAY_MS;
+const ROUTES_MAX = 50;
+
+const OFF = 'route_question.off';
+const NOT_NOW = 'route_question.not_now';
+const ASKED = { access: 'route_question.asked', photo: 'route_question.photo_asked' };
+type Question = keyof typeof ASKED;
+// the route, and the outing it was asked on, negative once answered
+type Asked = [route: number, outing: number];
+
+export function useRouteQuestion(outing: Outing, question: Question) {
+  const preferences = useSyncedPreferencesStore();
+  const user = useUserStore();
+
+  const routes = outing.associations?.routes ?? [];
+  const routeId = routes.length === 1 ? routes[0].document_id! : null;
+
+  const asked = (one: Question) => preferences.get<Asked[]>(ASKED[one]) ?? [];
+  const isRecent = () => Date.now() - Date.parse(outing.author?.created_at ?? '') < ASKED_DURING_MS;
+  const isAuthor = () => user.id !== null && user.id === outing.author?.user_id;
+
+  const remember = (on: number) =>
+    preferences.set(
+      ASKED[question],
+      [...asked(question).filter(([id]) => id !== routeId), [routeId!, on] satisfies Asked].slice(-ROUTES_MAX)
+    );
+  const rememberAnswered = () => remember(-outing.document_id!);
+
+  return {
+    routeId,
+    isAuthor,
+    // read again when the preferences of the account arrive: refused on another device meanwhile
+    allowed: computed(
+      () =>
+        routeId !== null &&
+        isAuthor() &&
+        isRecent() &&
+        preferences.get<boolean>(OFF) !== true &&
+        !(Date.now() - Date.parse(preferences.get<string>(NOT_NOW) ?? '') < PAUSE_MS) &&
+        // asked on this outing and not answered: still there when the page is opened again
+        !asked(question).some(([route, on]) => route === routeId && on !== outing.document_id)
+    ),
+    /** Whether another question was asked on this outing, answered or not */
+    wasAskedHere: (one: Question) => asked(one).some(([, on]) => Math.abs(on) === outing.document_id),
+    rememberAsked: () => remember(outing.document_id!),
+    rememberAnswered,
+    notNow() {
+      rememberAnswered();
+      preferences.set(NOT_NOW, new Date().toISOString());
+    },
+    neverAgain: () => preferences.set(OFF, true),
+  };
+}

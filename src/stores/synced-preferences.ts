@@ -55,12 +55,13 @@ const SPECS: Spec[] = [
   { pattern: /^coordinates\.format$/, schema: z.enum(['decimal', 'dms', 'dm', 'utm', 'lv95']), rule: 'newest' },
   // the base map is greyed whenever slopes are shown on it, on unless turned off (src/components/map/C2cMap.vue)
   { pattern: /^map\.force_grey_with_slopes$/, schema: z.boolean(), rule: 'newest' },
-  // the questions on the route after an outing (src/js/composables/route-access-question.ts): never asked, the date of
-  // the last "Not now", and the last routes asked about, each with the outing asked on (0: answered)
+  // the questions on the route after an outing (src/js/composables/route-questions.ts): never asked, the date of the last
+  // "Not now", and the last routes asked about, on their access and on a photo, each with the outing asked on (negative:
+  // answered)
   { pattern: /^route_question\.off$/, schema: z.boolean(), rule: 'newest' },
   { pattern: /^route_question\.not_now$/, schema: z.string(), rule: 'max' },
   {
-    pattern: /^route_question\.asked$/,
+    pattern: /^route_question\.(photo_)?asked$/,
     schema: z.array(z.tuple([z.number(), z.number()])).check(z.maxLength(50)),
     rule: 'newest',
   },
