@@ -278,6 +278,19 @@
             {{ $gettext('Link') }}
           </button>
           <button type="button" class="button" @click="changeFromCard">{{ $gettext('Change…') }}</button>
+          <!-- a new tab: the text being edited stays -->
+          <router-link
+            :to="{
+              name: $documentUtils.getDocumentType(card.target.document_type ?? undefined),
+              params: { id: card.target.document_id },
+            }"
+            target="_blank"
+            class="button"
+            :title="$gettext('Open in a new tab')"
+            :aria-label="$gettext('Open in a new tab')"
+          >
+            <fa-icon icon="external-link-alt" />
+          </router-link>
         </div>
         <p v-if="!isPhone" class="hint">{{ $gettext('Alt+Enter in the text, Esc to close') }}</p>
       </div>

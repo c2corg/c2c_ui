@@ -1,4 +1,4 @@
-import { flushPromises, mount } from '@vue/test-utils';
+import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, isProxy, nextTick, ref } from 'vue';
 
@@ -326,6 +326,7 @@ describe('MarkdownEditor, Missing links', () => {
           IconWaypointType: true,
           IconDocument: true,
           FaIcon: true,
+          RouterLink: RouterLinkStub,
         },
         directives: { translate: {} },
       },
@@ -548,6 +549,20 @@ describe('MarkdownEditor, Missing links', () => {
     ]);
     expect(provided.drop).toHaveBeenCalledWith(suggestion);
     expect(wrapper.find('.link-card').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('opens the proposed document in a new tab, the card and the text staying as they are', async () => {
+    const { wrapper } = mountWithSuggestions();
+    await clickAt(wrapper, 15);
+    const link = wrapper.get('.link-card').getComponent(RouterLinkStub);
+    expect(link.props('to')).toEqual({ name: 'waypoint', params: { id: 104115 } });
+    expect(link.attributes('target')).toBe('_blank');
+    expect(link.attributes('aria-label')).toBe('Open in a new tab');
+
+    await link.trigger('click');
+    expect(wrapper.find('.link-card').exists()).toBe(true);
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined();
     wrapper.unmount();
   });
 
