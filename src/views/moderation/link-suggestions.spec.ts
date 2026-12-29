@@ -7,8 +7,10 @@ import {
   FIELD_ORDER,
   fieldOrder,
   inTextOrder,
+  linkedAlready,
   mayHaveSaved,
   mainArea,
+  onePerDocument,
   PARAGRAPH_CHARS,
   paragraphParts,
   pickWord,
@@ -66,6 +68,46 @@ describe('inTextOrder', () => {
       { id: 4, field: 'summary', start: 30 },
     ];
     expect(inTextOrder(items).map((i) => i.id)).toEqual([4, 3, 2, 1]);
+  });
+});
+
+describe('linkedAlready', () => {
+  it('tells a link before the words from one after them only, in the order of the page', () => {
+    const at = (field: string, start: number, links: [string, number, number][]) =>
+      linkedAlready({ field, start, links }, { document_type: 'r' });
+    expect(at('description', 50, [])).toBeNull();
+    expect(at('description', 50, [['description', 10, 30]])).toBe('before');
+    expect(at('description', 50, [['description', 90, 120]])).toBe('after');
+    expect(at('description', 50, [['remarks', 0, 20]])).toBe('after');
+    expect(
+      at('description', 50, [
+        ['remarks', 0, 20],
+        ['summary', 90, 120],
+      ])
+    ).toBe('before');
+    // an older API
+    expect(linkedAlready({ field: 'description', start: 50 })).toBeNull();
+  });
+});
+
+describe('onePerDocument', () => {
+  const mention = (id: number, document_id: number, main: boolean, links: [string, number, number][] = []) => ({
+    id,
+    main,
+    links,
+    target: { document_id, document_type: 'w', title: '', title_prefix: null },
+  });
+
+  it('takes the main mention of each document not linked, else its first one', () => {
+    const list = [
+      mention(1, 7, false),
+      mention(2, 7, true),
+      mention(3, 7, false),
+      mention(4, 8, false),
+      mention(5, 8, false),
+      mention(6, 9, true, [['description', 0, 10]]),
+    ];
+    expect(onePerDocument(list).map((s) => s.id)).toEqual([2, 4]);
   });
 });
 
