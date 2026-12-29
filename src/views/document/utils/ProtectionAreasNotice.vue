@@ -368,6 +368,8 @@ const rulePlaces = computed(() => {
 </script>
 
 <style scoped>
+@import '@/assets/css/media.css';
+
 .protection-area-info {
   --sign-size: 2.5rem;
   --sign-gap: 0.5rem;
@@ -381,7 +383,7 @@ const rulePlaces = computed(() => {
 }
 
 /* two lines for the eleven signs of a large reserve */
-@media (max-width: 500px) {
+@media (--c2c-phone) {
   .protection-area-info {
     --sign-size: 2.25rem;
     --sign-gap: 0.3rem;
