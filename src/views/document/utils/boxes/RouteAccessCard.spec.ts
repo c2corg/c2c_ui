@@ -174,6 +174,14 @@ describe('the question on the access of the route', () => {
     expect(api.getAccessSuggestions).not.toHaveBeenCalled();
   });
 
+  it('does not ask, nor remember it, when a moderator told that the route needs no access', async () => {
+    api.getAccessSuggestions.mockReturnValue(
+      answer({ accesses: [suggested(101, point(START, 0.001))], dismissed: true })
+    );
+    expect(await isAsked()).toBe(false);
+    expect(useSyncedPreferencesStore().get('route_question.asked')).toBeUndefined();
+  });
+
   it('does not ask when the API does not answer', async () => {
     api.getAccessSuggestions.mockImplementation(() => refusal(new Error('down')));
     expect(await isAsked()).toBe(false);
