@@ -6,7 +6,12 @@
     @pointerleave="onPointerLeave"
   >
     <div class="title">{{ title }}</div>
-    <past-bulletin-banner v-if="isPast && current" :date="shownDay" :latest="yetiUrl(current)" class="past-banner" />
+    <past-bulletin-banner
+      v-if="isPast && current"
+      :date="shownDay"
+      :latest="latestBulletinUrl(current)"
+      class="past-banner"
+    />
     <!-- the day of the outing is the one of the page: shown only when the bulletin is for another one -->
     <p
       v-else-if="isOuting && bulletinsDay && bulletinsDay !== day"
@@ -81,7 +86,7 @@
     </template>
     <div v-if="showYeti" class="box-link">
       <icon-yeti fixed-width />
-      <router-link :to="yetiUrl()"><span v-translate>Use YETI to better analyze avalanche risk</span></router-link>
+      <router-link :to="yetiUrl"><span v-translate>Use YETI to better analyze avalanche risk</span></router-link>
     </div>
 
     <!-- the whole bulletin, too wide for the column of the box on a large screen -->
@@ -90,7 +95,7 @@
         {{ regionLabel(current) }}
         <span v-if="isOuting" class="modal-day">· {{ shownDay }}</span>
       </template>
-      <past-bulletin-banner v-if="isPast" :date="shownDay" :latest="yetiUrl(current)" />
+      <past-bulletin-banner v-if="isPast" :date="shownDay" :latest="latestBulletinUrl(current)" />
       <bulletin-detail
         :selected="selected(current)"
         :bulletins="current.bulletins ?? null"
@@ -110,7 +115,7 @@
           <fa-icon icon="file-lines" />
           <span class="ml-1" v-translate>Full bulletin</span>
         </a>
-        <router-link v-if="showYeti" :to="yetiUrl()" class="button is-small">
+        <router-link v-if="showYeti" :to="yetiUrl" class="button is-small">
           <icon-yeti fixed-width />
           <span class="ml-1" v-translate>Open in YETI</span>
         </router-link>
@@ -136,6 +141,7 @@ import type { DocumentGeometry, Region } from '@/components/yeti/bulletin-region
 import type { SelectedBulletin } from '@/components/yeti/yetix-types';
 import avalancheBulletins from '@/js/apis/avalanche-bulletin-service';
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import { mapPositions } from '@/js/geo/projection';
 import { documentProperty } from '@/js/properties';
 
 // the geometry libraries (turf, ~75 KB gzip) and the bulletin display are only loaded for the documents with
@@ -214,9 +220,25 @@ const bulletinsDay = computed(() =>
 const shownDay = computed(() =>
   $dateUtils.toLocalizedString(new Date(`${bulletinsDay.value ?? day.value}T12:00:00`), '@1')
 );
+// the time, for a page that stays open past midnight
+const now = ref(Date.now());
+const tick = () => (now.value = Date.now());
+let clock: ReturnType<typeof setInterval> | undefined;
+onMounted(() => {
+  if (!isOuting.value) return;
+  clock = setInterval(tick, 60_000);
+  // the timers of a hidden page are slowed down
+  document.addEventListener('visibilitychange', tick);
+});
+onBeforeUnmount(() => {
+  clearInterval(clock);
+  document.removeEventListener('visibilitychange', tick);
+});
 // from the day after: the bulletin of an outing of today is not flagged, even once it ends (at 18:00)
 const isPast = computed(
-  () => isOuting.value && (bulletinsDay.value ?? day.value) < $dateUtils.toLocalizedString(new Date(), 'YYYY-MM-DD')
+  () =>
+    isOuting.value &&
+    (bulletinsDay.value ?? day.value) < $dateUtils.toLocalizedString(new Date(now.value), 'YYYY-MM-DD')
 );
 
 const activeRegionId = ref<string | null>(null);
@@ -237,15 +259,39 @@ function officialUrl(region: Region) {
 // YETI shows the latest bulletin: not the one of the day of an outing
 const showYeti = computed(() => !isOuting.value);
 
-// YETI on the route (the first one of an outing), its bulletin tab on a region: the most dangerous one by default
-function yetiUrl(region: Region | undefined = sortedRegions.value[0]) {
-  const routeId = isOuting.value ? props.document.associations?.routes?.[0]?.document_id : props.document.document_id;
-  return {
-    name: 'yeti',
-    params: routeId ? { document_id: routeId } : {},
-    query: region ? { bulletin: region.regionId } : {},
-  };
-}
+// YETI on the route, its bulletin tab on the most dangerous region
+const yetiUrl = computed(() => ({
+  name: 'yeti',
+  params: { document_id: props.document.document_id },
+  query: sortedRegions.value.length ? { bulletin: sortedRegions.value[0].regionId } : {},
+}));
+
+// around the outing (or its routes), in metres of EPSG:3857
+const VIEW_MARGIN = 2000;
+const outingBbox = computed(() => {
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (const geometry of geometries()) {
+    const geom = geometry?.geom_detail ?? geometry?.geom;
+    if (!geom) continue;
+    mapPositions(JSON.parse(geom).coordinates, (position) => {
+      xs.push(position[0]);
+      ys.push(position[1]);
+      return position;
+    });
+  }
+  if (!xs.length) return undefined;
+  const min = (values: number[]) => values.reduce((a, b) => Math.min(a, b)) - VIEW_MARGIN;
+  const max = (values: number[]) => values.reduce((a, b) => Math.max(a, b)) + VIEW_MARGIN;
+  return [min(xs), min(ys), max(xs), max(ys)].map(Math.round).join(',');
+});
+
+// the latest bulletin of a region in YETI, for a past outing. The place is given by its view, not by a route: YETI
+// would import it over the route the reader prepares there
+const latestBulletinUrl = (region: Region) => ({
+  name: 'yeti',
+  query: { bulletin: region.regionId, bbox: outingBbox.value },
+});
 
 const showAvalancheInfo = computed(() => {
   if (props.document?.type !== 'r' && !(props.document?.type === 'o' && props.document.date_start)) {

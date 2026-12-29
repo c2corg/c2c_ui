@@ -35,6 +35,10 @@ vi.mock('@/components/yeti/bulletin-regions', () => ({
   findBulletinRegions: (...args: unknown[]) => findBulletinRegions(...args),
 }));
 
+// the day in local time, as the component reads it
+const localDay = (date: Date) =>
+  [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+
 const mountBox = async (isMobile = false, document: object = route) => {
   const wrapper = mount(AvalancheBox, {
     props: { document: document as never },
@@ -44,7 +48,7 @@ const mountBox = async (isMobile = false, document: object = route) => {
           $gettext: (text: string, values: Record<string, string> = {}) =>
             text.replace(/%\{(\w+)\}/g, (_, name) => values[name]),
           $language: { current: 'fr' },
-          $dateUtils: { toLocalizedString: (date: Date) => date.toISOString().slice(0, 10) },
+          $dateUtils: { toLocalizedString: localDay },
           $screen: { isMobile },
         } as never,
       },
@@ -259,20 +263,35 @@ describe('AvalancheBox', () => {
       expect(banners).toHaveLength(2);
       for (const banner of banners) {
         expect(banner.text()).toContain('Past bulletin: 2026-02-10');
-        // YETI on the route of the outing, not on the outing
+        // YETI around the outing, without a route: it would replace the one the reader prepares there
         expect(JSON.parse(banner.find('.router-link').attributes('data-to')!)).toEqual({
           name: 'yeti',
-          params: { document_id: 1 },
-          query: { bulletin: 'FR-03' },
+          query: { bulletin: 'FR-03', bbox: '763000,5765000,767000,5769000' },
         });
       }
       expect(wrapper.find('.modal-title .modal-day').text()).toContain('2026-02-10');
     });
 
-    it('opens the latest bulletin in YETI without a route when the outing has none', async () => {
-      const wrapper = await mountOuting({ ...outing, associations: { routes: [] } });
+    it('shows in YETI all the routes of an outing without geometry', async () => {
+      const other = { geom: JSON.stringify({ type: 'Point', coordinates: [775000, 5760000] }) };
+      const wrapper = await mountOuting({
+        ...outing,
+        geometry: null,
+        associations: { routes: [{ geometry: route.geometry }, { geometry: other }] },
+      });
       const link = JSON.parse(wrapper.find('.past-bulletin .router-link').attributes('data-to')!);
-      expect(link).toEqual({ name: 'yeti', params: {}, query: { bulletin: 'FR-03' } });
+      expect(link.query.bbox).toBe('763000,5758000,777000,5769000');
+    });
+
+    it('warns once the day of the outing is over, on a page that stays open', async () => {
+      vi.useFakeTimers({ now: new Date('2026-02-10T23:50:00'), toFake: ['Date'] });
+      const wrapper = await mountOuting();
+      expect(wrapper.find('.past-bulletin').exists()).toBe(false);
+
+      vi.setSystemTime(new Date('2026-02-11T00:01:00'));
+      document.dispatchEvent(new Event('visibilitychange'));
+      await flushPromises();
+      expect(wrapper.find('.past-bulletin').exists()).toBe(true);
     });
 
     it('says in its title which day the risk is for', async () => {
@@ -295,7 +314,7 @@ describe('AvalancheBox', () => {
     });
 
     it('gives the bulletin of its day, even today: neither flagged expired, nor the latest PDF or YETI', async () => {
-      const today = new Date().toISOString().slice(0, 10);
+      const today = localDay(new Date());
       const wrapper = await mountOuting({ ...outing, date_start: today });
       await wrapper.find('.bulletin-toggle').trigger('click');
 
