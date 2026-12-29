@@ -307,8 +307,10 @@ async function search() {
 }
 
 /* the round icons draw no edge on a dark surface: a thin outline instead */
-html[data-theme='dark'] .landing-activity-icon {
-  box-shadow: 0 0 0 1px var(--app-dark-border);
+@media screen {
+  html[data-theme='dark'] .landing-activity-icon {
+    box-shadow: 0 0 0 1px var(--app-dark-border);
+  }
 }
 
 /* the cards of the levels: all of the same size, the title, what it is for, then its filters at the bottom */
@@ -372,8 +374,10 @@ html[data-theme='dark'] .landing-activity-icon {
 }
 
 /* black on the dark surface: the colour of the text instead */
-html[data-theme='dark'] .landing-level.is-expert {
-  --level-color: var(--c2c-text);
+@media screen {
+  html[data-theme='dark'] .landing-level.is-expert {
+    --level-color: var(--c2c-text);
+  }
 }
 
 /* darker than the colour itself: the orange and the green are too pale for a text on white */
@@ -382,8 +386,10 @@ html[data-theme='dark'] .landing-level.is-expert {
   font-size: 1.05rem;
 }
 
-html[data-theme='dark'] .landing-level-title {
-  color: color-mix(in srgb, var(--level-color) 80%, white);
+@media screen {
+  html[data-theme='dark'] .landing-level-title {
+    color: color-mix(in srgb, var(--level-color) 80%, white);
+  }
 }
 
 .landing-level-text {

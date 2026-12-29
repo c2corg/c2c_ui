@@ -52,8 +52,10 @@ const partners = ITINEVERT_PARTNERS;
   object-fit: contain;
 }
 
-html[data-theme='dark'] .itinevert-partner-logo {
-  background: white;
+@media screen {
+  html[data-theme='dark'] .itinevert-partner-logo {
+    background: white;
+  }
 }
 
 .itinevert-partner-name {
