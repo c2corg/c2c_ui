@@ -22,7 +22,8 @@ const OFF = 'route_question.off';
 const NOT_NOW = 'route_question.not_now';
 const ASKED = { access: 'route_question.asked', photo: 'route_question.photo_asked' };
 type Question = keyof typeof ASKED;
-// the route, and the outing it was asked on, negative once answered
+// the route, and the outing it was asked on, negative once answered. The route is negative when there was no answer to
+// give on this outing: asked again on another one
 type Asked = [route: number, outing: number];
 
 export function useRouteQuestion(outing: Outing, question: Question) {
@@ -36,10 +37,10 @@ export function useRouteQuestion(outing: Outing, question: Question) {
   const isRecent = () => Date.now() - Date.parse(outing.author?.created_at ?? '') < ASKED_DURING_MS;
   const isAuthor = () => user.id !== null && user.id === outing.author?.user_id;
 
-  const remember = (on: number) =>
+  const remember = (on: number, route = routeId!) =>
     preferences.set(
       ASKED[question],
-      [...asked(question).filter(([id]) => id !== routeId), [routeId!, on] satisfies Asked].slice(-ROUTES_MAX)
+      [...asked(question).filter(([id]) => Math.abs(id) !== routeId), [route, on] satisfies Asked].slice(-ROUTES_MAX)
     );
   const rememberAnswered = () => remember(-outing.document_id!);
 
@@ -55,12 +56,16 @@ export function useRouteQuestion(outing: Outing, question: Question) {
         preferences.get<boolean>(OFF) !== true &&
         !(Date.now() - Date.parse(preferences.get<string>(NOT_NOW) ?? '') < PAUSE_MS) &&
         // asked on this outing and not answered: still there when the page is opened again
-        !asked(question).some(([route, on]) => route === routeId && on !== outing.document_id)
+        !asked(question).some(([route, on]) =>
+          route === routeId ? on !== outing.document_id : route === -routeId && on === outing.document_id
+        )
     ),
     /** Whether another question was asked on this outing, answered or not */
     wasAskedHere: (one: Question) => asked(one).some(([, on]) => Math.abs(on) === outing.document_id),
     rememberAsked: () => remember(outing.document_id!),
     rememberAnswered,
+    /** No answer to give on this outing: no pause, and the route may be asked about on another one */
+    rememberNoAnswer: () => remember(outing.document_id!, -routeId!),
     notNow() {
       rememberAnswered();
       preferences.set(NOT_NOW, new Date().toISOString());

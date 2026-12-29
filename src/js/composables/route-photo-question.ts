@@ -15,7 +15,9 @@ import { useRouteQuestion } from '@/js/composables/route-questions';
 import { saveImageOnly } from '@/js/image-title';
 import type { Image } from '@/js/image-urls';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
-import { useUserStore } from '@/stores/user';
+
+// the photos read at the same time
+const READ_AT_ONCE = 4;
 
 export type Licence = 'collaborative' | 'personal';
 export type Photo = Image & { image_type?: string | null; locales?: { title?: string | null }[] };
@@ -24,18 +26,21 @@ export type Photo = Image & { image_type?: string | null; locales?: { title?: st
 type Failure = 'not_yours' | 'photo' | 'licence';
 
 export function useRoutePhotoQuestion(outing: Outing) {
-  const user = useUserStore();
-  const { routeId, isAuthor, allowed, wasAskedHere, rememberAsked, rememberAnswered, notNow, neverAgain } =
-    useRouteQuestion(outing, 'photo');
+  const question = useRouteQuestion(outing, 'photo');
+  const { routeId, isAuthor, allowed, wasAskedHere, rememberAsked, rememberAnswered } = question;
 
-  // added by another participant: their author is only in the image, read when it is chosen
-  const notYours = reactive(new Set<number>());
-  const photos = computed(() =>
-    ((outing.associations?.images ?? []) as Photo[]).filter(
-      (photo) => photo.image_type !== 'copyright' && !notYours.has(photo.document_id)
-    )
+  const listed = computed(() =>
+    ((outing.associations?.images ?? []) as Photo[]).filter((photo) => photo.image_type !== 'copyright')
   );
-  const asks = computed(() => allowed.value && photos.value.length > 0 && !wasAskedHere('access'));
+  // only the photos of the author. The outing does not tell who added each one: with a single participant they are
+  // theirs, else each photo is read
+  const isAlone = computed(() => {
+    const users = outing.associations?.users;
+    return users?.length === 1 && users[0].document_id === outing.author?.user_id;
+  });
+  const theirs = reactive(new Map<number, boolean>());
+  const photos = computed(() => listed.value.filter(({ document_id }) => theirs.get(document_id) ?? isAlone.value));
+  const asks = computed(() => allowed.value && listed.value.length > 0 && !wasAskedHere('access'));
 
   const route = shallowRef<C2cDocument | null>(null);
   const chosen = ref<number | null>(null);
@@ -48,7 +53,11 @@ export function useRoutePhotoQuestion(outing: Outing) {
   const failure = ref<Failure | null>(null);
 
   const shown = computed(
-    () => done.value || (route.value !== null && (asks.value || ((saving.value || placed.value) && isAuthor())))
+    () =>
+      done.value ||
+      (route.value !== null &&
+        photos.value.length > 0 &&
+        (asks.value || ((saving.value || placed.value) && isAuthor())))
   );
 
   let left = false;
@@ -63,8 +72,43 @@ export function useRoutePhotoQuestion(outing: Outing) {
       return;
     }
     route.value = data;
-    rememberAsked();
   }
+
+  const readImage = async (id: number) =>
+    (await (c2c.image as DocumentService).get(id)).data as C2cDocument & {
+      image_type?: string | null;
+      creator?: { user_id: number } | null;
+    };
+  const isTheirs = (image: Awaited<ReturnType<typeof readImage>>) => image.creator?.user_id === outing.author?.user_id;
+
+  // the photos of an outing of several participants, also those added since; shown all at once. A photo that cannot be
+  // read is not proposed
+  const read = new Set<number>();
+  watch([route, () => listed.value.map((one) => one.document_id)], async () => {
+    if (!route.value || isAlone.value) {
+      return;
+    }
+    const toRead = listed.value.map((one) => one.document_id).filter((id) => !read.has(id));
+    toRead.forEach((id) => read.add(id));
+    const found: [number, boolean][] = [];
+    const next = async () => {
+      for (let id = toRead.shift(); id !== undefined && !left; id = toRead.shift()) {
+        found.push([id, await readImage(id).then(isTheirs, () => false)]);
+      }
+    };
+    await Promise.all(Array.from({ length: READ_AT_ONCE }, next));
+    found.forEach(([id, yes]) => theirs.set(id, yes));
+  });
+
+  // asked once it is seen
+  watch(
+    () => shown.value && !done.value,
+    (now) => {
+      if (now && asks.value) {
+        rememberAsked();
+      }
+    }
+  );
 
   // the photos come after the page. A question less when the API does not answer
   let loaded = false;
@@ -93,27 +137,26 @@ export function useRoutePhotoQuestion(outing: Outing) {
 
   /** `comment`: the one of the version of the photo, when its licence changes */
   async function add(comment: string) {
-    const listed = photo.value;
-    if (saving.value || !listed || !isAuthor()) {
+    const added = photo.value;
+    if (saving.value || !added || !isAuthor()) {
       return;
     }
     saving.value = true;
     failure.value = null;
     try {
-      const { data } = await (c2c.image as DocumentService).get(listed.document_id);
-      const image = data as C2cDocument & { image_type?: string | null; creator?: { user_id: number } | null };
+      const image = await readImage(added.document_id);
       // signed out, or in as someone else, meanwhile: nothing in their name
       if (!isAuthor()) {
         return;
       }
-      if (image.creator?.user_id !== user.id) {
-        notYours.add(listed.document_id);
+      if (!isTheirs(image)) {
+        theirs.set(added.document_id, false);
         chosen.value = null;
         failure.value = 'not_yours';
         return;
       }
       if (!placed.value) {
-        await place(listed.document_id);
+        await place(added.document_id);
         if (!isAuthor()) {
           return;
         }
@@ -123,7 +166,7 @@ export function useRoutePhotoQuestion(outing: Outing) {
       if (licence.value === 'collaborative' && image.image_type === 'personal') {
         image.image_type = 'collaborative';
         await saveImageOnly(image, comment);
-        listed.image_type = 'collaborative';
+        added.image_type = 'collaborative';
       }
       done.value = true;
     } catch {
@@ -145,13 +188,15 @@ export function useRoutePhotoQuestion(outing: Outing) {
     done,
     failure,
     add,
+    /** None is good enough: the route is asked about again on another outing */
+    noGoodPhoto: question.rememberNoAnswer,
     notNow() {
       placed.value = false;
-      notNow();
+      question.notNow();
     },
     neverAgain() {
       placed.value = false;
-      neverAgain();
+      question.neverAgain();
     },
   };
 }

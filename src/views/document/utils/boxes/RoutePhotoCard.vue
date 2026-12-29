@@ -78,15 +78,20 @@
         </label>
       </fieldset>
 
-      <button
-        type="button"
-        class="button is-primary add"
-        :class="{ 'is-loading': saving }"
-        :disabled="saving || !photo"
-        @click="add($gettext('Licence changed when the photo was added to a route'))"
-      >
-        {{ $gettext('Add this photo to the route') }}
-      </button>
+      <div class="actions">
+        <button
+          type="button"
+          class="button is-primary add"
+          :class="{ 'is-loading': saving }"
+          :disabled="saving || !photo"
+          @click="add($gettext('Licence changed when the photo was added to a route'))"
+        >
+          {{ $gettext('Add this photo to the route') }}
+        </button>
+        <button v-if="!placed" type="button" class="button no-good" :disabled="saving" @click="noGoodPhoto">
+          {{ $gettext('I have no good photo') }}
+        </button>
+      </div>
       <p v-if="failure" class="help is-danger" role="alert">{{ failureText }}</p>
     </div>
   </route-question-card>
@@ -108,8 +113,22 @@ const props = defineProps<{ outing: Outing }>();
 
 const { $documentUtils, $gettext } = useGlobalProperties();
 
-const { shown, route, photos, chosen, photo, licence, saving, placed, done, failure, add, notNow, neverAgain } =
-  useRoutePhotoQuestion(props.outing);
+const {
+  shown,
+  route,
+  photos,
+  chosen,
+  photo,
+  licence,
+  saving,
+  placed,
+  done,
+  failure,
+  add,
+  noGoodPhoto,
+  notNow,
+  neverAgain,
+} = useRoutePhotoQuestion(props.outing);
 
 const questionId = `route-photo-${nextUid()}`;
 const licenceName = `${questionId}-licence`;
@@ -203,7 +222,10 @@ const failureText = computed(() => {
   padding: 0.625rem 1rem 0.875rem;
 }
 
-.add {
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
   margin-top: 0.75rem;
 }
 
@@ -225,7 +247,7 @@ const failureText = computed(() => {
     gap: 0.5rem;
   }
 
-  .add {
+  .actions .button {
     width: 100%;
   }
 }

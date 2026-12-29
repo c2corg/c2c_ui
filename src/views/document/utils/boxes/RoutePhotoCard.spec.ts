@@ -40,7 +40,7 @@ const outing = (extra: object = {}, images: object[] = [listed(31), listed(32, '
     document_id: 12,
     type: 'o',
     author: { user_id: 7, name: 'Me', created_at: '2026-12-28T18:00:00+00:00' },
-    associations: { routes: [{ document_id: 1 }], images },
+    associations: { routes: [{ document_id: 1 }], users: [{ document_id: 7 }], images },
     ...extra,
   }) as unknown as Outing;
 
@@ -124,6 +124,41 @@ describe('the question on the photo of the route', () => {
     document.associations!.images!.push(listed(31) as never);
     await flushPromises();
     expect(isShown(wrapper)).toBe(true);
+  });
+
+  it('proposes only the photos of the author when the outing has several participants', async () => {
+    const creators: Record<number, number> = { 31: 8, 32: 7, 33: 8, 34: 7 };
+    api.image.get.mockImplementation((id: number) =>
+      id === 34 ? refusal(new Error('down')) : answer({ ...listed(id), creator: { user_id: creators[id] } })
+    );
+    const users = [{ document_id: 7 }, { document_id: 8 }];
+    const of = (ids: number[]) =>
+      outing({ associations: { routes: [{ document_id: 1 }], users, images: ids.map((id) => listed(id)) } });
+    const chooses = (wrapper: Wrapper) =>
+      wrapper.findAll<HTMLInputElement>('.photo input').map((input) => Number(input.element.value));
+
+    const document = of([31, 32, 33, 34]);
+    const wrapper = await open(document);
+    expect(chooses(wrapper)).toEqual([32]);
+
+    // one more, uploaded since: only this one is read
+    creators[35] = 7;
+    document.associations!.images!.push(listed(35) as never);
+    await flushPromises();
+    expect(chooses(wrapper)).toEqual([32, 35]);
+    expect(api.image.get).toHaveBeenCalledTimes(5);
+  });
+
+  it('does not ask, nor remember it, when no photo is of the author', async () => {
+    api.image.get.mockImplementation((id: number) => answer({ ...listed(id), creator: { user_id: 8 } }));
+    const associations = { routes: [{ document_id: 1 }], users: [{ document_id: 7 }, { document_id: 8 }] };
+    expect(await isAsked(outing({ associations: { ...associations, images: [listed(31)] } }))).toBe(false);
+    expect(photoAsked()).toBeUndefined();
+  });
+
+  it('reads no photo when the author is alone', async () => {
+    expect(await isAsked()).toBe(true);
+    expect(api.image.get).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -262,6 +297,17 @@ describe('the answers', () => {
     expect(photoAsked()).toEqual([[1, 12]]);
   });
 
+  it('closes when no photo is good, without a pause, and asks about the route on another outing', async () => {
+    const wrapper = await open();
+    await wrapper.find('.no-good').trigger('click');
+    expect(isShown(wrapper)).toBe(false);
+    expect(useSyncedPreferencesStore().get('route_question.not_now')).toBeUndefined();
+
+    expect(await isAsked()).toBe(false);
+    expect(await isAsked(outing({ document_id: 13 }))).toBe(true);
+    expect(await isAsked()).toBe(false);
+  });
+
   it('closes on "Not now", with a pause, and on "Do not ask me again"', async () => {
     const wrapper = await open();
     await wrapper.find('.not-now').trigger('click');
@@ -274,7 +320,7 @@ describe('the answers', () => {
       outing({
         document_id: 20,
         author: { user_id: 7, name: 'Me', created_at: '2027-01-05T19:00:00Z' },
-        associations: { routes: [{ document_id: 2 }], images: [listed(50)] },
+        associations: { routes: [{ document_id: 2 }], users: [{ document_id: 7 }], images: [listed(50)] },
       })
     );
     await later.find('.never-again').trigger('click');
