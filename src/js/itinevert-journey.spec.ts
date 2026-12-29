@@ -128,6 +128,12 @@ describe('checkDocuments', () => {
     // the address: its icon, without a label over the one of the first stop
     expect(documents.find((document) => document.type === 'start')?.properties.alwaysLabel).toBeUndefined();
     expect(documents.filter((document) => document.type === 'r')).toHaveLength(3);
+    // where a line is left too, without a label, as in the trip planner of a route
+    expect(
+      documents
+        .filter((document) => document.type === 'p' && !document.properties.alwaysLabel)
+        .map((d) => d.document_id)
+    ).toEqual(['itinevert-outbound-alight-1', 'itinevert-return-alight-0']);
   });
 
   it('draws nothing without a journey', () => {

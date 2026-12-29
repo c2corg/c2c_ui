@@ -75,8 +75,8 @@ export const getDocumentIcon = function (document: C2cDocument): { svgSrc: strin
 
 // One width scale for every line of the map (documents, overlays tracks): a line on a wider casing, so that it reads on
 // any background. Under the pointer, the documents mostly change colour (red) and grow a little; the tracks of the
-// overlays grow more, to be followed among many others. The public transport lines are a little wider, in their own
-// colours.
+// overlays grow more, to be followed among many others. The public transport lines are wider, in their own colours on
+// a wide white casing: a journey reads on the topographic maps and among the orange markers of the routes.
 export const LINE_WIDTH = 2.5;
 export const LINE_CASING_WIDTH = 4.5;
 export const LINE_HIGHLIGHTED_WIDTH = 4.5;
@@ -84,7 +84,8 @@ export const LINE_HIGHLIGHTED_CASING_WIDTH = 7.5;
 export const DOCUMENT_HIGHLIGHTED_EXTRA_WIDTH = 0.5;
 // the casing of the documents lines, dark enough for the yellow to read on light rock and snow (also in 3D)
 export const LINE_CASING_COLOR = '#404040';
-export const PUBLIC_TRANSPORT_EXTRA_WIDTH = 1;
+export const PUBLIC_TRANSPORT_EXTRA_WIDTH = 2;
+export const PUBLIC_TRANSPORT_CASING_EXTRA_WIDTH = 4;
 
 // What a feature is drawn with. Lines and outlines: a casing under a stroke. Points: a circle under an icon, ordered
 // by their sort keys (the z-index of the OpenLayers styles).
@@ -380,11 +381,18 @@ function pointStyle(document: C2cDocument, highlight: boolean, monochrome: boole
 }
 
 // a line on a wider casing, a little wider under the pointer
-function casedLine(stroke: string, casing: string, highlight: boolean, extra = 0, dashed = false): Style {
+function casedLine(
+  stroke: string,
+  casing: string,
+  highlight: boolean,
+  extra = 0,
+  dashed = false,
+  casingExtra = extra
+): Style {
   const width = extra + (highlight ? DOCUMENT_HIGHLIGHTED_EXTRA_WIDTH : 0);
   return {
     casing,
-    casingWidth: LINE_CASING_WIDTH + width,
+    casingWidth: LINE_CASING_WIDTH + casingExtra + (highlight ? DOCUMENT_HIGHLIGHTED_EXTRA_WIDTH : 0),
     stroke,
     strokeWidth: LINE_WIDTH + width,
     ...(dashed ? { dashed } : {}),
@@ -400,7 +408,8 @@ function lineStyle(highlight: boolean, properties?: FeatureProperties | null): S
       'white',
       highlight,
       PUBLIC_TRANSPORT_EXTRA_WIDTH,
-      dashed
+      dashed,
+      PUBLIC_TRANSPORT_CASING_EXTRA_WIDTH
     );
   }
   // the documents: yellow on dark grey, red under the pointer
@@ -565,7 +574,7 @@ const get = (property: string): ExpressionSpecification => ['get', property];
 const lineLayout = { 'line-cap': 'round', 'line-join': 'round' } as const;
 
 const WALK_WIDTHS = {
-  casing: LINE_CASING_WIDTH + PUBLIC_TRANSPORT_EXTRA_WIDTH,
+  casing: LINE_CASING_WIDTH + PUBLIC_TRANSPORT_CASING_EXTRA_WIDTH,
   stroke: LINE_WIDTH + PUBLIC_TRANSPORT_EXTRA_WIDTH,
 };
 

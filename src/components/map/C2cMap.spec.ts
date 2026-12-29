@@ -642,6 +642,27 @@ describe('C2cMap', () => {
     expect(labels[0].lngLat).toHaveLength(2);
   });
 
+  it('draws a line of a journey in its colour on a wide white casing, its walks dashed', async () => {
+    const section = (id: string, properties: object) => ({
+      document_id: id,
+      type: 'r',
+      geometry: { geom: null, geom_detail: line([5.71, 45.19], [5.72, 45.2]) },
+      properties: { nonInteractive: true, ...properties },
+    });
+    const { wrapper, map } = await mountMap({
+      documents: [
+        section('bus', { color: 'E07020', name: 'T75' }),
+        section('walk', { color: '00008B', isWalking: true }),
+      ],
+    });
+    const [bus, walk] = drawn(map);
+    // wider than the tracks of the documents (2.5 on 4.5): it reads on the topographic maps, among the markers
+    expect(bus.properties).toMatchObject({ casing: 'white', casingWidth: 8.5, stroke: '#E07020', strokeWidth: 4.5 });
+    expect(bus.properties).not.toHaveProperty('dashed');
+    expect(walk.properties).toMatchObject({ stroke: '#00008B', casingWidth: 8.5, dashed: true });
+    wrapper.unmount();
+  });
+
   it('highlights a stop with its name, then not', async () => {
     const stop = { document_id: 4, type: 's', stoparea_name: 'Gare', geometry: { geom: point(6.8, 45.9) } };
     const { wrapper, map } = await mountMap({ documents: [route, stop] });

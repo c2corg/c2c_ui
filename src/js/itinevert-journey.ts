@@ -117,6 +117,8 @@ type Stop = { id: string; at: number[]; name: string };
 function journeyDocuments(journey: CheckedJourney, prefix: string, isReturn: boolean) {
   const lines: Record<string, unknown>[] = [];
   const stops: Stop[] = [];
+  // where a line is left: a point without a label, as in the trip planner of a route
+  const alights: Record<string, unknown>[] = [];
   const sections = (journey.sections ?? []).filter((section) => section.coordinates.length > 1);
   sections.forEach((section, index) => {
     const line = isLine(section);
@@ -142,6 +144,9 @@ function journeyDocuments(journey: CheckedJourney, prefix: string, isReturn: boo
         at: section.coordinates[0],
         name: `${formatMinutes(section.departure)} ${lineLabel(section)}`,
       });
+      alights.push(
+        point(`${prefix}-alight-${index}`, 'p', section.coordinates[section.coordinates.length - 1], STOP_STYLE)
+      );
     }
   });
   const last = sections[sections.length - 1];
@@ -153,8 +158,11 @@ function journeyDocuments(journey: CheckedJourney, prefix: string, isReturn: boo
       name: formatMinutes(last.arrival),
     });
   }
-  return { lines, stops };
+  return { lines, stops, alights };
 }
+
+// the stops as in the trip planner of a route: white, a black border
+const STOP_STYLE = { color: '#FFFFFF', border_color: '#000000', radius: 5 };
 
 // about 150 m: the labels of two stops closer than that would be written over each other
 const NEAR = 0.0015;
@@ -182,13 +190,18 @@ export function checkDocuments(check: CheckAnswer | null): Record<string, unknow
     return [];
   }
   const outbound = journeyDocuments(check.outbound, 'itinevert-outbound', false);
-  const back = check.return ? journeyDocuments(check.return, 'itinevert-return', true) : { lines: [], stops: [] };
+  const back = check.return
+    ? journeyDocuments(check.return, 'itinevert-return', true)
+    : { lines: [], stops: [], alights: [] };
   const stops = mergedStops([...outbound.stops, ...back.stops]).map(({ id, at, name }) =>
-    point(id, 'p', at, { name, alwaysLabel: true, color: '#FFFFFF', border_color: '#000000', radius: 6 })
+    point(id, 'p', at, { name, alwaysLabel: true, ...STOP_STYLE })
   );
   return [
     ...outbound.lines,
     ...back.lines,
+    ...outbound.alights,
+    ...back.alights,
+    // the labelled ones last: drawn above the others
     ...stops,
     // the address: its time is the one of the card, and a label there would cover the one of the first stop, near it
     point('itinevert-address', 'start', [check.lon, check.lat], {
