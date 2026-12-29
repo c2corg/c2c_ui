@@ -11,7 +11,7 @@
 
     <span
       v-if="checked?.answer && shown"
-      class="tag is-medium card-itinevert-result"
+      class="tag is-light card-itinevert-result"
       :class="fits === false ? 'is-danger' : 'is-success'"
     >
       <fa-icon :icon="fits === false ? 'xmark' : 'check'" aria-hidden="true" />
@@ -110,21 +110,23 @@ const title = computed(() => {
 </script>
 
 <style scoped>
+/* one line: the times on the left, the result or the button of the check on the right */
+.card-itinevert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.4rem;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
 .card-itinevert.is-short {
   color: var(--c2c-danger);
 }
 
-.card-itinevert-result {
-  margin-left: 0.25rem;
-}
-
+.card-itinevert-result,
 .card-itinevert-check {
-  margin-left: 0.25rem;
-}
-
-/* the space between the icon and the text of the button and of the result */
-.card-itinevert-check,
-.card-itinevert-result {
-  gap: 0.4rem;
+  gap: 0.35rem;
+  margin-left: auto;
 }
 </style>

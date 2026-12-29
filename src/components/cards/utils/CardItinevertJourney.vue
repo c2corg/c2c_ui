@@ -3,37 +3,39 @@
   <div v-if="steps" class="card-itinevert-journey">
     <p v-for="leg of legs" :key="leg.name" class="card-itinevert-journey-leg">
       <span class="card-itinevert-journey-name">{{ leg.name }}</span>
-      <span>{{ formatMinutes(leg.start) }}</span>
-      <template v-for="(step, index) of leg.steps" :key="index">
-        <span
-          v-if="step.kind === 'walk'"
-          class="card-itinevert-journey-walk"
-          :title="$gettext('%{minutes} min of walk', { minutes: String(step.minutes) })"
-        >
-          <fa-icon icon="person-walking" aria-hidden="true" />
-          <span>{{ step.minutes }}′</span>
-        </span>
-        <span
-          v-else
-          class="card-itinevert-journey-line"
-          :style="{ backgroundColor: step.color, color: step.textColor }"
-          :title="lineTitle(step)"
-          >{{ step.label }}</span
-        >
-      </template>
-      <span>{{ formatMinutes(leg.end) }}</span>
+      <span class="card-itinevert-journey-time">{{ formatMinutes(leg.start) }}</span>
+      <span class="card-itinevert-journey-steps">
+        <template v-for="(step, index) of leg.steps" :key="index">
+          <span
+            v-if="step.kind === 'walk'"
+            class="card-itinevert-journey-walk"
+            :title="$gettext('%{minutes} min of walk', { minutes: String(step.minutes) })"
+          >
+            <fa-icon icon="person-walking" aria-hidden="true" />
+            <span>{{ step.minutes }}′</span>
+          </span>
+          <span
+            v-else
+            class="card-itinevert-journey-line"
+            :style="{ backgroundColor: step.color, color: step.textColor }"
+            :title="lineTitle(step)"
+            >{{ step.label }}</span
+          >
+        </template>
+      </span>
+      <span class="card-itinevert-journey-time">{{ formatMinutes(leg.end) }}</span>
     </p>
     <span class="card-itinevert-journey-actions">
       <button
         type="button"
-        class="button is-small"
-        :class="{ 'is-primary': isShown }"
+        class="button is-small is-info"
+        :class="{ 'is-light': !isShown }"
         @click.prevent.stop="showJourneyOnMap(documentId!)"
       >
         <fa-icon icon="map-marked-alt" aria-hidden="true" />
         <span>{{ $gettext('See on the map') }}</span>
       </button>
-      <button type="button" class="button is-small" @click.prevent.stop="openTrip">
+      <button type="button" class="button is-small is-info is-light" @click.prevent.stop="openTrip">
         <fa-icon icon="route" aria-hidden="true" />
         <span>{{ $gettext('See the trip') }}</span>
       </button>
@@ -116,25 +118,37 @@ function openTrip() {
 </script>
 
 <style scoped>
+/* the outbound and the return in columns: the name, the departure, the steps, the arrival; then the buttons */
 .card-itinevert-journey {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
+  display: grid;
+  grid-template-columns: max-content max-content 1fr max-content;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
   width: 100%;
   white-space: normal;
+  font-variant-numeric: tabular-nums;
 }
 
 .card-itinevert-journey-leg {
+  display: contents;
+}
+
+.card-itinevert-journey-name {
+  color: var(--app-text-muted);
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.card-itinevert-journey-time {
+  font-weight: 600;
+}
+
+.card-itinevert-journey-steps {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.25rem 0.4rem;
-  margin: 0;
-}
-
-.card-itinevert-journey-name {
-  min-width: 3.5rem;
-  color: var(--app-text-muted);
 }
 
 .card-itinevert-journey-walk {
@@ -142,23 +156,28 @@ function openTrip() {
   align-items: center;
   gap: 0.15rem;
   color: var(--app-text-muted);
+  font-size: 0.8rem;
 }
 
 /* the code of the line in its colours, as on the signs of the networks */
 .card-itinevert-journey-line {
-  padding: 0 0.35rem;
+  padding: 0 0.4rem;
   border-radius: 3px;
+  font-size: 0.8rem;
   font-weight: 600;
-  line-height: 1.5;
+  line-height: 1.6;
 }
 
 .card-itinevert-journey-actions {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 0.4rem;
+  grid-column: 1 / -1;
+  margin-top: 0.15rem;
 
   .button {
-    gap: 0.4rem;
+    gap: 0.35rem;
   }
 }
 </style>
