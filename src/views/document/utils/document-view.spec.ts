@@ -5,6 +5,7 @@ import { createMemoryHistory, createRouter, type Router } from 'vue-router';
 import { documentViewProps, useDocumentView } from './document-view';
 
 import { ApiData } from '@/js/apis/BaseApi';
+import { readSearchContext, saveSearchContext, SEARCH_CONTEXT_STATE } from '@/js/search-context';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
 const api = vi.hoisted(() => ({ getCooked: vi.fn(), getVersion: vi.fn(), cook: vi.fn() }));
@@ -105,6 +106,20 @@ describe('useDocumentView', () => {
     expect(vm.isDeletable).toBe(false);
     // replaced once loaded, without loading the document again
     expect(router.currentRoute.value.fullPath).toBe('/routes/12/fr/mont-blanc');
+  });
+
+  it('goes to the document it was merged into, which takes its place in the search it was opened from', async () => {
+    await mountAt('/routes/99/fr');
+    const context = { id: 'a', documentType: 'route', query: null, start: 0, end: 2, total: 2 };
+    saveSearchContext({ ...context, documents: [{ document_id: 11 }, { document_id: 10 }] });
+    api.getCooked.mockImplementation((id: number) => response(id === 11 ? { redirects_to: 12 } : montBlanc()));
+
+    await router.push({ path: '/routes/11/fr', state: { [SEARCH_CONTEXT_STATE]: 'a' } });
+    await flushPromises();
+
+    expect(router.currentRoute.value.params.id).toBe('12');
+    expect(readSearchContext('a')?.documents).toEqual([{ document_id: 12 }, { document_id: 10 }]);
+    window.sessionStorage.clear();
   });
 
   it('keeps the query and the hash when it puts the title in the url (the settings of the map)', async () => {

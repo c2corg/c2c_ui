@@ -6,6 +6,8 @@
 import { computed, getCurrentInstance, nextTick, ref, watch, type PropType } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
+import { provideSearchNavigation } from './search-navigation';
+
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import { isDeletable, isEditable } from '@/js/composables/editable';
@@ -19,6 +21,7 @@ import { getImageUrl, type Image } from '@/js/image-urls';
 import { provideLinkMarks } from '@/js/link-marks';
 import { replaceRoute } from '@/js/replace-route';
 import { loadSanitizer } from '@/js/sanitizer';
+import { SEARCH_CONTEXT_STATE } from '@/js/search-context';
 import utils from '@/js/utils';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 import { useOfflineStore } from '@/stores/offline';
@@ -68,6 +71,9 @@ export function useDocumentView<D extends C2cDocument = C2cDocument>(props: { dr
     const name = String(route.name);
     return isPrintingView.value ? name.split('s-')[0] : name.split('-')[0];
   });
+
+  // the previous and next results of the list the document was opened from
+  const searchNavigation = provideSearchNavigation(documentId, isNormalView);
 
   const fields = computed(() => constants.objectDefinitions[documentType.value].fields);
 
@@ -126,7 +132,13 @@ export function useDocumentView<D extends C2cDocument = C2cDocument>(props: { dr
       void useOfflineStore()
         .redirected(documentType.value, documentId.value, document.value.redirects_to)
         .catch(() => {});
-      router.push({ params: { id: document.value.redirects_to } });
+      // the document it was merged into takes its place in the search it was opened from
+      searchNavigation.merged(document.value.redirects_to);
+      const searchContext = router.options.history.state[SEARCH_CONTEXT_STATE];
+      router.push({
+        params: { id: document.value.redirects_to },
+        ...(searchContext ? { state: { [SEARCH_CONTEXT_STATE]: searchContext } } : {}),
+      });
     }
   }
 

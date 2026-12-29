@@ -39,6 +39,7 @@
 
         <tool-box :document="document" v-if="$screen.isMobile" />
 
+        <search-navigation-box />
         <comments-box :document="document" />
       </div>
       <document-print-license :document="document" />
@@ -54,6 +55,7 @@ import CommentsBox from './utils/boxes/CommentsBox.vue';
 import ImagesBox from './utils/boxes/ImagesBox.vue';
 import MapBox from './utils/boxes/MapBox.vue';
 import RoutesBox from './utils/boxes/RoutesBox.vue';
+import SearchNavigationBox from './utils/boxes/SearchNavigationBox.vue';
 import ToolBox from './utils/boxes/ToolBox.vue';
 import { documentViewProps, useDocumentView } from './utils/document-view';
 import ActivitiesField from './utils/field-viewers/ActivitiesField.vue';
