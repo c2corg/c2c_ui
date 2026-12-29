@@ -119,6 +119,39 @@ describe('TransportInformation', () => {
     expect(times(card)).toHaveLength(30);
   });
 
+  it('shows a row per line at a stop with many lines, and its times when it is opened', async () => {
+    const lines = Array.from({ length: 8 }, (_, i) => ({
+      route_id: `r${i}`,
+      code: `Y${i}`,
+      mode: 'Coach',
+      direction: 'Annemasse',
+      departures: ['06:05', '08:00', '12:00', '18:10'].map((time, index) => ({
+        time,
+        days: index ? everyDay : [1, 2, 3, 4, 5],
+        on_demand: false,
+      })),
+    }));
+    getStop.mockResolvedValue(stopAnswer([], { lines, associations: linked }));
+    const card = mountCard(stop);
+    await flushPromises();
+    const rows = () => card.findAll('.transport-departures-row');
+    expect(rows()).toHaveLength(6);
+    expect(times(card)).toHaveLength(0);
+    expect(rows()[0].text()).toContain('06:05 – 18:10');
+    await rows()[0].trigger('click');
+    expect(rows()[0].attributes('aria-expanded')).toBe('true');
+    expect(times(card)).toContain('12:00');
+    await card.find('.transport-more-lines').trigger('click');
+    expect(rows()).toHaveLength(8);
+
+    // on Saturday the three departures hold in the row: nothing to open
+    await card.findAll('.transport-day-filter button')[6].trigger('click');
+    expect(rows()[0].element.tagName).toBe('DIV');
+    expect(rows()[0].text()).toMatch(/08:00\s+12:00\s+18:10/);
+    expect(times(card)).toHaveLength(0);
+    expect(card.findAll('.transport-shortcuts button').map((button) => button.text())).toEqual(['Routes', 'Outings']);
+  });
+
   it('tells when the API does not have the whole week', async () => {
     getStop.mockResolvedValue(stopAnswer(['06:05'], { last_day: addDays(today, 2) }));
     const card = mountCard(stop);

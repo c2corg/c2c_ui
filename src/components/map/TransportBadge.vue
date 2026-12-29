@@ -32,6 +32,8 @@ const iconFilter = computed(() => (textColour.value === '#ffffff' ? 'brightness(
   align-items: center;
   padding: 0.1em 0.6em;
   border-radius: 1em;
+  /* some lines are white */
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 12%);
   font-weight: bold;
   line-height: 1.6;
   white-space: nowrap;

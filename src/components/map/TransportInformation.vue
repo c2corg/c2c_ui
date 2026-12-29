@@ -14,6 +14,12 @@
         </template>
       </span>
       <span v-else>{{ modeLabel }}</span>
+      <!-- the documents are under the timetable, that may be long -->
+      <span v-if="!isLine && shortcuts.length" class="transport-shortcuts">
+        <button v-for="{ type, label } of shortcuts" :key="type" type="button" @click="showSection(type)">
+          {{ label }} <fa-icon icon="arrow-down" />
+        </button>
+      </span>
     </template>
 
     <dl v-if="facts.length" class="transport-facts">
@@ -82,6 +88,7 @@
 
       <transport-linked-documents
         v-for="section of sections"
+        :id="`transport-${section.type}`"
         :key="section.type"
         :type="section.type"
         :title="section.title"
@@ -356,6 +363,13 @@ const sections = computed(() => {
     },
   ].filter((section) => section.items.length);
 });
+
+const shortcuts = computed(() => {
+  const labels = { waypoint: null, route: $gettext('Routes'), outing: $gettext('Outings') };
+  return sections.value.flatMap(({ type }) => (labels[type] ? [{ type, label: labels[type] }] : []));
+});
+const showSection = (type: string) =>
+  document.getElementById(`transport-${type}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
 </script>
 
 <style scoped>
@@ -450,6 +464,25 @@ const sections = computed(() => {
 
   &:hover {
     color: var(--c2c-link-text);
+  }
+}
+
+.transport-shortcuts {
+  display: inline-flex;
+  gap: 0.75rem;
+  margin-left: 0.75rem;
+
+  button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--c2c-primary-text);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  svg {
+    font-size: 0.7em;
   }
 }
 
