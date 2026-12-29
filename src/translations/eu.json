@@ -177,13 +177,8 @@
     "Add images": "Irudia gehitu",
     "All handled": "Dena landuta",
     "Already in a link": "Esteka batean dago jada",
-    "Also mentioned %{n} more time: link it there instead": [
-      "Beste %{n} aldiz aipatua: estekatu hor ordez",
-      "Beste %{n} aldiz aipatua: estekatu horietako bat ordez"
-    ],
     "Alt+Enter in the text, Esc to close": "Alt+Enter testuan, Esc ixteko",
     "Another document": "Beste dokumentu bat",
-    "Another mention": "Beste aipamen bat",
     "Applied": "Aplikatua",
     "Apply": "Aplikatu",
     "Apply the correction": "Aplikatu zuzenketa",
@@ -209,10 +204,6 @@
     "Checked by hand on %{date}": "Eskuz egiaztatua: %{date}",
     "Choose %{addToHome}, then Add.": "Aukeratu %{addToHome}, eta gero Gehitu.",
     "Choose %{install} or %{addToHome}.": "Aukeratu %{install} edo %{addToHome}.",
-    "Choose the high suggestion": [
-      "Aukeratu iradokizun fidagarria",
-      "Aukeratu %{n} iradokizun fidagarriak"
-    ],
     "Click a word to extend the link to it, its first or last word to take it out.": "Egin klik hitz batean esteka bertaraino zabaltzeko, edo lehen edo azken hitzean kentzeko.",
     "Click a word to extend the link to it; click its first or last word to take it out.": "Egin klik hitz batean esteka bertaraino zabaltzeko; egin klik lehen edo azken hitzean kentzeko.",
     "Click to delete the %{n} selected point": [
@@ -264,7 +255,6 @@
     "Done on %{date}": "Eginda: %{date}",
     "Drag to move the white line in any direction, pinch to widen or narrow it": "Arrastatu lerro zuria edozein norabidetan mugitzeko, egin atximur zabaltzeko edo estutzeko",
     "Drop images here or click to upload": "Irudia jaregin edo klikatu aukera egiteko",
-    "Duplicate links": "Esteka bikoiztuak",
     "Easy snow ice mixed gear": "Alpinismo de nieve, hielo y mixto de F a PD+",
     "Edit": "Aldatu",
     "Elevations corrected with the terrain model: %{n} point replaced, offset removed: %{offset} m": [
@@ -318,13 +308,9 @@
     "Library: %{articles} and %{books}": "Liburutegia: %{articles} eta %{books}",
     "Line up the white line with the ridges": "Lerrokatu lerro zuria gandorrekin",
     "Link": "Esteka",
-    "Link here instead": "Estekatu hemen ordez",
-    "Link removed when saved": "Esteka kendua gordetzean",
     "Link to": "Estekatu hona",
     "Link written.": "Esteka idatzita.",
-    "Linked again:": "Berriro estekatua:",
     "Linked by contributors": "Laguntzaileek estekatua",
-    "Linked there when saved": "Hor estekatua gordetzean",
     "Linked to %{title} when saved": "%{title}(e)ra estekatua gordetzean",
     "Linked to %{title}.": "%{title} dokumentura estekatua.",
     "Linked to %{title}. %{count} left.": "%{title}(e)ra estekatua. %{count} geratzen dira.",
@@ -381,12 +367,10 @@
     "Not saved": "Gorde gabe",
     "Not useful": "Ez da erabilgarria",
     "Numbers": "Datuak",
-    "One link per document: choose where it goes.": "Esteka bat dokumentu bakoitzeko: aukeratu non doan.",
     "Open the editor": "Ireki editorea",
     "Open, high": "Irekiak, fidagarriak",
     "Open, to check": "Irekiak, egiaztatzeko",
     "Other words": "Beste hitz batzuk",
-    "Other words or another document, linked here": "Beste hitz batzuk edo beste dokumentu bat, hemen estekatuak",
     "Outings": "Irteerak",
     "Outings with a GPS track and images: %{scanned} / %{total}": "GPS arrastoa eta irudiak dituzten irteerak: %{scanned} / %{total}",
     "Pack saved offline, in Favourites: the route and its waypoints (%{n} document).": [
@@ -408,7 +392,6 @@
     },
     "Personal feed off": "Jario pertsonala geldirik dago",
     "Personal feed on": "Jario pertsonala martxan dago",
-    "Place": "Lekua",
     "Play": {
       "Map controls": "Erreproduzitu"
     },
@@ -444,7 +427,6 @@
     "Recorded by your activity tracker on %{date}": "Zure jarduera-jarraitzaileak grabatua: %{date}",
     "Register": "Izena eman",
     "Remember me": "Gogoratu",
-    "Remove this link": "Kendu esteka hau",
     "Replaced": "Ordeztua",
     "Replay": {
       "Map controls": "Berriro erreproduzitu"
@@ -510,12 +492,10 @@
     "The filters wait for the changes being saved.": "Iragazkiak gordetzen ari diren aldaketen zain daude.",
     "The list is loaded again once the changes being saved are answered.": "Zerrenda berriro kargatuko da gordetzen ari diren aldaketek erantzuna jasotzen dutenean.",
     "The measures could not be loaded.": "Ezin izan dira neurketak kargatu.",
-    "The name is written several times: one link per document, choose where.": "Izena hainbat aldiz idatzita dago: esteka bat dokumentu bakoitzeko, aukeratu non.",
     "The name of a climbing site: often the name of the village or the place near it too, which the text may mean.": "Eskalada gune baten izena: askotan inguruko herriaren edo lekuaren izena ere bada, eta testuak hura adieraz dezake.",
     "The name without its generic words (&quot;Galise&quot; for &quot;Pointe de la Galise&quot;) of a document associated with the text.": "Testuari lotutako dokumentu baten izena, hitz generikorik gabe (&quot;Galise&quot;, &quot;Pointe de la Galise&quot;-rentzat).",
     "The names changed since this list was loaded.": "Izenak aldatu egin dira zerrenda hau kargatu zenetik.",
     "The names of the summits could not be loaded": "Ezin izan dira gailurren izenak kargatu",
-    "The names of waypoints and routes written in the texts of the collaborative documents without a link, the documents linked twice and the links whose words name another document. Applying a suggestion writes a new version of the text, commented with the counts of the links.": "Dokumentu kolaboratiboen testuetan estekarik gabe idatzitako bide-puntu eta ibilbideen izenak, bi aldiz estekatutako dokumentuak eta hitzek beste dokumentu bat izendatzen duten estekak. Iradokizun bat aplikatzeak testuaren bertsio berri bat idazten du, esteken kopuruarekin iruzkinduta.",
     "The names the moderators dismissed, the most dismissed first. The job suggests a name often dismissed as &quot;to check&quot;, then sets it aside. A choice here replaces the decisions; set aside removes its suggestions at once.": "Moderatzaileek baztertutako izenak, gehien baztertuak lehenik. Lanak askotan baztertutako izen bat &quot;egiaztatzeko&quot; gisa iradokitzen du, eta gero alde batera uzten du. Hemengo aukera batek erabakiak ordezten ditu; alde batera utziak bere iradokizunak berehala kentzen ditu.",
     "The page you are looking for does not exist or is broken.": "Eskatutako orria ez dago",
     "The panorama could not be computed": "Ezin izan da panorama kalkulatu",
@@ -1374,7 +1354,6 @@
     "temperature": {
       "weather_station_types": "tenperatura"
     },
-    "the first link is kept": "lehen esteka mantentzen da",
     "the only one of that name within 30 km": "izen horretako bakarra 30 km-ko inguruan",
     "this message": "mezu hau",
     "through #%{id}": "#%{id} irudiaren bidez",

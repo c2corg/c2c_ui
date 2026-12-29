@@ -454,11 +454,6 @@
     "Allow all": "Accetto tutto",
     "Already in a link": "Già in un link",
     "Already linked": "Già collegato",
-    "Also mentioned %{n} more time: link it there instead": [
-      "Citato ancora %{n} volta: mettere il link lì invece",
-      "Citato ancora %{n} volte: mettere il link su una di esse invece",
-      "Citato ancora %{n} volte: mettere il link su una di esse invece"
-    ],
     "Also save offline": "Salva anche offline",
     "Alt+Enter in the text, Esc to close": "Alt+Invio nel testo, Esc per chiudere",
     "Altitude": "Altitudine",
@@ -487,7 +482,6 @@
     "Anonymization": "Anonimizzazione",
     "Another access": "Un altro accesso",
     "Another document": "Un altro documento",
-    "Another mention": "Un’altra menzione",
     "Any": "Qualsiasi",
     "App guide": "Guida dell'app",
     "Applications": "Applicazioni",
@@ -629,14 +623,11 @@
     "Choose %{addToHome}, then Add.": "Scegli %{addToHome}, poi Aggiungi.",
     "Choose %{install} or %{addToHome}.": "Scegli %{install} o %{addToHome}.",
     "Choose a region of the group to keep in my massifs": "Scegli una regione del gruppo da tenere nei miei massicci",
+    "Choose all the high links (%{n})": "Scegli tutti i link sicuri (%{n})",
     "Choose another copy": "Scegli un'altra copia",
     "Choose file": "Scegliere il file",
+    "Choose one high link per document (%{n})": "Scegli un link sicuro per documento (%{n})",
     "Choose the activity and the date before saving.": "Scegli l'attività e la data prima di salvare.",
-    "Choose the high suggestion": [
-      "Scegli il suggerimento sicuro",
-      "Scegli i %{n} suggerimenti sicuri",
-      "Scegli i %{n} suggerimenti sicuri"
-    ],
     "Class %{letter}": "Classe %{letter}",
     "Clear": "Cancellare",
     "Clear the filters": "Cancella i filtri",
@@ -918,7 +909,6 @@
     "Drop your GPS files here: they stay in this browser": "Trascina qui i tuoi file GPS: restano in questo browser",
     "Dry your skins by the stove.": "Fai asciugare le pelli vicino alla stufa.",
     "Duplicate images": "Immagini duplicate",
-    "Duplicate links": "Link doppi",
     "Duration": "Durata",
     "E.g. South face of the Dent du Requin, normal route": "Es.: versante sud della Dent du Requin, via normale",
     "ESRI World Imagery": {
@@ -1305,9 +1295,7 @@
     "Link": "Collega",
     "Link an account": "Collega un account",
     "Link copied": "Link copiato",
-    "Link here instead": "Collega qui invece",
     "Link moved": "Link spostato",
-    "Link removed when saved": "Link rimosso al salvataggio",
     "Link the car park, the village or the stop where the walk starts.": "Collega il parcheggio, il paese o la fermata da cui inizia il cammino.",
     "Link the place where it starts: the route then shows how to get there, and its public transport.": "Collega il luogo in cui inizia: l’itinerario mostra allora come arrivarci, anche con i mezzi pubblici.",
     "Link the route": "Collega l'itinerario",
@@ -1316,12 +1304,10 @@
     "Link written.": "Link scritto.",
     "Link: %{title}": "Collega: %{title}",
     "Linked": "Collegato",
-    "Linked again:": "Collegato di nuovo:",
     "Linked by contributors": "Collegati dai contributori",
     "Linked documents": "Documenti collegati",
     "Linked from the text of": "Collegato dal testo di",
     "Linked from the text of:": "Collegato dal testo di:",
-    "Linked there when saved": "Collegato lì al salvataggio",
     "Linked to": "Collegata a",
     "Linked to %{title} when saved": "Collegato a %{title} al salvataggio",
     "Linked to %{title}.": "Collegato a %{title}.",
@@ -1655,8 +1641,6 @@
     "On your phone, open this site in the browser, then add it to the home screen from the Share menu (iPhone) or the ⋮ menu (Android).": "Sul telefono, apri il sito nel browser, poi aggiungilo alla schermata iniziale dal menu Condividi (iPhone) o dal menu ⋮ (Android).",
     "On {site}": "Su {site}",
     "Once validated by a moderator of the topoguide and by a moderator of the forum, the account is merged into the target account, in the topoguide and in the forum: this cannot be undone.": "Una volta convalidato da un moderatore della guida degli itinerari e da un moderatore del forum, l'account viene unito all'account di destinazione, nella guida degli itinerari e nel forum: l'operazione è irreversibile.",
-    "One link per document is enough:": "Basta un link per documento:",
-    "One link per document: choose where it goes.": "Un link per documento: scegli dove metterlo.",
     "One selection for the Outings and the Routes overlays.": "Un’unica selezione per i livelli Gite e Itinerari.",
     "Only documents less than 30 days old can be deleted": {
       "API message": "Si possono eliminare solo i documenti creati meno di 30 giorni fa"
@@ -1670,7 +1654,7 @@
     "Only the most recent ones are listed": "Sono elencati solo i più recenti",
     "Only the title of this photo changes.": "Cambia solo il titolo di questa foto.",
     "Only this site": "Solo questo sito",
-    "Only what is needed: the rest can be added later, on its page.": "Solo il necessario: il resto si può aggiungere più tardi, sulla sua pagina.",
+    "Only what is needed: the rest can be added later, on its page.": "Solo l’essenziale: il resto si può aggiungere più tardi, nella sua pagina.",
     "Ooops": "Oops",
     "Open": "Aperto",
     "Open %{name} on the weather stations page": "Apri %{name} nella pagina delle stazioni meteo",
@@ -1705,7 +1689,6 @@
     "Other title": "Altro titolo",
     "Other tools can complement Itinévert:": "Altri strumenti possono integrare Itinévert:",
     "Other words": "Altre parole",
-    "Other words or another document, linked here": "Altre parole o un altro documento, collegati qui",
     "Others here:": "Altri qui:",
     "Oups! Something went wrong with forum. Here is the message :": "Oops! C'è stato un errore sul forum. Ecco il messaggio:",
     "Oups! something went wrong...": "Oops! Qualcosa è andato storto...",
@@ -1774,7 +1757,6 @@
     "Pick an older activity, or upload a GPS file": "Scegli un'attività più vecchia o carica un file GPS",
     "Pin the map to a side of the screen": "Fissa la mappa a un lato dello schermo",
     "Pitch description tag": "Codice per descrivere i tiri di una via di arrampicata",
-    "Place": "Posizione",
     "Place the access on the map": "Posiziona l’accesso sulla mappa",
     "Place the climbing site on the map: the nearest accesses are listed here.": "Posiziona il sito di arrampicata sulla mappa: gli accessi più vicini vengono elencati qui.",
     "Place the hut on the map: the nearest accesses are listed here.": "Posiziona il rifugio sulla mappa: gli accessi più vicini vengono elencati qui.",
@@ -1905,7 +1887,6 @@
     "Remove the offline copy": "Rimuovi la copia offline",
     "Remove the timestamps of the track": "Rimuovi gli orari della traccia",
     "Remove this account": "Elimina questo account",
-    "Remove this link": "Rimuovi questo link",
     "Removed from favourites.": "Rimosso dai preferiti.",
     "Rename folder": "Rinomina cartella",
     "Repack your bag. Something is always missing.": "Rifai lo zaino. Manca sempre qualcosa.",
@@ -2333,6 +2314,7 @@
     "The duplicate images could not be loaded.": "Non è stato possibile caricare le immagini duplicate.",
     "The feed then ignores the activities, areas and languages. They still filter the outings of the home page, and the activities and areas the “My preferences” button of the lists.": "Il feed ignora allora le attività, le regioni e le lingue. Filtrano sempre le gite della pagina iniziale, e le attività e le regioni il pulsante «Le mie preferenze» delle liste.",
     "The filters wait for the changes being saved.": "I filtri attendono il salvataggio delle modifiche in corso.",
+    "The first mention of each document not linked yet in the text": "La prima menzione di ogni documento non ancora collegato nel testo",
     "The hazard potential is calculated from the danger level of the avalanche bulletin. It can be fine-tuned by selecting a potential within the danger level’s corresponding range. For example: the avalanche bulletin evokes a danger 3 just after a period in danger 4. We can then indicate a hazard potential of 12 instead of 8.": "Il potenziale di pericolo viene derivato dal grado di pericolo del bollettino delle valanghe. Può essere regolato con precisione selezionando un potenziale all'interno dell'intervallo corrispondente del grado di pericolo. Per esempio: il bollettino delle valanghe riporta un pericolo 3 subito dopo un periodo di pericolo 4. Possiamo allora indicare un potenziale di pericolo 12 invece di 8.",
     "The image comes back with its history and links, as it was when deleted.": "L'immagine torna con la sua cronologia e i suoi collegamenti, com'era al momento dell'eliminazione.",
     "The image could not be deleted:": "Impossibile eliminare l'immagine:",
@@ -2369,7 +2351,6 @@
     },
     "The measures could not be loaded.": "Non è stato possibile caricare le misure.",
     "The merged document comes back with its associations, favourites and the routes it was the main waypoint of. What was changed on the other document since the merge stays with it.": "Il documento unito torna con le sue associazioni, i preferiti e gli itinerari di cui era il punto di passaggio principale. Ciò che è stato modificato nell'altro documento dopo l'unione resta a quest'ultimo.",
-    "The name is written several times: one link per document, choose where.": "Il nome compare più volte: un link per documento, scegli dove.",
     "The name of a climbing site: often the name of the village or the place near it too, which the text may mean.": "Il nome di un sito di arrampicata: spesso anche quello del paese o del luogo vicino, che il testo può indicare.",
     "The name without its generic words (&quot;Galise&quot; for &quot;Pointe de la Galise&quot;) of a document associated with the text.": "Il nome senza le sue parole generiche (&quot;Galise&quot; per &quot;Pointe de la Galise&quot;) di un documento associato al testo.",
     "The names and the snow figures could not be loaded": "Impossibile caricare i nomi e i dati nivologici",
@@ -2377,7 +2358,7 @@
     "The names come next.": "I nomi arrivano dopo.",
     "The names of the regions could not be loaded": "Impossibile caricare i nomi delle regioni",
     "The names of the summits could not be loaded": "Non è stato possibile caricare i nomi delle cime",
-    "The names of waypoints and routes written in the texts of the collaborative documents without a link, the documents linked twice and the links whose words name another document. Applying a suggestion writes a new version of the text, commented with the counts of the links.": "I nomi di punti di passaggio e itinerari scritti senza link nei testi dei documenti collaborativi, i documenti collegati due volte e i link le cui parole nominano un altro documento. Applicare un suggerimento scrive una nuova versione del testo, commentata con il numero dei link.",
+    "The names of waypoints and routes written in the texts of the collaborative documents without a link, each mention, and the links whose words name another document. Applying a suggestion writes a new version of the text, commented with the counts of the links.": "I nomi di punti di passaggio e itinerari scritti senza link nei testi dei documenti collaborativi, a ogni menzione, e i link le cui parole nominano un altro documento. Applicare un suggerimento scrive una nuova versione del testo, commentata con il numero dei link.",
     "The names the moderators dismissed, the most dismissed first. The job suggests a name often dismissed as &quot;to check&quot;, then sets it aside. A choice here replaces the decisions; set aside removes its suggestions at once.": "I nomi rifiutati dai moderatori, i più rifiutati per primi. L’elaborazione suggerisce un nome spesso rifiutato come &quot;da verificare&quot;, poi lo mette da parte. Una scelta qui sostituisce le decisioni; messo da parte rimuove subito i suoi suggerimenti.",
     "The nearest stations. Your position stays in your browser.": "Le stazioni più vicine. La tua posizione resta nel browser.",
     "The new address cannot be written in a text: change it by hand.": "Il nuovo indirizzo non può essere scritto in un testo: modificalo a mano.",
@@ -2894,6 +2875,8 @@
     "alpine_climbing": {
       "event_activities": "Roccia in quota"
     },
+    "already linked before": "già collegato prima",
+    "already linked further on": "già collegato più avanti",
     "already used email": {
       "API message": "Questa email è già usata"
     },
@@ -3606,6 +3589,7 @@
       "event_activities": "altro",
       "event_types": "altro"
     },
+    "other mention": "altra menzione",
     "other_comments": "Altri commenti",
     "outing": "gita",
     "outings": "gite",
@@ -3981,7 +3965,6 @@
     "the document does not exist any more": "il documento non esiste più",
     "the first copy after the page was last seen working (%{date}): none before": "la prima copia dopo l'ultima volta in cui la pagina funzionava (%{date}): nessuna prima",
     "the first good copy after the link was added, as far as known": "la prima copia valida dopo l'aggiunta del link, per quanto se ne sa",
-    "the first link is kept": "si tiene il primo link",
     "the last copy before the page was last seen working (%{date})": "l'ultima copia prima dell'ultima volta in cui la pagina funzionava (%{date})",
     "the magnifying glass searches a route, a waypoint, an article…": "la lente cerca un itinerario, un punto di passaggio, un articolo…",
     "the only one of that name within 30 km": "l’unico con quel nome entro 30 km",
@@ -4111,8 +4094,6 @@
       "langs": "cinese"
     },
     "« Auto » follows the setting of your system.": "«Automatico» segue l’impostazione del sistema.",
-    "“%{name}” is already linked in “%{field}”": "“%{name}” è già collegato in “%{field}”",
-    "“%{name}” is suggested in “%{field}”": "“%{name}” è suggerito in “%{field}”",
     "↑ ↓ to choose, Enter to link, Esc to close": "↑ ↓ per scegliere, Invio per collegare, Esc per chiudere"
   }
 }
