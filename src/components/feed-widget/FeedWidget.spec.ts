@@ -1,5 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { reactive } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 
 import FeedWidget from './FeedWidget.vue';
@@ -23,7 +24,9 @@ const mountFeed = async (answer: Promise<unknown>) => {
     global: {
       plugins: [router],
       stubs: { FeedCard: { template: '<div class="feed-card stub" />' } },
-      config: { globalProperties: { $gettext: (text: string) => text, $language: { current: 'fr' } } as never },
+      config: {
+        globalProperties: { $gettext: (text: string) => text, $language: { current: 'fr' }, $user: { id: 1 } } as never,
+      },
     },
   });
 };
@@ -88,18 +91,21 @@ describe('FeedWidget', () => {
     // a page that never comes: the feed stays as it is
     const pending = () => new ApiData(new Promise(() => {}) as never) as never;
 
-    const mountOn = async (path = '/') => {
+    const mountOn = async (
+      path = '/',
+      { type = 'default', user = { id: 1 }, language = reactive({ current: 'fr' }) } = {}
+    ) => {
       const router = createRouter({
         history: createMemoryHistory(),
         routes: [{ path: '/:id?', name: 'home', component: { render: () => null } }],
       });
       await router.push(path);
       const wrapper = mount(FeedWidget, {
-        props: { type: 'default' },
+        props: { type },
         global: {
           plugins: [router],
           stubs: { FeedCard: { props: ['item'], template: '<div class="feed-card stub">{{ item.id }}</div>' } },
-          config: { globalProperties: { $gettext: (text: string) => text, $language: { current: 'fr' } } as never },
+          config: { globalProperties: { $gettext: (text: string) => text, $language: language, $user: user } as never },
         },
       });
       await flushPromises();
@@ -119,6 +125,8 @@ describe('FeedWidget', () => {
       const wrapper = await mountOn();
       expect(cards(wrapper)).toEqual(['1', '2']);
       const { state } = window.history;
+      // the next page
+      window.history.replaceState({ position: 4 }, '');
       wrapper.unmount();
       getFeed.mockClear();
       return { getFeed, state };
@@ -128,8 +136,7 @@ describe('FeedWidget', () => {
       const { getFeed, state } = await leaveFeed();
       expect(state.position).toBe(3);
 
-      // another page, then back
-      window.history.replaceState({ position: 4 }, '');
+      // back
       window.history.replaceState(state, '');
       const wrapper = await mountOn();
       expect(cards(wrapper)).toEqual(['1', '2']);
@@ -152,6 +159,7 @@ describe('FeedWidget', () => {
       await wrapper.vm.$router.push('/12');
       // the top of the page has changed for the next one
       rect.mockReturnValue({ top: -900 } as DOMRect);
+      window.history.replaceState({ position: 4 }, '');
       wrapper.unmount();
 
       window.history.replaceState(state, '');
@@ -164,17 +172,81 @@ describe('FeedWidget', () => {
 
     it('starts over on a new history entry', async () => {
       const { getFeed } = await leaveFeed();
-      window.history.replaceState({ position: 4 }, '');
       const wrapper = await mountOn();
       expect(cards(wrapper)).toEqual([]);
       expect(getFeed.mock.calls[0][0]).toMatchObject({ token: undefined });
     });
 
     it('starts over for another feed on the same entry', async () => {
-      const { getFeed } = await leaveFeed();
+      const { getFeed, state } = await leaveFeed();
+      window.history.replaceState(state, '');
       const wrapper = await mountOn('/12');
       expect(cards(wrapper)).toEqual([]);
       expect(getFeed.mock.calls[0][0]).toMatchObject({ token: undefined });
+    });
+
+    it('starts over when it was hidden without leaving the page', async () => {
+      window.history.replaceState({ position: 3 }, '');
+      vi.spyOn(c2c.feed, 'getDefaultFeed').mockReturnValueOnce(page(1, 'a')).mockImplementation(pending);
+      const wrapper = await mountOn();
+      expect(cards(wrapper)).toEqual(['1']);
+      wrapper.unmount();
+      expect(cards(await mountOn())).toEqual([]);
+    });
+
+    it('keeps the feed of each entry when it stays mounted from one to the other', async () => {
+      window.history.replaceState({ position: 3 }, '');
+      const end = () => new ApiData(Promise.resolve({ data: { feed: [] } }) as never) as never;
+      let first = true;
+      vi.spyOn(c2c.feed, 'getDefaultFeed').mockImplementation((params) => {
+        const { token } = params as { token?: string };
+        if (first) {
+          return token ? (token === 'a' ? page(2, 'b') : end()) : page(1, 'a');
+        }
+        return token ? end() : page(3, 'c');
+      });
+      const wrapper = await mountOn();
+      const { state } = window.history;
+      expect(cards(wrapper)).toEqual(['1', '2']);
+
+      window.history.replaceState({ position: 4 }, '');
+      first = false;
+      await wrapper.vm.$router.push('/?a=1');
+      await flushPromises();
+      expect(cards(wrapper)).toEqual(['3']);
+
+      window.history.replaceState(state, '');
+      await wrapper.vm.$router.push('/');
+      await flushPromises();
+      expect(cards(wrapper)).toEqual(['1', '2']);
+    });
+
+    it('starts over for another account on the personal feed', async () => {
+      window.history.replaceState({ position: 3 }, '');
+      vi.spyOn(c2c.feed, 'getPersonalFeed').mockReturnValueOnce(page(1, 'a')).mockImplementation(pending);
+      const wrapper = await mountOn('/', { type: 'personal' });
+      const { state } = window.history;
+      expect(cards(wrapper)).toEqual(['1']);
+      window.history.replaceState({ position: 4 }, '');
+      wrapper.unmount();
+      window.history.replaceState(state, '');
+      expect(cards(await mountOn('/', { type: 'personal', user: { id: 2 } }))).toEqual([]);
+    });
+
+    it('is loaded again in the new language', async () => {
+      window.history.replaceState({ position: 3 }, '');
+      const getFeed = vi
+        .spyOn(c2c.feed, 'getDefaultFeed')
+        .mockReturnValueOnce(page(1, 'a'))
+        .mockReturnValueOnce(new ApiData(Promise.resolve({ data: { feed: [] } }) as never) as never)
+        .mockImplementation(pending);
+      const language = reactive({ current: 'fr' });
+      const wrapper = await mountOn('/', { language });
+      expect(cards(wrapper)).toEqual(['1']);
+      language.current = 'de';
+      await flushPromises();
+      expect(cards(wrapper)).toEqual([]);
+      expect(getFeed.mock.lastCall![0]).toMatchObject({ pl: 'de', token: undefined });
     });
   });
 });

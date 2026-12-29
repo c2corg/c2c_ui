@@ -19,7 +19,7 @@ import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from
 import { useRoute, useRouter } from 'vue-router';
 import type * as z from 'zod/mini';
 
-import { feedHistoryEntry, saveFeed, takeFeed } from './feed-history';
+import { feedHistoryEntry, isCurrentEntry, saveFeed, takeFeed } from './feed-history';
 
 import FeedCard from '@/components/cards/FeedCard.vue';
 import SkeletonCard from '@/components/cards/SkeletonCard.vue';
@@ -52,7 +52,7 @@ const props = defineProps({
 
 const route = useRoute();
 const router = useRouter();
-const { $language } = useGlobalProperties();
+const { $language, $user } = useGlobalProperties();
 
 const promise = ref<{ loading?: boolean } | null>(null);
 let feedItems: FeedItem[] = [];
@@ -202,8 +202,9 @@ function load() {
   }
 }
 
-// the feed a request is for
-const feedOf = () => `${props.type} ${route.fullPath} ${$language.current}`;
+// the feed a request is for: the personal one is the account's
+const feedOf = () =>
+  [props.type, props.type === 'personal' ? $user.id : '', route.fullPath, $language.current].join(' ');
 
 function initialize() {
   historyEntry = feedHistoryEntry();
@@ -242,7 +243,32 @@ function restore() {
   return true;
 }
 
-watch([() => route.fullPath, () => props.type], initialize);
+// the page is left: nothing to keep when the feed goes without a navigation (the dashboard of the home page)
+function save() {
+  if (isCurrentEntry(historyEntry)) {
+    return;
+  }
+  saveFeed(historyEntry, {
+    feed: shownFeed,
+    // a copy: a page still loading must not be added without its token
+    items: [...feedItems],
+    paginationToken,
+    endOfFeed,
+    top,
+  });
+}
+
+function restoreOrInitialize() {
+  if (!restore()) {
+    initialize();
+  }
+}
+
+// another feed, or another history entry of the page
+watch(feedOf, () => {
+  save();
+  restoreOrInitialize();
+});
 // the latest items, from the start
 usePullRefresh(() => {
   initialize();
@@ -256,23 +282,14 @@ const removeNavigationGuard = router.beforeResolve(() => {
 
 onMounted(() => {
   window.addEventListener('resize', initializeColumns);
-  if (!restore()) {
-    initialize();
-  }
+  restoreOrInitialize();
   started.value = true;
 });
 
 onBeforeUnmount(() => {
   removeNavigationGuard();
   window.removeEventListener('resize', initializeColumns);
-  saveFeed(historyEntry, {
-    feed: shownFeed,
-    // a copy: a page still loading must not be added without its token
-    items: [...feedItems],
-    paginationToken,
-    endOfFeed,
-    top,
-  });
+  save();
 });
 </script>
 

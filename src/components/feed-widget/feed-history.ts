@@ -28,6 +28,8 @@ export function feedHistoryEntry(): string {
   return entry;
 }
 
+export const isCurrentEntry = (entry: string) => window.history.state?.[STATE_KEY] === entry;
+
 export function saveFeed<Item>(entry: string, snapshot: FeedSnapshot<Item>) {
   snapshots.delete(entry);
   snapshots.set(entry, snapshot);
