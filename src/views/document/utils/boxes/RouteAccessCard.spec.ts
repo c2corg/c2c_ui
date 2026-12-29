@@ -17,12 +17,12 @@ const api = vi.hoisted(() => ({
   route: { get: vi.fn() },
   association: { create: vi.fn() },
   getAccessSuggestions: vi.fn(),
-  userProfile: { updateUiPreferences: vi.fn(), getUiPreferences: vi.fn() },
+  userProfile: { updateUiPreferences: vi.fn(), uiPreferences: vi.fn() },
   getApiLang: (lang: string) => lang,
 }));
 vi.mock('@/js/apis/c2c', () => ({ default: api }));
 
-const user = vi.hoisted(() => ({ id: 7 as number | null, onAccountPreferences: () => undefined }));
+const user = vi.hoisted(() => ({ id: 7 as number | null, isLogged: true, onAccountPreferences: () => undefined }));
 vi.mock('@/stores/user', () => ({ useUserStore: () => user }));
 
 // loaded when asked
@@ -113,8 +113,9 @@ beforeEach(() => {
   setActivePinia(createPinia());
   vi.clearAllMocks();
   user.id = 7;
+  user.isLogged = true;
   api.userProfile.updateUiPreferences.mockImplementation(() => refusal(new Error('no network')));
-  api.userProfile.getUiPreferences.mockImplementation(() => refusal(new Error('no network')));
+  api.userProfile.uiPreferences.mockImplementation(() => refusal(new Error('no network')));
   api.route.get.mockImplementation(() => answer(route()));
   api.association.create.mockImplementation(() => answer({}));
   api.getAccessSuggestions.mockImplementation(() =>
@@ -163,6 +164,7 @@ describe('the question on the access of the route', () => {
 
   it('does not ask a visitor', async () => {
     user.id = null;
+    user.isLogged = false;
     expect(await isAsked(outing({ author: null }))).toBe(false);
   });
 
@@ -294,6 +296,10 @@ describe('the answers', () => {
 
     expect(wrapper.find('.route-access-card').exists()).toBe(false);
     expect(useSyncedPreferencesStore().get('route_question.off')).toBe(true);
+    // sent to the account, for the other devices
+    expect(api.userProfile.updateUiPreferences).toHaveBeenCalledWith(
+      expect.objectContaining({ 'route_question.off': true })
+    );
     expect(await isAsked(outing({ document_id: 13, associations: { routes: [{ document_id: 2 }] } }))).toBe(false);
   });
 });
@@ -353,6 +359,15 @@ describe('an access to create', () => {
     await flushPromises();
     expect(api.association.create.mock.lastCall![0].document_id).toBe(300);
     expect(wrapper.text()).toContain('Access added');
+  });
+
+  it('does not link the access created in the name of who signed in meanwhile', async () => {
+    const { wrapper, form } = await openForm();
+    user.id = 8;
+    form().vm.$emit('created', created);
+    await flushPromises();
+    expect(api.association.create).not.toHaveBeenCalled();
+    expect(wrapper.text()).not.toContain('Access added');
   });
 
   it('keeps the form open when the questions are turned off on another device meanwhile', async () => {

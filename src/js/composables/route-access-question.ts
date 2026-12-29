@@ -149,11 +149,14 @@ export function useRouteAccessQuestion(outing: Outing) {
     { immediate: true }
   );
 
+  const isAuthor = () => user.id !== null && user.id === outing.author?.user_id;
+
   async function link() {
-    if (linking.value) {
+    // signed out, or in as someone else, while the access was being created: not in their name. The question comes back
+    // to the author, with the access created among those near the track
+    if (linking.value || !isAuthor()) {
       return;
     }
-    const author = user.id;
     linking.value = true;
     failed.value = false;
     try {
@@ -170,7 +173,7 @@ export function useRouteAccessQuestion(outing: Outing) {
       linking.value = false;
     }
     // signed out meanwhile: the preferences are those of the visitors, or of another account
-    if (linked.value && user.id === author) {
+    if (linked.value && isAuthor()) {
       remember(0);
     }
   }
