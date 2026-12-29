@@ -40,7 +40,7 @@
           type="radio"
           :name="questionId"
           :value="one.document_id"
-          :disabled="saving || placed"
+          :disabled="saving || !!placed"
           @change="failure = null"
         />
         <thumbnail :img="one" size="MI" :alt="titleOf(one, index)" :title="titleOf(one, index)" loading="lazy" />

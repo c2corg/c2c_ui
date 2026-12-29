@@ -30,8 +30,13 @@ export function useRouteQuestion(outing: Outing, question: Question) {
   const preferences = useSyncedPreferencesStore();
   const user = useUserStore();
 
-  const routes = outing.associations?.routes ?? [];
-  const routeId = routes.length === 1 ? routes[0].document_id! : null;
+  const singleRoute = () => {
+    const routes = outing.associations?.routes ?? [];
+    return routes.length === 1 ? routes[0].document_id! : null;
+  };
+  const routeId = singleRoute();
+  // the associations of the outing are edited on its page
+  const isSameRoute = () => routeId !== null && singleRoute() === routeId;
 
   const asked = (one: Question) => preferences.get<Asked[]>(ASKED[one]) ?? [];
   const isRecent = () => Date.now() - Date.parse(outing.author?.created_at ?? '') < ASKED_DURING_MS;
@@ -47,17 +52,19 @@ export function useRouteQuestion(outing: Outing, question: Question) {
   return {
     routeId,
     isAuthor,
+    /** Whether the outing still has this route only */
+    isSameRoute,
     // read again when the preferences of the account arrive: refused on another device meanwhile
     allowed: computed(
       () =>
-        routeId !== null &&
+        isSameRoute() &&
         isAuthor() &&
         isRecent() &&
         preferences.get<boolean>(OFF) !== true &&
         !(Date.now() - Date.parse(preferences.get<string>(NOT_NOW) ?? '') < PAUSE_MS) &&
         // asked on this outing and not answered: still there when the page is opened again
         !asked(question).some(([route, on]) =>
-          route === routeId ? on !== outing.document_id : route === -routeId && on === outing.document_id
+          route === routeId ? on !== outing.document_id : route === -routeId! && on === outing.document_id
         )
     ),
     /** Whether another question was asked on this outing, answered or not */

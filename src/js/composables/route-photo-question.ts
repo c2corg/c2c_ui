@@ -29,30 +29,31 @@ type Failure = 'not_yours' | 'photo' | 'licence';
 
 export function useRoutePhotoQuestion(outing: Outing) {
   const question = useRouteQuestion(outing, 'photo');
-  const { routeId, isAuthor, allowed, wasAskedHere, rememberAsked, rememberAnswered } = question;
+  const { routeId, isAuthor, isSameRoute, allowed, wasAskedHere, rememberAsked, rememberAnswered } = question;
 
   const listed = computed(() =>
     ((outing.associations?.images ?? []) as Photo[])
       .filter((photo) => photo.image_type !== 'copyright')
       .slice(0, PHOTOS_MAX)
   );
-  // only the photos of the author. The outing does not tell who added each one: with a single participant they are
-  // theirs, else each photo is read
+  // only the photos of the author. The outing does not tell who added each one: with a single participant the personal
+  // ones are theirs, else each photo is read
   const isAlone = computed(() => {
     const users = outing.associations?.users;
     return users?.length === 1 && users[0].document_id === outing.author?.user_id;
   });
   const theirs = reactive(new Map<number, boolean>());
-  const photos = computed(() => listed.value.filter(({ document_id }) => theirs.get(document_id) ?? isAlone.value));
+  const isKnown = (one: Photo) => isAlone.value && one.image_type === 'personal';
+  const photos = computed(() => listed.value.filter((one) => theirs.get(one.document_id) ?? isKnown(one)));
   const asks = computed(() => allowed.value && listed.value.length > 0 && !wasAskedHere('access'));
 
   const route = shallowRef<C2cDocument | null>(null);
   const chosen = ref<number | null>(null);
-  const photo = computed(() => photos.value.find((one) => one.document_id === chosen.value) ?? null);
+  /** On the route, its licence maybe not saved yet: no other photo is added then, even if it leaves the outing */
+  const placed = shallowRef<Photo | null>(null);
+  const photo = computed(() => placed.value ?? photos.value.find((one) => one.document_id === chosen.value) ?? null);
   const licence = ref<Licence>('collaborative');
   const saving = ref(false);
-  /** On the route, its licence maybe not saved yet: no other photo is added then */
-  const placed = ref(false);
   const done = ref(false);
   const failure = ref<Failure | null>(null);
 
@@ -60,8 +61,7 @@ export function useRoutePhotoQuestion(outing: Outing) {
     () =>
       done.value ||
       (route.value !== null &&
-        photos.value.length > 0 &&
-        (asks.value || ((saving.value || placed.value) && isAuthor())))
+        (placed.value ? isAuthor() : photos.value.length > 0 && (asks.value || (saving.value && isAuthor()))))
   );
 
   let left = false;
@@ -85,24 +85,33 @@ export function useRoutePhotoQuestion(outing: Outing) {
     };
   const isTheirs = (image: Awaited<ReturnType<typeof readImage>>) => image.creator?.user_id === outing.author?.user_id;
 
-  // the photos of an outing of several participants, also those added since; shown all at once. A photo that cannot be
-  // read is not proposed
-  const read = new Set<number>();
-  watch([route, () => listed.value.map((one) => one.document_id)], async () => {
-    if (!route.value || isAlone.value) {
-      return;
+  // the photos to read, also those added since, by READ_AT_ONCE readers in all; proposed all at once. A photo that cannot
+  // be read is not proposed
+  const seen = new Set<number>();
+  const toRead: number[] = [];
+  const found = new Map<number, boolean>();
+  let readers = 0;
+  async function startReader() {
+    readers++;
+    for (let id = toRead.shift(); id !== undefined && !left; id = toRead.shift()) {
+      found.set(id, await readImage(id).then(isTheirs, () => false));
     }
-    const toRead = listed.value.map((one) => one.document_id).filter((id) => !read.has(id));
-    toRead.forEach((id) => read.add(id));
-    const found: [number, boolean][] = [];
-    const next = async () => {
-      for (let id = toRead.shift(); id !== undefined && !left; id = toRead.shift()) {
-        found.push([id, await readImage(id).then(isTheirs, () => false)]);
+    readers--;
+    if (!readers) {
+      found.forEach((yes, id) => theirs.set(id, yes));
+      found.clear();
+    }
+  }
+  watch(
+    () => (route.value ? listed.value.filter((one) => !isKnown(one)).map((one) => one.document_id) : []),
+    (ids) => {
+      toRead.push(...ids.filter((id) => !seen.has(id)));
+      ids.forEach((id) => seen.add(id));
+      while (toRead.length && readers < READ_AT_ONCE) {
+        void startReader();
       }
-    };
-    await Promise.all(Array.from({ length: READ_AT_ONCE }, next));
-    found.forEach(([id, yes]) => theirs.set(id, yes));
-  });
+    }
+  );
 
   // asked once it is seen
   watch(
@@ -127,16 +136,16 @@ export function useRoutePhotoQuestion(outing: Outing) {
     { immediate: true }
   );
 
-  async function place(id: number) {
+  async function place(added: Photo) {
     try {
-      await c2c.association.create({ document_id: routeId!, type: 'r' }, { document_id: id, type: 'i' });
+      await c2c.association.create({ document_id: routeId!, type: 'r' }, { document_id: added.document_id, type: 'i' });
     } catch (error) {
       // the answer was lost, or by someone else meanwhile
       if (!isDoneAlready(error)) {
         throw error;
       }
     }
-    placed.value = true;
+    placed.value = added;
   }
 
   /** `comment`: the one of the version of the photo, when its licence changes */
@@ -160,7 +169,11 @@ export function useRoutePhotoQuestion(outing: Outing) {
         return;
       }
       if (!placed.value) {
-        await place(added.document_id);
+        // another route meanwhile: the question was about the former one
+        if (!isSameRoute()) {
+          return;
+        }
+        await place(added);
         if (!isAuthor()) {
           return;
         }
@@ -195,11 +208,11 @@ export function useRoutePhotoQuestion(outing: Outing) {
     /** None is good enough: the route is asked about again on another outing */
     noGoodPhoto: question.rememberNoAnswer,
     notNow() {
-      placed.value = false;
+      placed.value = null;
       question.notNow();
     },
     neverAgain() {
-      placed.value = false;
+      placed.value = null;
       question.neverAgain();
     },
   };

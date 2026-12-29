@@ -51,7 +51,7 @@ export function useRouteAccessQuestion(outing: Outing) {
   const { routeId, isAuthor, rememberAsked, rememberAnswered } = question;
 
   const ends = endsOf(outing.geometry?.geom_detail);
-  const allowed = computed(() => ends !== null && question.allowed.value);
+  const allowed = computed(() => ends !== null && question.allowed.value && !question.wasAskedHere('photo'));
 
   const route = shallowRef<C2cDocument | null>(null);
   /** The accesses near an end of the track, those of the most outings first */

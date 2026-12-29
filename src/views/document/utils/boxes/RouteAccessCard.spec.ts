@@ -182,6 +182,11 @@ describe('the question on the access of the route', () => {
     expect(useSyncedPreferencesStore().get('route_question.asked')).toBeUndefined();
   });
 
+  it('does not ask on an outing where a photo was asked', async () => {
+    useSyncedPreferencesStore().set('route_question.photo_asked', [[1, 12]]);
+    expect(await isAsked()).toBe(false);
+  });
+
   it('tells the page whether it asks, once it knows: another question may be asked else', async () => {
     const wrapper = await open();
     expect(wrapper.emitted('asked')).toEqual([[null], [true]]);

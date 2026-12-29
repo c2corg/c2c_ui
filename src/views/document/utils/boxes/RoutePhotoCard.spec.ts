@@ -167,6 +167,62 @@ describe('the question on the photo of the route', () => {
     expect(api.image.get).toHaveBeenCalledTimes(20);
   });
 
+  it('reads the photos when a participant is added, or that are collaborative: maybe of someone else', async () => {
+    const document = outing({}, [listed(31), listed(32, 'collaborative')]);
+    api.image.get.mockImplementation((id: number) =>
+      answer({ ...listed(id), creator: { user_id: id === 32 ? 8 : 7 } })
+    );
+    const wrapper = await open(document);
+    expect(api.image.get).toHaveBeenCalledExactlyOnceWith(32);
+    expect(wrapper.findAll('.photo')).toHaveLength(1);
+
+    document.associations!.users!.push({ document_id: 8 } as never);
+    await flushPromises();
+    expect(api.image.get).toHaveBeenLastCalledWith(31);
+    expect(wrapper.findAll('.photo')).toHaveLength(1);
+  });
+
+  it('reads four photos at a time, also when others are added meanwhile', async () => {
+    const waiting: (() => void)[] = [];
+    api.image.get.mockImplementation(
+      (id: number) =>
+        new ApiData(
+          new Promise((resolve) =>
+            waiting.push(() => resolve({ data: { ...listed(id), creator: { user_id: 7 } } }))
+          ) as never
+        )
+    );
+    const users = [{ document_id: 7 }, { document_id: 8 }];
+    const images = [31, 32, 33, 34, 35].map((id) => listed(id));
+    const document = outing({ associations: { routes: [{ document_id: 1 }], users, images } });
+    const wrapper = await open(document);
+    document.associations!.images!.push(listed(36) as never);
+    await flushPromises();
+    expect(waiting).toHaveLength(4);
+
+    while (waiting.length) {
+      waiting.shift()!();
+      await flushPromises();
+    }
+    expect(api.image.get).toHaveBeenCalledTimes(6);
+    expect(wrapper.findAll('.photo')).toHaveLength(6);
+  });
+
+  it('closes when the route of the outing changes, and adds no photo to the former one', async () => {
+    const document = outing();
+    const wrapper = await open(document);
+    await choose(wrapper);
+    let read!: (value: unknown) => void;
+    api.image.get.mockReturnValue(new ApiData(new Promise((resolve) => (read = resolve)) as never));
+    await add(wrapper);
+    document.associations!.routes = [{ document_id: 2 }] as never;
+    read({ data: { ...listed(31), creator: { user_id: 7 } } });
+    await flushPromises();
+
+    expect(api.association.create).not.toHaveBeenCalled();
+    expect(isShown(wrapper)).toBe(false);
+  });
+
   it('reads no photo when the author is alone', async () => {
     expect(await isAsked()).toBe(true);
     expect(api.image.get).not.toHaveBeenCalled();
@@ -291,6 +347,20 @@ describe('the answers', () => {
     await add(wrapper);
     expect(api.association.create).toHaveBeenCalledOnce();
     expect(api.image.save).toHaveBeenCalledTimes(2);
+    expect(wrapper.text()).toContain('Photo added');
+  });
+
+  it('tries the licence again when the photo left the outing meanwhile', async () => {
+    api.image.save.mockImplementationOnce(() => refusal(new Error('down')));
+    const document = outing();
+    const wrapper = await open(document);
+    await choose(wrapper);
+    await add(wrapper);
+    document.associations!.images!.shift();
+    await flushPromises();
+    await add(wrapper);
+
+    expect(api.image.save.mock.lastCall![0]).toMatchObject({ document_id: 31, image_type: 'collaborative' });
     expect(wrapper.text()).toContain('Photo added');
   });
 
