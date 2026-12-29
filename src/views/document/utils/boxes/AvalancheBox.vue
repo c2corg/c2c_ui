@@ -5,10 +5,14 @@
     @pointerenter="onPointerEnter"
     @pointerleave="onPointerLeave"
   >
-    <div class="title" v-translate>Avalanche risk</div>
+    <div class="title">{{ title }}</div>
+    <past-bulletin-banner v-if="isPast && current" :date="shownDay" :latest="yetiUrl(current)" class="past-banner" />
     <!-- the day of the outing is the one of the page: shown only when the bulletin is for another one -->
-    <p v-if="isOuting && bulletinsDay && bulletinsDay !== day" class="is-size-7 has-text-centered has-text-grey mb-2">
-      {{ $dateUtils.toLocalizedString(new Date(bulletinsDay + 'T12:00:00'), 'dddd DD MMMM YYYY') }}
+    <p
+      v-else-if="isOuting && bulletinsDay && bulletinsDay !== day"
+      class="is-size-7 has-text-centered has-text-grey mb-2"
+    >
+      {{ shownDay }}
     </p>
     <template v-if="regions?.length">
       <template v-if="hasInfo">
@@ -77,12 +81,16 @@
     </template>
     <div v-if="showYeti" class="box-link">
       <icon-yeti fixed-width />
-      <router-link :to="yetiUrl"><span v-translate>Use YETI to better analyze avalanche risk</span></router-link>
+      <router-link :to="yetiUrl()"><span v-translate>Use YETI to better analyze avalanche risk</span></router-link>
     </div>
 
     <!-- the whole bulletin, too wide for the column of the box on a large screen -->
     <modal-card v-if="current" ref="fullBulletin" class="avalanche-modal">
-      <template #title>{{ regionLabel(current) }}</template>
+      <template #title>
+        {{ regionLabel(current) }}
+        <span v-if="isOuting" class="modal-day">· {{ shownDay }}</span>
+      </template>
+      <past-bulletin-banner v-if="isPast" :date="shownDay" :latest="yetiUrl(current)" />
       <bulletin-detail
         :selected="selected(current)"
         :bulletins="current.bulletins ?? null"
@@ -102,7 +110,7 @@
           <fa-icon icon="file-lines" />
           <span class="ml-1" v-translate>Full bulletin</span>
         </a>
-        <router-link v-if="showYeti" :to="yetiUrl" class="button is-small">
+        <router-link v-if="showYeti" :to="yetiUrl()" class="button is-small">
           <icon-yeti fixed-width />
           <span class="ml-1" v-translate>Open in YETI</span>
         </router-link>
@@ -118,6 +126,8 @@ export interface AvalancheSummary {
 </script>
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, useId, useTemplateRef, watch } from 'vue';
+
+import PastBulletinBanner from './PastBulletinBanner.vue';
 
 import IconBra from '@/components/generics/icons/IconBra.vue';
 import ModalCard from '@/components/generics/modals/ModalCard.vue';
@@ -136,11 +146,19 @@ const props = defineProps({ ...documentProperty });
 // the danger and its regions, once known: a page can sum them up away from the box
 const emit = defineEmits<{ summary: [summary: AvalancheSummary] }>();
 
-const { $gettext, $language } = useGlobalProperties();
+const { $dateUtils, $gettext, $language } = useGlobalProperties();
 
 const isOuting = computed(() => props.document.type === 'o');
 // the day of an outing (when it lasts several, the first): its bulletins, not the latest ones
 const day = computed<string>(() => props.document.date_start as string);
+
+const title = computed(() => {
+  if (!isOuting.value) return $gettext('Avalanche risk');
+  const { date_end } = props.document;
+  return date_end && date_end !== day.value
+    ? $gettext('Avalanche risk on the first day of the outing')
+    : $gettext('Avalanche risk on the day of the outing');
+});
 
 const regions = ref<Region[] | null>(null);
 
@@ -193,6 +211,13 @@ const bulletinsDay = computed(() =>
     .map((bulletin) => bulletin.customData?.ALBINA?.mainDate)
     .find(Boolean)
 );
+const shownDay = computed(() =>
+  $dateUtils.toLocalizedString(new Date(`${bulletinsDay.value ?? day.value}T12:00:00`), '@1')
+);
+// from the day after: the bulletin of an outing of today is not flagged, even once it ends (at 18:00)
+const isPast = computed(
+  () => isOuting.value && (bulletinsDay.value ?? day.value) < $dateUtils.toLocalizedString(new Date(), 'YYYY-MM-DD')
+);
 
 const activeRegionId = ref<string | null>(null);
 const current = computed(
@@ -212,12 +237,15 @@ function officialUrl(region: Region) {
 // YETI shows the latest bulletin: not the one of the day of an outing
 const showYeti = computed(() => !isOuting.value);
 
-// YETI on the route, its bulletin tab on the most dangerous region
-const yetiUrl = computed(() => ({
-  name: 'yeti',
-  params: { document_id: props.document.document_id },
-  query: sortedRegions.value.length ? { bulletin: sortedRegions.value[0].regionId } : {},
-}));
+// YETI on the route (the first one of an outing), its bulletin tab on a region: the most dangerous one by default
+function yetiUrl(region: Region | undefined = sortedRegions.value[0]) {
+  const routeId = isOuting.value ? props.document.associations?.routes?.[0]?.document_id : props.document.document_id;
+  return {
+    name: 'yeti',
+    params: routeId ? { document_id: routeId } : {},
+    query: region ? { bulletin: region.regionId } : {},
+  };
+}
 
 const showAvalancheInfo = computed(() => {
   if (props.document?.type !== 'r' && !(props.document?.type === 'o' && props.document.date_start)) {
@@ -329,6 +357,16 @@ onMounted(async () => {
 
 .icon-bra {
   margin: -35px 0 -25px 0;
+}
+
+/* the pictogram has a blank margin of its own */
+.past-banner + .icon-bra {
+  margin-top: -10px;
+}
+
+.modal-day {
+  font-size: 0.8em;
+  color: var(--app-text-muted);
 }
 
 .bulletin-toggle {
