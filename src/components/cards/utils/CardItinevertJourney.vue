@@ -118,7 +118,7 @@ function openTrip() {
 </script>
 
 <style scoped>
-/* the outbound and the return in columns: the name, the departure, the steps, the arrival; then the buttons */
+/* the outbound and the return in columns: the name, the departure, the steps, the arrival; then the buttons, centred */
 .card-itinevert-journey {
   display: grid;
   grid-template-columns: max-content max-content 1fr max-content;
@@ -171,7 +171,7 @@ function openTrip() {
 .card-itinevert-journey-actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
+  justify-content: center;
   gap: 0.4rem;
   grid-column: 1 / -1;
   margin-top: 0.15rem;

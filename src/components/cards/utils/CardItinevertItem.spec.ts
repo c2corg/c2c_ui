@@ -54,7 +54,7 @@ describe('CardItinevertItem', () => {
   it('shows the approximate times, with a button to check them', () => {
     const wrapper = mountItem();
     expect(wrapper.text()).toContain('08:20 → 16:40');
-    expect(wrapper.find('button').text()).toBe('Check accessibility');
+    expect(wrapper.find('button').text()).toBe('Check');
   });
 
   it('shows the arrival alone for a one-way trip, and checks the outbound alone', async () => {

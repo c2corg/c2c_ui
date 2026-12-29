@@ -13,15 +13,12 @@
       v-if="checked?.answer && shown"
       class="tag is-light card-itinevert-result"
       :class="fits === false ? 'is-danger' : 'is-success'"
+      :title="fits === false ? undefined : resultText"
     >
       <fa-icon :icon="fits === false ? 'xmark' : 'check'" aria-hidden="true" />
-      <span>{{
-        fits === false
-          ? $gettext('Not enough time on site by public transport')
-          : oneWay
-            ? $gettext('Reachable by public transport')
-            : $gettext('This route is accessible')
-      }}</span>
+      <!-- accessible: the tick alone, its text for the pointer and the screen readers, so the times keep one line -->
+      <span v-if="fits === false">{{ $gettext('Not enough time on site by public transport') }}</span>
+      <span v-else class="is-sr-only">{{ resultText }}</span>
     </span>
     <fa-icon v-else-if="checked?.loading" icon="circle-notch" spin :aria-label="$gettext('Checking')" />
     <button
@@ -32,7 +29,7 @@
       @click.prevent.stop="checkRoute(access)"
     >
       <fa-icon icon="bus" aria-hidden="true" />
-      <span>{{ checked?.failed ? $gettext('Try again') : $gettext('Check accessibility') }}</span>
+      <span>{{ checked?.failed ? $gettext('Try again') : $gettext('Check') }}</span>
     </button>
   </span>
 </template>
@@ -55,6 +52,10 @@ const access = computed(() => routeAccess(props.documentId));
 const checked = computed(() => routeCheck(props.documentId));
 
 const oneWay = computed(() => !!search.value?.one_way);
+
+const resultText = computed(() =>
+  oneWay.value ? $gettext('Reachable by public transport') : $gettext('This route is accessible')
+);
 
 /**
  * The times shown: the checked ones when there are, else the approximate ones. Null: no way to go there. A one-way
