@@ -4841,7 +4841,7 @@ function showProtectionAreas(ids: number[]) {
     areas.map((area) => area.geometry),
     documentTrack(shownDocument) ?? documentPoints(shownDocument).map((point) => [point])
   ) ?? [(extent[0] + extent[2]) / 2, (extent[1] + extent[3]) / 2];
-  const fitted = map.cameraForBounds(extent as [number, number, number, number]);
+  const fitted = map.cameraForBounds(extent as [number, number, number, number], { bearing: map.getBearing() });
   const closer = Math.min((fitted?.zoom ?? 0) - Math.log2(3), AREA_MAX_ZOOM);
   if (fitted && 2 ** (map.getZoom() - fitted.zoom!) < 1 / 5 && closer > map.getZoom()) {
     map.easeTo({ center: fitted.center, zoom: closer }); // a third of the view

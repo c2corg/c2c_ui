@@ -3142,6 +3142,8 @@ describe('C2cMap', () => {
       const fit = vi.spyOn(map, 'cameraForBounds').mockReturnValue({ center: [6.8, 45.9], zoom: 20 });
       vm.showProtectionAreas([1]);
       expect((map.cameras.at(-1) as { zoom: number }).zoom).toBe(15);
+      // as the map is turned
+      expect(fit).toHaveBeenCalledWith(expect.anything(), { bearing: map.getBearing() });
       await moveTo(map, viewAround(6.8, 45.9, 3000));
       map.setZoom(16);
       const closest = map.cameras.length;
