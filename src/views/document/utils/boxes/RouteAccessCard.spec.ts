@@ -25,6 +25,17 @@ vi.mock('@/js/apis/c2c', () => ({ default: api }));
 const user = vi.hoisted(() => ({ id: 7 as number | null, onAccountPreferences: () => undefined }));
 vi.mock('@/stores/user', () => ({ useUserStore: () => user }));
 
+// loaded when asked
+vi.mock('@/views/wiki/edition/utils/AccessCreation.vue', () => ({
+  __esModule: true,
+  default: {
+    name: 'AccessCreation',
+    props: ['reached', 'notice', 'saving'],
+    emits: ['created', 'cancel', 'update:saving'],
+    template: '<div />',
+  },
+}));
+
 const answer = (data: unknown) => new ApiData(Promise.resolve({ data } as never));
 const refusal = (error: unknown) => new ApiData(Promise.reject(error));
 
@@ -161,10 +172,7 @@ describe('the question on the access of the route', () => {
     expect(api.getAccessSuggestions).not.toHaveBeenCalled();
   });
 
-  it('does not ask without an access near the track, nor when the API does not answer', async () => {
-    api.getAccessSuggestions.mockReturnValue(answer({ accesses: [suggested(102, point(START, 0.1))] }));
-    expect(await isAsked()).toBe(false);
-
+  it('does not ask when the API does not answer', async () => {
     api.getAccessSuggestions.mockImplementation(() => refusal(new Error('down')));
     expect(await isAsked()).toBe(false);
   });
@@ -261,5 +269,81 @@ describe('the answers', () => {
     expect(wrapper.find('.route-access-card').exists()).toBe(false);
     expect(useSyncedPreferencesStore().get('route_question.off')).toBe(true);
     expect(await isAsked(outing({ document_id: 13, associations: { routes: [{ document_id: 2 }] } }))).toBe(false);
+  });
+});
+
+describe('an access to create', () => {
+  const created = {
+    document_id: 300,
+    type: 'w',
+    waypoint_type: 'access',
+    elevation: 900,
+    locales: [{ lang: 'fr', title: 'New car park' }],
+    geometry: { geom: point(START) },
+  };
+  const openForm = async () => {
+    api.getAccessSuggestions.mockReturnValue(answer({ accesses: [suggested(102, point(START, 0.1))] }));
+    const wrapper = await open();
+    await wrapper.find('.create-access').trigger('click');
+    await vi.waitFor(() => expect(wrapper.findComponent({ name: 'AccessCreation' }).exists()).toBe(true));
+    return { wrapper, form: () => wrapper.findComponent({ name: 'AccessCreation' }) };
+  };
+
+  it('asks where the route starts when no access is near the track', async () => {
+    api.getAccessSuggestions.mockReturnValue(answer({ accesses: [suggested(102, point(START, 0.1))] }));
+    const wrapper = await open();
+
+    expect(wrapper.find('.question').text()).toContain('Where does the route “Normal route” start?');
+    expect(wrapper.find('.link').exists()).toBe(false);
+    expect(wrapper.find('.other-access').text()).toBe('Search for an access');
+  });
+
+  it('opens the form at the start of the track, and links the access once created', async () => {
+    const { wrapper, form } = await openForm();
+    expect(form().props('reached')).toMatchObject({ type: 'r', geometry: { geom_detail: track } });
+    expect(form().props('notice')).toContain('public place');
+    expect(wrapper.find('.footer').exists()).toBe(false);
+
+    form().vm.$emit('created', created);
+    await flushPromises();
+    expect(api.association.create).toHaveBeenCalledExactlyOnceWith(
+      { document_id: 300, type: 'w' },
+      { document_id: 1, type: 'r' }
+    );
+    expect(wrapper.text()).toContain('Access added');
+  });
+
+  it('keeps the access created when its link fails, to link it again and not create it twice', async () => {
+    api.association.create.mockImplementationOnce(() => refusal(new Error('down')));
+    const { wrapper, form } = await openForm();
+    form().vm.$emit('created', created);
+    await flushPromises();
+
+    expect(form().exists()).toBe(false);
+    expect(wrapper.find('.answer').text()).toContain('New car park');
+    expect(wrapper.find('[role=alert]').text()).toContain('could not be linked');
+
+    await wrapper.find('.link').trigger('click');
+    await flushPromises();
+    expect(api.association.create.mock.lastCall![0].document_id).toBe(300);
+    expect(wrapper.text()).toContain('Access added');
+  });
+
+  it('keeps the form open when the questions are turned off on another device meanwhile', async () => {
+    const { wrapper, form } = await openForm();
+    useSyncedPreferencesStore().set('route_question.off', true);
+    await flushPromises();
+    expect(form().exists()).toBe(true);
+
+    form().vm.$emit('cancel');
+    await flushPromises();
+    expect(wrapper.find('.route-access-card').exists()).toBe(false);
+  });
+
+  it('can be created too when the one near the track is not the right one', async () => {
+    const wrapper = await open();
+    await wrapper.find('.other-access').trigger('click');
+    await wrapper.find('.others .create-access').trigger('click');
+    await vi.waitFor(() => expect(wrapper.findComponent({ name: 'AccessCreation' }).exists()).toBe(true));
   });
 });

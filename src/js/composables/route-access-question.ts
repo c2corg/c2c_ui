@@ -1,5 +1,6 @@
 // The question asked to the author of a new outing, on its page (RouteAccessCard.vue): does its route, which has no
-// access, start from the one near the track? Linking it saves nothing else of the route, and makes no version of it.
+// access, start from the one near the track? When none is near, where does it start: an access to create, or to find by
+// its name. Linking it saves nothing else of the route, and makes no version of it.
 //
 // Asked during the day after the creation, wherever the outing was published from (the form, a draft of the device), for
 // an outing with a track and a single route: with several, nothing tells whose access it is. Once per route, not during
@@ -10,7 +11,7 @@ import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import type { Outing } from '@/js/apis/c2c/schemas';
-import { type Access, isAccess, isDoneAlready, routeNeedsAccess } from '@/js/composables/access-suggestions';
+import { type Access, accessOf, isAccess, isDoneAlready, routeNeedsAccess } from '@/js/composables/access-suggestions';
 import { distance, lineCoordinates } from '@/js/geo/geometry';
 import { toLonLat } from '@/js/geo/projection';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
@@ -90,13 +91,15 @@ export function useRouteAccessQuestion(outing: Outing) {
   const route = shallowRef<C2cDocument | null>(null);
   /** The accesses near an end of the track, those of the most outings first */
   const accesses = shallowRef<Access[]>([]);
-  /** The one of the question */
+  /** The one of the question; null while none is near the track, nor chosen */
   const access = shallowRef<Access | null>(null);
   const linked = ref(false);
   const linking = ref(false);
   const failed = ref(false);
+  /** Whether the form of a new access is open: the question stays, whatever is told on another device meanwhile */
+  const creating = ref(false);
 
-  const shown = computed(() => linked.value || (allowed.value && access.value !== null));
+  const shown = computed(() => linked.value || (route.value !== null && (allowed.value || creating.value)));
   const nearest = computed(() => access.value && nearestEnd(access.value, ends!));
 
   const remember = (on: number) =>
@@ -124,12 +127,12 @@ export function useRouteAccessQuestion(outing: Outing) {
       route: routeId!,
     });
     const near = suggestions.accesses.filter((found) => (nearestEnd(found, ends!)?.meters ?? Infinity) <= NEAR_METERS);
-    if (left || !near.length || !allowed.value) {
+    if (left || !allowed.value) {
       return;
     }
     route.value = data;
     accesses.value = near;
-    access.value = near[0];
+    access.value = near[0] ?? null;
     remember(outing.document_id!);
   }
 
@@ -170,6 +173,12 @@ export function useRouteAccessQuestion(outing: Outing) {
     }
   }
 
+  /** The question on another access, near the track or found by its name */
+  function choose(other: Access) {
+    failed.value = false;
+    access.value = other;
+  }
+
   return {
     shown,
     route,
@@ -180,10 +189,13 @@ export function useRouteAccessQuestion(outing: Outing) {
     linking,
     failed,
     link,
-    /** The question on another access, near the track or found by its name */
-    choose(other: Access) {
-      failed.value = false;
-      access.value = other;
+    choose,
+    creating,
+    /** The access just created: linked, or left in the question to try again, never created twice */
+    linkCreated(created: C2cDocument, title: string) {
+      choose(accessOf(created, title));
+      creating.value = false;
+      return link();
     },
     notNow() {
       remember(0);

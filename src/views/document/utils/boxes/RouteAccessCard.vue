@@ -36,23 +36,39 @@
         </p>
       </div>
 
-      <div class="content-box">
+      <access-creation
+        v-if="creating"
+        v-model:saving="savingCreation"
+        class="creation"
+        :reached="reached"
+        :notice="
+          $gettext(
+            'The access is published right away, under the same licence. Check that it is a public place: a car park, a village, a stop.'
+          )
+        "
+        @created="linkCreated($event, $documentUtils.getDocumentTitle($event))"
+        @cancel="creating = false"
+      />
+
+      <div v-else class="content-box">
         <div class="answer">
           <router-link
-            :to="{ name: 'waypoint', params: { id: access!.document_id } }"
+            v-if="access"
+            :to="{ name: 'waypoint', params: { id: access.document_id } }"
             target="_blank"
             class="has-text-weight-semibold"
           >
-            {{ titleOf(access!) }}
+            {{ titleOf(access) }}
           </router-link>
-          <p class="details">{{ describeAccess({ ...access!, distance_km: null }, $gettext) }}</p>
-          <p v-if="access!.outings" class="details">
+          <p v-if="access" class="details">{{ describeAccess({ ...access, distance_km: null }, $gettext) }}</p>
+          <p v-if="access?.outings" class="details">
             <fa-icon icon="route" class="mr-1" />
-            <span>{{ describeTracks(access!, $ngettext) }}</span>
+            <span>{{ describeTracks(access, $ngettext) }}</span>
           </p>
 
           <div class="actions">
             <button
+              v-if="access"
               type="button"
               class="button is-primary link"
               :class="{ 'is-loading': linking }"
@@ -61,6 +77,9 @@
             >
               {{ $gettext('Yes, link it') }}
             </button>
+            <button v-else type="button" class="button is-primary create-access" @click="creating = true">
+              {{ $gettext('Create the access') }}
+            </button>
             <button
               type="button"
               class="button other-access"
@@ -68,7 +87,7 @@
               :disabled="linking"
               @click="choosing = !choosing"
             >
-              {{ $gettext('Another access') }}
+              {{ access ? $gettext('Another access') : $gettext('Search for an access') }}
             </button>
           </div>
           <p v-if="failed" class="help is-danger" role="alert">
@@ -97,15 +116,27 @@
             <p v-if="notAnAccess" class="help is-danger" role="alert">
               {{ $gettext('This waypoint is not an access.') }}
             </p>
+            <button
+              v-if="access"
+              type="button"
+              class="button is-small create-access"
+              @click="
+                choosing = false;
+                creating = true;
+              "
+            >
+              <fa-icon icon="plus" class="mr-1" />
+              <span>{{ $gettext('Create the access') }}</span>
+            </button>
           </div>
         </div>
 
         <div class="map">
-          <lazy-map-view ref="map" :documents="mapDocuments" />
+          <lazy-map-view ref="map" :documents="mapDocuments" @loaded="loadedMap = map" />
         </div>
       </div>
 
-      <div class="footer">
+      <div v-if="!creating" class="footer">
         <button type="button" class="button not-now" :disabled="linking" @click="notNow">
           {{ $gettext('Not now') }}
         </button>
@@ -119,7 +150,7 @@
 
 <script setup lang="ts">
 // The access its route lacks, asked to the author of a new outing (route-access-question.ts)
-import { computed, ref, useTemplateRef, watch } from 'vue';
+import { computed, defineAsyncComponent, ref, shallowRef, useTemplateRef, watch } from 'vue';
 
 import { LazyMapView } from '@/components/map/lazy-map-view';
 import type { Outing } from '@/js/apis/c2c/schemas';
@@ -129,13 +160,30 @@ import { NEAR_METERS, useRouteAccessQuestion } from '@/js/composables/route-acce
 import { nextUid } from '@/js/uid';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
+// the inputs and the map of the edition, loaded when asked: the page of an outing does not need them
+const AccessCreation = defineAsyncComponent(() => import('@/views/wiki/edition/utils/AccessCreation.vue'));
+
 // one outing: the page gives a key
 const props = defineProps<{ outing: Outing }>();
 
-const { $documentUtils, $gettext } = useGlobalProperties();
+const { $documentUtils, $gettext, $language } = useGlobalProperties();
 
-const { shown, route, accesses, access, nearest, linked, linking, failed, link, choose, notNow, neverAgain } =
-  useRouteAccessQuestion(props.outing);
+const {
+  shown,
+  route,
+  accesses,
+  access,
+  nearest,
+  linked,
+  linking,
+  failed,
+  link,
+  choose,
+  creating,
+  linkCreated,
+  notNow,
+  neverAgain,
+} = useRouteAccessQuestion(props.outing);
 
 const searchId = `route-access-search-${nextUid()}`;
 
@@ -143,12 +191,18 @@ const titleOf = (one: Access) => one.title || '#' + one.document_id;
 const routeTitle = computed(() => (route.value ? $documentUtils.getDocumentTitle(route.value) : ''));
 
 const isNear = computed(() => !!nearest.value && nearest.value.meters <= NEAR_METERS);
-const question = computed(() =>
-  isNear.value && nearest.value!.end === 'end'
+const question = computed(() => {
+  if (!access.value) {
+    return $gettext('Where does the route “%{route}” start?', { route: routeTitle.value });
+  }
+  return isNear.value && nearest.value!.end === 'end'
     ? $gettext('Does the route “%{route}” end here?', { route: routeTitle.value })
-    : $gettext('Does the route “%{route}” start here?', { route: routeTitle.value })
-);
+    : $gettext('Does the route “%{route}” start here?', { route: routeTitle.value });
+});
 const reason = computed(() => {
+  if (!access.value) {
+    return $gettext('It has no access yet, and none is known near your track.');
+  }
   if (!isNear.value) {
     return $gettext('It has no access yet.');
   }
@@ -183,6 +237,15 @@ function onPicked(waypoint: C2cDocument | null) {
   }
 }
 
+// a new access starts where the track of the outing does, not at the point of the route; in the language of the user
+const savingCreation = ref(false);
+const reached = computed<C2cDocument>(() => ({
+  type: 'r',
+  activities: props.outing.activities,
+  locales: [{ lang: $language.current ?? 'fr' }],
+  geometry: props.outing.geometry,
+}));
+
 const map = useTemplateRef<{ fitMapToDocuments(force?: boolean): unknown }>('map');
 const mapDocuments = computed(() => {
   const { document_id, type, locales, activities, geometry } = props.outing;
@@ -193,7 +256,17 @@ const mapDocuments = computed(() => {
       : []),
   ];
 });
-watch(access, () => void map.value?.fitMapToDocuments?.(true), { flush: 'post' });
+// another access in view. A map still loading fits them itself
+const loadedMap = shallowRef<typeof map.value>(null);
+watch(
+  access,
+  () => {
+    if (map.value && map.value === loadedMap.value) {
+      map.value.fitMapToDocuments(true);
+    }
+  },
+  { flush: 'post' }
+);
 </script>
 
 <style scoped>
@@ -217,6 +290,12 @@ watch(access, () => void map.value?.fitMapToDocuments?.(true), { flush: 'post' }
   &.is-alone {
     border-radius: var(--c2c-radius);
   }
+}
+
+.creation {
+  margin-top: 0;
+  border-top: 0;
+  padding: 0.875rem 1rem;
 }
 
 .content-box {
