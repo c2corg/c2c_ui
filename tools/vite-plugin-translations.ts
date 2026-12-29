@@ -17,7 +17,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-import type { Plugin, Rolldown } from 'vite';
+import { normalizePath, type Plugin, type Rolldown } from 'vite';
 
 import {
   type CoreDictionary,
@@ -154,8 +154,10 @@ function pageScript(urls: Record<string, string>): string {
 // translatedView('document/RouteView', ...): a view of the router with its dictionary (src/js/view-translations.ts)
 const VIEW_CALL = /\btranslatedView\(\s*['"`]([\w/-]+)['"`]/g;
 
-// dir: src/translations; sourceDir: src (the views are in src/views)
-export default function translationsPlugin(dir: string, sourceDir: string): Plugin {
+// dir: src/translations; sourcePath: src (the views are in src/views)
+export default function translationsPlugin(dir: string, sourcePath: string): Plugin {
+  // with forward slashes on Windows too, as the module ids of Vite
+  const sourceDir = normalizePath(sourcePath);
   let base = '/';
   let isBuild = false;
   // the views of translatedView() calls: per id, its module
@@ -174,7 +176,7 @@ export default function translationsPlugin(dir: string, sourceDir: string): Plug
         return;
       }
       for (const [, view] of code.matchAll(VIEW_CALL)) {
-        views.set(view, resolve(sourceDir, 'views', `${view}.vue`));
+        views.set(view, `${sourceDir}/views/${view}.vue`);
       }
     },
 

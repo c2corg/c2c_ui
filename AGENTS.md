@@ -20,6 +20,10 @@ The Vue.js frontend of camptocamp.org: Vue 3, Vue Router, Pinia, Bulma (CSS), Ty
 - Translations only written in `<lang>.json` are erased by the next Transifex sync: see the `i18n-translate` skill.
   Never commit the `<lang>.json` files: translations go to Transifex, and the `retrieve-i18n` workflow brings them
   back in its "Update translations from transifex" pull request.
+- A pull request that adds or changes messages comes with their translations (fr, de, it, es), without waiting to be
+  asked: follow "With a pull request" in the `i18n-translate` skill. Transifex only knows the messages of `master`, so
+  they are written before the merge, and uploaded after it. Without access to Transifex, ask the user for it. None of
+  this blocks opening the pull request, but it must be done before the release.
 - The build splits each `<lang>.json` into dictionaries keyed by message hashes, outside the JS bundles: a core one,
   which `index.html` requests with the app, and one per view, requested with its page. Wrap a new lazy view of the router
   in `translatedView()` (`tools/vite-plugin-translations.ts`, `src/js/translations.ts`, `src/js/view-translations.ts`).
@@ -54,6 +58,8 @@ The Vue.js frontend of camptocamp.org: Vue 3, Vue Router, Pinia, Bulma (CSS), Ty
   hooks and the pull request check refuse a generated branch name and commits by `Claude <noreply@anthropic.com>`:
   rename the branch, or ask the person to set their identity (`docs/claude-code-cloud.md`). Never invent a git
   identity, never skip the hooks (`--no-verify`).
+- Start the description from `.github/pull_request_template.md` (`gh pr create --body` ignores it) and keep its
+  translation checkboxes up to date, also after the merge. Tick them when there is no new message.
 - Open the pull request as a draft while still pushing to it, and mark it ready for review when done: CI and CodeQL
   do not run on drafts.
 

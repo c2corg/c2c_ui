@@ -22,7 +22,6 @@
     "%{day} (forecast): fresh snow %{min} to %{max} cm, rain %{rain} mm": "%{day} (previsione): neve fresca da %{min} a %{max} cm, pioggia %{rain} mm",
     "%{day}: fresh snow %{min} to %{max} cm, rain %{rain} mm": "%{day}: neve fresca da %{min} a %{max} cm, pioggia %{rain} mm",
     "%{depth} cm at %{elevation} m": "%{depth} cm a %{elevation} m",
-    "%{distance} away": "a %{distance}",
     "%{distance} km away": "a %{distance} km",
     "%{elevation}: %{north} (north), %{south} (south)": "%{elevation}: %{north} (nord), %{south} (sud)",
     "%{first}-%{last} of %{total}": {
@@ -48,10 +47,45 @@
       "%{n} spazi aerei qui",
       "%{n} spazi aerei qui"
     ],
+    "%{n} area concerned by this outing:": [
+      "%{n} zona interessata da questa gita:",
+      "%{n} zone interessate da questa gita:",
+      "%{n} zone interessate da questa gita:"
+    ],
+    "%{n} area concerned by this place:": [
+      "%{n} zona interessata da questo luogo:",
+      "%{n} zone interessate da questo luogo:",
+      "%{n} zone interessate da questo luogo:"
+    ],
+    "%{n} area concerned by this route:": [
+      "%{n} zona interessata da questo itinerario:",
+      "%{n} zone interessate da questo itinerario:",
+      "%{n} zone interessate da questo itinerario:"
+    ],
+    "%{n} area concerned by this waypoint:": [
+      "%{n} zona interessata da questo punto di passaggio:",
+      "%{n} zone interessate da questo punto di passaggio:",
+      "%{n} zone interessate da questo punto di passaggio:"
+    ],
+    "%{n} at this very place": [
+      "%{n} proprio in questo luogo",
+      "%{n} proprio in questo luogo",
+      "%{n} proprio in questo luogo"
+    ],
+    "%{n} close": [
+      "%{n} vicina",
+      "%{n} vicine",
+      "%{n} vicine"
+    ],
     "%{n} copy": [
       "%{n} copia",
       "%{n} di copie",
       "%{n} copie"
+    ],
+    "%{n} crossed": [
+      "%{n} attraversata",
+      "%{n} attraversate",
+      "%{n} attraversate"
     ],
     "%{n} day": [
       "%{n} giorno",
@@ -154,11 +188,6 @@
       "%{n} altri accessi"
     ],
     "%{n} more…": "altri %{n}…",
-    "%{n} nearby": [
-      "%{n} nelle vicinanze",
-      "%{n} nelle vicinanze",
-      "%{n} nelle vicinanze"
-    ],
     "%{n} not saved": [
       "%{n} non salvato",
       "%{n} non salvati",
@@ -243,6 +272,11 @@
       "%{n} traccia",
       "%{n} de tracce",
       "%{n} tracce"
+    ],
+    "%{n} very close": [
+      "%{n} molto vicina",
+      "%{n} molto vicine",
+      "%{n} molto vicine"
     ],
     "%{n} waypoint": [
       "%{n} punto di passaggio",
@@ -402,6 +436,7 @@
     "Advertisement cookies": "Cookie pubblicitari",
     "Advice to protect wildlife": "Consigli per proteggere la fauna",
     "After %{date}: %{trend}": "Dopo il %{date}: %{trend}",
+    "Agreed area": "Zona concertata",
     "Air sports or recreational activity": "Attività aerea sportiva o ricreativa",
     "Airspace": "Spazio aereo",
     "Airspaces": "Spazi aerei",
@@ -463,6 +498,7 @@
     "Are you sure you want to delete this locale?": "Sei sicuro di voler cancellare questa versione linguistica?",
     "Are you sure you want to merge?": "Sei sicuro di voler unire questi documenti?",
     "Are you sure you want to revert to this version of the document?": "Sei sicuro di voler ripristinare questa versione del documento?",
+    "Area agreed with the local stakeholders": "Zona concordata con gli attori locali",
     "Area not covered": "Zona non coperta",
     "Area too large": "Zona troppo grande",
     "Area too large (current zoom: %{zoom}, needed: %{minimum})": "Zona troppo grande (zoom attuale: %{zoom}, necessario: %{minimum})",
@@ -606,6 +642,7 @@
     "Click a point to select it": "Fai clic su un punto per selezionarlo",
     "Click a word to extend the link to it, its first or last word to take it out.": "Fai clic su una parola per estendervi il link, sulla prima o sull’ultima parola per toglierla.",
     "Click a word to extend the link to it; click its first or last word to take it out.": "Fai clic su una parola per estendervi il link; fai clic sulla prima o sull’ultima parola per toglierla.",
+    "Click on each area to learn more about its features and its rules or recommendations": "Clicca su ogni area per saperne di più sulle sue caratteristiche e sulle sue regole o raccomandazioni",
     "Click on the map to get weather forecasts": "Fai clic sulla mappa per visualizzare le previsioni meteo",
     "Click on the map to place the point": "Fai clic sulla mappa per posizionare il punto",
     "Click or drag to add a point on the track": "Fai clic o trascina per aggiungere un punto sulla traccia",
@@ -1833,8 +1870,6 @@
     "Recent outings": "Gite recenti",
     "Recenter on your current position": "Centrare sulla tua posizione",
     "Recenter on...": "Centrare su...",
-    "Recommended": "Consigliata",
-    "Recommended area": "Zona consigliata",
     "Recommended period:": "Periodo consigliato:",
     "Recorded by your activity tracker on %{date}": "Registrato dal tuo rilevatore di attività %{date}",
     "Recorded today by your activity tracker": "Registrato oggi dal tuo rilevatore di attività",
@@ -1847,7 +1882,6 @@
     "Refresh": "Ricaricare",
     "Region": "Regione",
     "Register": "Registrati",
-    "Regulated": "Regolamentata",
     "Regulated area": "Zona regolamentata",
     "Regulations": "Regolamentazione",
     "Remember me": "Ricordami",
@@ -2474,11 +2508,6 @@
       "API message": "Questa unione risale a troppo tempo fa"
     },
     "This needs a network: try again once online.": "Serve la rete: riprova una volta online.",
-    "This outing crosses %{n} sensitive area": [
-      "Questa gita attraversa %{n} area protetta",
-      "Questa gita attraversa %{n} aree protette",
-      "Questa gita attraversa %{n} aree protette"
-    ],
     "This outing crosses a sensitive area:": "Questa gita attraversa un'area protetta:",
     "This outing has no GPS track.": "Questa uscita non ha una traccia GPS.",
     "This outing has other participants: unlink them first": {
@@ -2487,47 +2516,22 @@
     "This outing is no longer waiting: it was published or removed meanwhile.": "Questa gita non è più in attesa: nel frattempo è stata pubblicata o rimossa.",
     "This outing is no longer waiting: it was published or removed meanwhile. Your changes are not saved: copy them before leaving the page.": "Questa gita non è più in attesa: nel frattempo è stata pubblicata o rimossa. Le modifiche non sono state salvate: copiale prima di lasciare la pagina.",
     "This outing may be published already: a send of it got no answer. Your changes are kept in the draft: check on Camptocamp, then decide from My drafts.": "Questa gita potrebbe essere già pubblicata: un suo invio non ha ricevuto risposta. Le tue modifiche sono tenute nella bozza: controlla su Camptocamp, poi decidi da Le mie bozze.",
-    "This outing passes close to %{n} sensitive area": [
-      "Questa gita passa vicino a %{n} area protetta",
-      "Questa gita passa vicino a %{n} aree protette",
-      "Questa gita passa vicino a %{n} aree protette"
-    ],
     "This outing passes close to a sensitive area:": "Questa gita passa vicino a un'area protetta:",
     "This page is reserved to the moderators.": "Questa pagina è riservata ai moderatori.",
     "This password appears in data breaches: better choose another one.": "Questa password compare in fughe di dati: meglio sceglierne un’altra.",
     "This password reset link is no longer valid": "Questo link per reimpostare la password non è più valido",
     "This photo is already on this page": "Questa foto è già presente in questa pagina",
     "This picture depicts a book cover. It is the property of its editor and/or author. It is presented here only for illustration purposes.": "Questa immagine mostra una copertina di libro. È di proprietà dell'editore e/o dell'autore e viene qui presentata solo a scopo illustrativo.",
-    "This place is close to %{n} sensitive area": [
-      "Questo luogo si trova vicino a %{n} area protetta",
-      "Questo luogo si trova vicino a %{n} aree protette",
-      "Questo luogo si trova vicino a %{n} aree protette"
-    ],
     "This place is close to a sensitive area:": "Questo luogo si trova vicino a un'area protetta:",
-    "This place is in %{n} sensitive area": [
-      "Questo luogo si trova in %{n} area protetta",
-      "Questo luogo si trova in %{n} aree protette",
-      "Questo luogo si trova in %{n} aree protette"
-    ],
     "This place is in a sensitive area:": "Questo luogo si trova in un'area protetta:",
     "This profile is only available to authenticated users.": "Questo profilo è accessibile solo agli utenti registrati.",
     "This route cannot be deleted because it is the only route associated to some outings.": {
       "API message": "Questo itinerario non può essere eliminato perché è l'unico itinerario associato ad alcune gite."
     },
-    "This route crosses %{n} sensitive area": [
-      "Questo itinerario attraversa %{n} area protetta",
-      "Questo itinerario attraversa %{n} aree protette",
-      "Questo itinerario attraversa %{n} aree protette"
-    ],
     "This route crosses a sensitive area:": "Questo itinerario attraversa un'area protetta:",
     "This route guide has an estimated theoretical duration of %{duration}.": "Questo itinerario ha una durata teorica stimata di %{duration}.",
     "This route has no description.": "Questo itinerario non ha una descrizione.",
     "This route is partially accessible by public transport.": "Questo itinerario è parzialmente accessibile con i mezzi pubblici.",
-    "This route passes close to %{n} sensitive area": [
-      "Questo itinerario passa vicino a %{n} area protetta",
-      "Questo itinerario passa vicino a %{n} aree protette",
-      "Questo itinerario passa vicino a %{n} aree protette"
-    ],
     "This route passes close to a sensitive area:": "Questo itinerario passa vicino a un'area protetta:",
     "This search has expired, please search again.": "Questa ricerca è scaduta, ripeti la ricerca.",
     "This site cannot be checked automatically: it refuses the link checker.": "Questo sito non può essere verificato automaticamente: rifiuta il verificatore di link.",
@@ -2545,17 +2549,7 @@
     "This waypoint cannot be deleted because it is the only waypoint associated to some routes.": {
       "API message": "Questo punto di passaggio non può essere eliminato perché è l'unico punto di passaggio associato ad alcuni itinerari."
     },
-    "This waypoint is close to %{n} sensitive area": [
-      "Questo punto di passaggio si trova vicino a %{n} area protetta",
-      "Questo punto di passaggio si trova vicino a %{n} aree protette",
-      "Questo punto di passaggio si trova vicino a %{n} aree protette"
-    ],
     "This waypoint is close to a sensitive area:": "Questo punto di passaggio si trova vicino a un'area protetta:",
-    "This waypoint is in %{n} sensitive area": [
-      "Questo punto di passaggio si trova in %{n} area protetta",
-      "Questo punto di passaggio si trova in %{n} aree protette",
-      "Questo punto di passaggio si trova in %{n} aree protette"
-    ],
     "This waypoint is in a sensitive area:": "Questo punto di passaggio si trova in un'area protetta:",
     "This waypoint is not an access.": "Questo punto di passaggio non è un accesso.",
     "This waypoint is partially accessible by public transport.": "Questo punto di passaggio è parzialmente accessibile con i mezzi pubblici.",
@@ -2732,6 +2726,7 @@
     "Weather forecast (meteoblue)": "Previsioni meteo (meteoblue)",
     "Weather station": "Stazione meteo",
     "Weather stations": "Stazioni meteo",
+    "Weather stations: snow depth, wind, temperature and precipitation": "Stazioni meteo: altezza neve, vento, temperatura e precipitazioni",
     "Web address": "Indirizzo web",
     "Website": "Sito web",
     "Website of %{service}": "Sito di %{service}",
@@ -3068,6 +3063,7 @@
     "climbing_rating_min": "Difficoltà minima",
     "climbing_styles": "Stili di arrampicata",
     "close": {
+      "sensitive area": "vicina",
       "video": "chiudi"
     },
     "closed": {
@@ -3131,9 +3127,6 @@
     },
     "critical_situation": {
       "event_types": "situazione complessa senza accidente"
-    },
-    "crossed": {
-      "sensitive area": "attraversata"
     },
     "crowded": {
       "frequentation_types": "abbastanza affollato"
@@ -3433,7 +3426,6 @@
     "length": "Lunghezza",
     "length_total": "Lunghezza totale",
     "less": "meno",
-    "less than %{distance} away": "a meno di %{distance}",
     "level_1": {
       "avalanche_levels": "1"
     },
@@ -4043,6 +4035,9 @@
     "varies": "variabile",
     "vertical": {
       "climbing_styles": "verticale"
+    },
+    "very close": {
+      "sensitive area": "molto vicina"
     },
     "very_dangerous": {
       "children_proof_types": "molto pericoloso"

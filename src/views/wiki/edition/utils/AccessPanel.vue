@@ -17,13 +17,9 @@
             :message="$gettext('When no suggested access matches, you can %{create}.')"
           >
             <template #create>
-              <add-link
-                document-type="waypoint"
-                :query="{ waypoint_type: 'access' }"
-                target="_blank"
-                class="create-new"
-                >{{ $gettext('create a new one', 'access') }}</add-link
-              >
+              <button type="button" class="create-new" @click="creating = true">
+                {{ $gettext('create a new one', 'access') }}
+              </button>
             </template>
           </translated-parts>
         </p>
@@ -106,6 +102,16 @@
           <fa-icon icon="search" class="mr-1" />
           <span>{{ rows.length ? $gettext('Another access') : $gettext('Search for an access') }}</span>
         </button>
+        <button
+          type="button"
+          class="button is-small create-access"
+          :aria-expanded="creating"
+          :disabled="savingCreation"
+          @click="creating = !creating"
+        >
+          <fa-icon icon="plus" class="mr-1" />
+          <span>{{ $gettext('Create the access') }}</span>
+        </button>
       </div>
 
       <div v-if="searching" class="search">
@@ -121,25 +127,19 @@
         <p v-if="notAnAccess" class="help is-danger" role="alert">
           {{ $gettext('This waypoint is not an access.') }}
         </p>
-        <p class="is-size-7 mt-1">
-          <translated-parts
-            :message="$gettext('Not on the site yet? %{create} in a new tab, then search for it here.')"
-          >
-            <template #create>
-              <add-link
-                document-type="waypoint"
-                :query="{ waypoint_type: 'access' }"
-                target="_blank"
-                class="create-access"
-                >{{ $gettext('Create the access') }}</add-link
-              >
-            </template>
-          </translated-parts>
-        </p>
       </div>
 
-      <div v-if="mapShown && rows.length" class="map">
-        <lazy-map-view ref="map" :documents="mapDocuments" />
+      <access-creation
+        v-if="creating"
+        v-model:saving="savingCreation"
+        :reached="document"
+        :blocked="documentSaving"
+        @created="onCreated"
+        @cancel="creating = false"
+      />
+
+      <div v-if="mapShown && rows.length && !creating" class="map">
+        <lazy-map-view ref="map" :documents="mapDocuments" @loaded="loadedMap = map" />
       </div>
     </div>
   </section>
@@ -160,7 +160,9 @@ export function showAccessPanel(section: { expand(): void } | null) {
 <script setup lang="ts">
 // Where people start from: the accesses to link, in the form of a route, a hut or a climbing site without any
 // (access-suggestions.ts)
-import { computed, ref, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue';
+
+import AccessCreation from './AccessCreation.vue';
 
 import { LazyMapView } from '@/components/map/lazy-map-view';
 import {
@@ -176,7 +178,12 @@ import { nextUid } from '@/js/uid';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 import { useAppSettingsStore } from '@/stores/app-settings';
 
-const props = defineProps<{ access: AccessSuggestions; document: C2cDocument }>();
+const props = defineProps<{
+  access: AccessSuggestions;
+  document: C2cDocument;
+  /** The document is being saved: an access linked meanwhile would not be in it */
+  documentSaving?: boolean;
+}>();
 
 const { $gettext } = useGlobalProperties();
 
@@ -250,6 +257,28 @@ function onPicked(waypoint: C2cDocument | null) {
   }
 }
 
+// one that is not on the site yet: its map takes the place of the one of the list
+const creating = computed({
+  get: () => props.access.creating.value,
+  set: (open) => (props.access.creating.value = open),
+});
+const savingCreation = computed({
+  get: () => props.access.savingCreation.value,
+  set: (saving) => (props.access.savingCreation.value = saving),
+});
+// the document left meanwhile: its form tells nothing more
+onBeforeUnmount(() => {
+  creating.value = false;
+  savingCreation.value = false;
+});
+
+function onCreated(created: C2cDocument) {
+  creating.value = false;
+  props.access.link(created);
+  // the form closed under the finger: back to the list, where it is linked
+  void nextTick(() => showAccessPanel(null));
+}
+
 // on a phone, the map waits to be asked: it would push the form far down
 const mapShown = ref(!useAppSettingsStore().isMobileShell);
 const map = useTemplateRef<{ fitMapToDocuments(force?: boolean): unknown }>('map');
@@ -268,10 +297,15 @@ const mapDocuments = computed(() => {
   ];
 });
 
-// all of them in view, when others are listed
+// all of them in view, when others are listed. A map still loading fits them itself
+const loadedMap = shallowRef<typeof map.value>(null);
 watch(
   () => rows.value.map((access) => access.document_id).join(),
-  () => void map.value?.fitMapToDocuments?.(true),
+  () => {
+    if (map.value && map.value === loadedMap.value) {
+      map.value.fitMapToDocuments(true);
+    }
+  },
   { flush: 'post' }
 );
 </script>
@@ -299,6 +333,20 @@ watch(
 
 .content-box {
   padding: 0 1rem 0.875rem;
+}
+
+/* a link in the sentence */
+.create-new {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--c2c-link);
+  font: inherit;
+  cursor: pointer;
+}
+
+.create-new:hover {
+  text-decoration: underline;
 }
 
 .row {

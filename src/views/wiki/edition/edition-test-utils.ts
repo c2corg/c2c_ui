@@ -40,6 +40,7 @@ export function mountEdition(
   // the route of the page the draft was continued from, added to it
   const routeAddedToDraft = ref(false);
   const language = reactive({ current: 'fr' });
+  const save = vi.fn();
   let hooks: EditionHooks = {};
 
   fakeEdition.next = (given) => {
@@ -58,7 +59,7 @@ export function mountEdition(
       lang: computed(() => 'fr'),
       document,
       editedLocale: computed(() => null),
-      save: vi.fn(),
+      save,
     } as unknown as Edition;
   };
 
@@ -74,6 +75,9 @@ export function mountEdition(
   });
   // renders its content, as the real one once the document is loaded
   const EditionContainer = defineComponent({
+    name: 'EditionContainer',
+    props: { isLoading: Boolean },
+    emits: ['save'],
     setup(_, { slots }) {
       return () => h('div', slots.default?.());
     },
@@ -107,6 +111,7 @@ export function mountEdition(
   });
 
   return {
+    save,
     wrapper,
     fitMapToDocuments,
     setGeometry,
