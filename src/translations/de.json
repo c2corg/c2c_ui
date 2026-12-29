@@ -519,6 +519,8 @@
     "Avalanche danger and snow by region": "Lawinengefahr und Schnee nach Region",
     "Avalanche risk": "Lawinengefahr",
     "Avalanche risk evaluation tool:": "Tool zur Einschätzung des Lawinenrisikos:",
+    "Avalanche risk on the day of the outing": "Lawinengefahr am Tag der Tour",
+    "Avalanche risk on the first day of the outing": "Lawinengefahr am ersten Tag der Tour",
     "Average slope (degrees)": "Durchschnittliche Hangneigung (Grad)",
     "Back": "Zurück",
     "Back to code": "Zurück zum Code",
@@ -1206,6 +1208,7 @@
     "Is the cloud base lifting? Go and see.": "Hebt sich die Wolkendecke? Schauen Sie nach.",
     "Issue report": "Problembericht",
     "It comes back with its history, associations and comments, as it was when deleted. The links to documents deleted since are not restored.": "Das Dokument wird mit seiner Versionsgeschichte, seinen Verknüpfungen und Kommentaren wiederhergestellt, so wie es zum Zeitpunkt der Löschung war. Verknüpfungen zu Dokumenten, die inzwischen gelöscht wurden, werden nicht wiederhergestellt.",
+    "It does not describe the current risk.": "Er beschreibt nicht die aktuelle Gefahr.",
     "It has already been used, has expired, or was replaced by a more recent request: only the link of the last email sent works.": "Der Link wurde bereits verwendet, ist abgelaufen oder durch eine neuere Anfrage ersetzt worden. Nur der Link in der zuletzt gesendeten E-Mail ist gültig.",
     "It is saved with the climbing site. Several usual starts? Add them too.": "Er wird mit dem Klettergebiet gespeichert. Mehrere übliche Ausgangspunkte? Fügen Sie auch diese hinzu.",
     "It is saved with the hut. Several usual starts? Add them too.": "Er wird mit der Hütte gespeichert. Mehrere übliche Ausgangspunkte? Fügen Sie auch diese hinzu.",
@@ -1723,6 +1726,7 @@
     "Password too short": {
       "API message": "Passwort zu kurz"
     },
+    "Past bulletin: %{date}": "Vergangener Lagebericht: %{date}",
     "Past days": "Vergangene Tage",
     "Path": "Pfad",
     "Paused": "Pause",
@@ -2007,6 +2011,7 @@
     "See the activity of this contributor in your feed": "Aktivitäten dieses Benutzers im Feed anzeigen",
     "See the analysis of the submitted stories": "Lesen Sie die Analyse der eingereichten Geschichten",
     "See the introduction again": "Einführung erneut anzeigen",
+    "See the latest bulletin": "Neuesten Lagebericht ansehen",
     "See the latest version": "Letzte Version anschauen",
     "See the suggestions": "Vorschläge ansehen",
     "See the surroundings with the camera": "Die Umgebung mit der Kamera ansehen",

@@ -538,6 +538,8 @@
     "Avalanche danger and snow by region": "Peligro de aludes y nieve por región",
     "Avalanche risk": "Riesgo de avalancha",
     "Avalanche risk evaluation tool:": "Herramienta de evaluación del riesgo de avalanchas:",
+    "Avalanche risk on the day of the outing": "Riesgo de avalancha el día de la salida",
+    "Avalanche risk on the first day of the outing": "Riesgo de avalancha el primer día de la salida",
     "Average slope (degrees)": "Inclinación media (grados)",
     "Back": "Atrás",
     "Back to code": "Volver al código",
@@ -1213,6 +1215,7 @@
     "Is the cloud base lifting? Go and see.": "¿Sube el techo de nubes? Ve a mirar.",
     "Issue report": "Informar de un problema",
     "It comes back with its history, associations and comments, as it was when deleted. The links to documents deleted since are not restored.": "Vuelve con su historial, asociaciones y comentarios, tal como estaba al eliminarlo. Los enlaces a documentos eliminados desde entonces no se restauran.",
+    "It does not describe the current risk.": "No describe el riesgo actual.",
     "It has already been used, has expired, or was replaced by a more recent request: only the link of the last email sent works.": "Ya ha sido utilizado, ha caducado o ha sido sustituido por una solicitud más reciente: sólo funciona el enlace del último correo electrónico enviado.",
     "It is saved with the climbing site. Several usual starts? Add them too.": "Se guarda con el sitio de escalada. ¿Varios puntos de salida habituales? Añádelos también.",
     "It is saved with the hut. Several usual starts? Add them too.": "Se guarda con el refugio. ¿Varios puntos de salida habituales? Añádelos también.",
@@ -1734,6 +1737,7 @@
     "Password too short": {
       "API message": "Contraseña demasiado corta"
     },
+    "Past bulletin: %{date}": "Boletín pasado: %{date}",
     "Past days": "Días anteriores",
     "Path": "Sendero",
     "Pause": {
@@ -2025,6 +2029,7 @@
     "See the activity of this contributor in your feed": "Ver la actividad de este colaborador en tus noticias",
     "See the analysis of the submitted stories": "Ver el análisis de los relatos enviados",
     "See the introduction again": "Ver la introducción nuevamente",
+    "See the latest bulletin": "Ver el último boletín",
     "See the latest version": "Ver la última versión",
     "See the suggestions": "Ver las sugerencias",
     "See the surroundings with the camera": "Ver los alrededores con la cámara",
