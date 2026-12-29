@@ -52,7 +52,7 @@ describe('ProtectionAreasNotice', () => {
       'Pour ne pas le déranger : restez sur les traces.',
     ]);
     // advice, not a law: no rules and a species area
-    expect(wrapper.find('.protection-area-status').text()).toBe('No legal obligation, but precautions for wildlife');
+    expect(wrapper.find('.protection-area-regulated').exists()).toBe(false);
     expect(wrapper.find('.protection-area-source').text().replace(/\s+/g, ' ')).toBe(
       'Grouse and ptarmigan · Official information'
     );
@@ -155,7 +155,6 @@ describe('ProtectionAreasNotice', () => {
     // the others: their names, then all about each, without a second fold
     expect(lines[1]!.find('summary').text().replace(/\s+/g, ' ')).toBe('2 sensitive areas: En vigueur, Hors saison');
     expect(lines[1]!.findAll('details')).toHaveLength(0);
-    expect(lines[1]!.findAll('.protection-area-status')).toHaveLength(1);
     expect(lines[1]!.findAll('.protection-area-description').length).toBeGreaterThan(2);
     // a single one keeps its line
     const alone = mountNotice([area({ id: 1, title: 'Seule' }), reserve]);

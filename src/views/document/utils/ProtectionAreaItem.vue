@@ -40,7 +40,6 @@
     </component>
     <div class="protection-area-content">
       <protection-area-rules v-if="area.rules.length" :rules="area.rules" />
-      <slot />
       <p v-for="(paragraph, i) of text" :key="i" class="protection-area-description">
         {{ paragraph }}
       </p>
