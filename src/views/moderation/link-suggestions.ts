@@ -43,6 +43,35 @@ export function inTextOrder<T extends { field: string; start: number }>(
   return [...suggestions].sort((a, b) => rank(a.field) - rank(b.field) || a.start - b.start);
 }
 
+type Place = { field: string; start: number };
+
+/** Whether the document of a suggestion is linked already: before its words in the document, or only after them */
+export function linkedAlready(
+  suggestion: Pick<LinkSuggestion, 'field' | 'start' | 'links'>,
+  document?: Pick<SuggestedDocument, 'document_type' | 'waypoint_type'>
+): 'before' | 'after' | null {
+  const links: Place[] = (suggestion.links ?? []).map(([field, start]) => ({ field, start }));
+  if (!links.length) {
+    return null;
+  }
+  return inTextOrder<Place>([...links, suggestion], document)[0] === suggestion ? 'after' : 'before';
+}
+
+/**
+ * One suggestion per document not linked yet: its main mention (the first out of the summary and the headings), else
+ * the first given
+ */
+export function onePerDocument<T extends Pick<LinkSuggestion, 'target' | 'main' | 'links'>>(suggestions: T[]): T[] {
+  const chosen = new Map<number, T>();
+  for (const suggestion of suggestions) {
+    const id = suggestion.target.document_id;
+    if (!suggestion.links?.length && (!chosen.has(id) || (suggestion.main && !chosen.get(id)!.main))) {
+      chosen.set(id, suggestion);
+    }
+  }
+  return [...chosen.values()];
+}
+
 const SURROGATES = /[\uD800-\uDFFF]/;
 
 /**

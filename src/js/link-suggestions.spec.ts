@@ -5,7 +5,6 @@ import {
   excerptParts,
   fromMatched,
   lineTokens,
-  namesElsewhere,
   pickWord,
   remap,
   toUnits,
@@ -30,7 +29,6 @@ const suggestion = (changes: Partial<EditorSuggestion> = {}): EditorSuggestion =
   start: 10,
   end: 27,
   matched: 'refuge des Écrins',
-  mentions: [],
   target: hut,
   ...changes,
 });
@@ -43,7 +41,7 @@ describe('toUnits', () => {
 });
 
 describe('fromMatched', () => {
-  it('converts the positions, keeps the mentions of the same field, and drops what does not match the text', () => {
+  it('converts the positions of each mention, and drops what does not match the text', () => {
     const texts = { description: '😀 Refuge du Carro, puis le Refuge du Carro.', summary: 'Refuge du Carro' };
     const found = fromMatched(
       [
@@ -52,19 +50,17 @@ describe('fromMatched', () => {
           start: 2,
           end: 17,
           matched: 'Refuge du Carro',
-          mentions: [
-            ['description', 27, 42],
-            ['summary', 0, 15],
-          ],
           target: hut,
         },
-        { field: 'description', start: 0, end: 3, matched: 'not there', mentions: [], target: hut },
-        { field: 'remarks', start: 0, end: 3, matched: 'abc', mentions: [], target: hut },
+        { field: 'description', start: 27, end: 42, matched: 'Refuge du Carro', target: hut },
+        { field: 'description', start: 0, end: 3, matched: 'not there', target: hut },
+        { field: 'remarks', start: 0, end: 3, matched: 'abc', target: hut },
       ],
       texts
     );
     expect(found).toEqual([
-      { field: 'description', start: 3, end: 18, matched: 'Refuge du Carro', mentions: [[28, 43]], target: hut },
+      { field: 'description', start: 3, end: 18, matched: 'Refuge du Carro', target: hut },
+      { field: 'description', start: 28, end: 43, matched: 'Refuge du Carro', target: hut },
     ]);
   });
 });
@@ -77,15 +73,14 @@ describe('remap', () => {
     expect(after.slice(moved[0]!.start, moved[0]!.end)).toBe('refuge des Écrins');
   });
 
-  it('keeps the suggestions before an edit, and moves their mentions after it', () => {
+  it('keeps the suggestions before an edit, and moves the other mentions after it', () => {
     const text = 'Le refuge des Écrins. Puis le refuge des Écrins.';
-    const changed = text + ' Fin.';
-    expect(remap([suggestion({ start: 3, end: 20, mentions: [[30, 47]] })], text, changed)).toEqual([
-      suggestion({ start: 3, end: 20, mentions: [[30, 47]] }),
-    ]);
+    const list = [suggestion({ start: 3, end: 20 }), suggestion({ start: 30, end: 47 })];
+    expect(remap(list, text, text + ' Fin.')).toEqual(list);
     const inserted = 'Le refuge des Écrins. Ensuite, puis le refuge des Écrins.';
-    const [kept] = remap([suggestion({ start: 3, end: 20, mentions: [[30, 47]] })], text, inserted);
-    expect(inserted.slice(...kept!.mentions[0]!)).toBe('refuge des Écrins');
+    const [first, second] = remap(list, text, inserted);
+    expect(first).toEqual(list[0]);
+    expect(inserted.slice(second!.start, second!.end)).toBe('refuge des Écrins');
   });
 
   it('drops the suggestions whose words are edited, or touched', () => {
@@ -106,52 +101,6 @@ describe('wikiLinkFor', () => {
     expect(wikiLinkFor({ document_id: 53811, document_type: 'r' }, 'la voie [normale]')).toBe(
       '[[routes/53811|la voie normale]]'
     );
-  });
-});
-
-describe('namesElsewhere', () => {
-  // the texts of https://www.camptocamp.org/routes/169199 reported on the forum
-  const summary = 'Attaquer par Taoudeni ou par Les singes en hiver (relais commun à la vire).';
-  const description = 'Par [[routes/57196|Taoudeni]]. Commun avec Les singes en hiver.';
-  const singes = suggestion({
-    matched: 'singes en hiver',
-    target: { ...hut, document_id: 57240, document_type: 'r', title: 'Singes en hiver' },
-  });
-
-  it('gives the names of the field linked or suggested in another one', () => {
-    expect(namesElsewhere('summary', { summary, description }, [singes])).toEqual([
-      { name: 'Taoudeni', field: 'description', linked: true },
-      { name: 'singes en hiver', field: 'description', linked: false },
-    ]);
-  });
-
-  it('leaves out its own suggestions, the names not written, or written in a longer word', () => {
-    expect(namesElsewhere('description', { summary, description }, [singes])).toEqual([]);
-    expect(namesElsewhere('summary', { summary: 'Rien ici', description }, [singes])).toEqual([]);
-    expect(namesElsewhere('summary', { summary: 'Taoudenis', description }, [])).toEqual([]);
-    expect(namesElsewhere('gear', { summary, description }, [singes])).toEqual([]);
-  });
-
-  it('leaves out a document the field links too, and a word of every day', () => {
-    const linked = 'Taoudeni, voir [[routes/57196|cette voie]]';
-    expect(namesElsewhere('summary', { summary: linked, description }, [])).toEqual([]);
-    const parking = 'Du [[waypoints/1|parking]]';
-    expect(namesElsewhere('summary', { summary: 'Un autre parking', description: parking }, [])).toEqual([]);
-  });
-
-  it('counts the links by address, as the API', () => {
-    const address = 'https://www.camptocamp.org/routes/57196';
-    const linked = `Taoudeni [voir](${address})`;
-    expect(namesElsewhere('summary', { summary: linked, description }, [])).toEqual([]);
-    expect(namesElsewhere('summary', { summary: 'Taoudeni', description: `[Taoudeni](${address}/fr)` }, [])).toEqual([
-      { name: 'Taoudeni', field: 'description', linked: true },
-    ]);
-  });
-
-  it('ignores accents and case, and does not find a name in the words of a link', () => {
-    const texts = { summary: 'Rappels de Torquemada', description: '[[routes/54879|Torquémada]]' };
-    expect(namesElsewhere('summary', texts, [])).toHaveLength(1);
-    expect(namesElsewhere('summary', { ...texts, summary: '[[routes/1|Torquemada]]' }, [])).toEqual([]);
   });
 });
 

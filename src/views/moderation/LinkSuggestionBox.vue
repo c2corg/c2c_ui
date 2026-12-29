@@ -25,8 +25,8 @@
           <span v-if="highOnes.length" class="tag is-success is-light ml-1">
             {{ $ngettext('%{n} high', '%{n} high', highOnes.length, { n: highOnes.length }) }}
           </span>
-          <span v-if="drafts.size" class="tag is-warning ml-1">
-            {{ $ngettext('%{n} not saved', '%{n} not saved', drafts.size, { n: drafts.size }) }}
+          <span v-if="draftCount" class="tag is-warning ml-1">
+            {{ $ngettext('%{n} not saved', '%{n} not saved', draftCount, { n: draftCount }) }}
           </span>
         </span>
         <fa-icon :icon="open ? 'angle-up' : 'angle-down'" class="ml-2" />
@@ -72,12 +72,10 @@
           </span>
           <template v-if="suggestion.action === 'add'">
             → <link-suggestion-target :document="suggestion.target" />
+            <span v-if="linkedLabel(suggestion)" class="tag is-info is-light ml-1 already-linked">
+              {{ linkedLabel(suggestion) }}
+            </span>
             <span v-for="reason of reasonsOf(suggestion)" :key="reason" class="tag is-light ml-1">{{ reason }}</span>
-          </template>
-          <template v-else-if="suggestion.action === 'remove'">
-            <span class="ml-1" v-translate>Linked again:</span>
-            <link-suggestion-target :document="suggestion.target" />
-            <span class="tag is-light ml-1" v-translate>the first link is kept</span>
           </template>
           <template v-else>
             <span class="ml-1" v-translate>Links to</span>
@@ -87,46 +85,6 @@
           </template>
         </p>
 
-        <details
-          v-if="suggestion.action === 'add' && suggestion.mentions.length"
-          class="mt-1 is-size-7"
-          @toggle="loadTexts"
-        >
-          <summary>
-            {{
-              $ngettext(
-                'Also mentioned %{n} more time: link it there instead',
-                'Also mentioned %{n} more times: link one of them instead',
-                suggestion.mentions.length
-              )
-            }}
-          </summary>
-          <loading-animation v-if="texts?.loading" small />
-          <div v-for="([field, start, end], i) of suggestion.mentions" :key="i" class="mention">
-            <p class="excerpt">
-              <span class="field-name">{{ fieldLabel(field) }}</span>
-              <link-suggestion-excerpt v-if="hasText(field)" :parts="mentionParts(field, start, end)" />
-            </p>
-            <button
-              class="button is-small"
-              :disabled="locked || suggestion.stale || !hasText(field) || drafts.has(suggestion.id)"
-              @click="mark({ id: suggestion.id, field, start, end })"
-              v-translate
-            >
-              Link here instead
-            </button>
-            <button
-              class="button is-small"
-              :disabled="locked || suggestion.stale || !hasText(field) || drafts.has(suggestion.id)"
-              :title="$gettext('Other words or another document, linked here')"
-              @click="correct(suggestion, [field, start, end])"
-              v-translate
-            >
-              Correct
-            </button>
-          </div>
-        </details>
-
         <p v-if="suggestion.stale" class="has-text-grey is-size-7 mt-1" v-translate>
           The text changed: the next run updates this suggestion (within 10 minutes).
         </p>
@@ -134,9 +92,7 @@
         <!-- marked: written with the others of the text when saved, cancelled before that without a trace -->
         <p v-if="drafts.has(suggestion.id)" class="draft-state mt-2">
           <span class="is-size-7">{{ draftLabel(suggestion) }}</span>
-          <button class="button is-small ml-2" :disabled="busy" @click="drafts.delete(suggestion.id)" v-translate>
-            Cancel
-          </button>
+          <button class="button is-small ml-2" :disabled="busy" @click="unmark(suggestion)" v-translate>Cancel</button>
         </p>
         <div v-else class="buttons are-small mt-2">
           <button class="button is-primary" :disabled="locked || suggestion.stale" @click="mark({ id: suggestion.id })">
@@ -236,12 +192,17 @@
 
       <div v-if="suggestions.length" class="buttons are-small mt-3">
         <!-- the suggestions left "to check" (or stale) are marked one by one -->
-        <button v-if="highLeft.length" class="button" :disabled="locked" @click="markHigh">
-          {{
-            $ngettext('Choose the high suggestion', 'Choose the %{n} high suggestions', highLeft.length, {
-              n: highLeft.length,
-            })
-          }}
+        <button
+          v-if="firstLeft.length && firstLeft.length < highLeft.length"
+          class="button"
+          :disabled="locked"
+          :title="$gettext('The first mention of each document not linked yet in the text')"
+          @click="markAll(firstLeft)"
+        >
+          {{ $gettext('Choose one high link per document (%{n})', { n: firstLeft.length }) }}
+        </button>
+        <button v-if="highLeft.length" class="button" :disabled="locked" @click="markAll(highLeft)">
+          {{ $gettext('Choose all the high links (%{n})', { n: highLeft.length }) }}
         </button>
         <router-link
           class="button"
@@ -258,7 +219,7 @@
       <!-- at the bottom of the screen while the box goes on below it, at the end of the box once it is reached -->
       <div v-if="drafts.size" class="save-bar" data-scroll-top-avoid>
         <button class="button is-primary is-small" :class="{ 'is-loading': busy }" :disabled="locked" @click="save">
-          {{ $ngettext('Save %{n} change', 'Save %{n} changes', drafts.size, { n: drafts.size }) }}
+          {{ $ngettext('Save %{n} change', 'Save %{n} changes', draftCount, { n: draftCount }) }}
         </button>
         <button class="button is-small" :disabled="busy" @click="drafts.clear()" v-translate>Discard</button>
         <span class="is-size-7 save-summary">{{ saveSummary }}</span>
@@ -269,7 +230,6 @@
       v-if="correcting"
       :suggestion="correcting"
       :fields="fields"
-      :at="correctingAt"
       :locked="locked"
       @cancel="correcting = null"
       @apply="markCorrection"
@@ -288,8 +248,10 @@ import {
   excerptAt,
   excerptParts,
   inTextOrder,
+  linkedAlready,
   mainArea,
   mayHaveSaved,
+  onePerDocument,
   paragraphParts,
   type TextParts,
 } from './link-suggestions';
@@ -297,6 +259,7 @@ import {
 import type { ApiData } from '@/js/apis/BaseApi';
 import c2c from '@/js/apis/c2c';
 import {
+  LINK_SUGGESTION_ACTIONS,
   LINK_SUGGESTION_DISMISS_REASONS,
   type LinkSuggestion,
   type LinkSuggestionApplyItem,
@@ -341,7 +304,14 @@ const { letterToDocumentType } = constants;
 const document = computed(() => props.locale.document);
 const area = computed(() => mainArea(props.locale.document));
 
-const suggestions = ref<LinkSuggestion[]>(inTextOrder(props.locale.suggestions, props.locale.document));
+/** The suggestions in the order of the text (without the duplicate links to remove of an older API) */
+const ordered = (list: LinkSuggestion[]) =>
+  inTextOrder(
+    list.filter(({ action }) => LINK_SUGGESTION_ACTIONS.includes(action)),
+    props.locale.document
+  );
+
+const suggestions = ref<LinkSuggestion[]>(ordered(props.locale.suggestions));
 const version = ref(props.locale.version);
 const done = ref<Done[]>([]);
 const busy = ref(false);
@@ -360,12 +330,10 @@ const failed = ref(false);
 const unconfirmed = ref(false);
 const locked = computed(() => busy.value || unconfirmed.value);
 const correcting = ref<LinkSuggestion | null>(null);
-// the mention Correct starts at, when another one than the suggested place
-const correctingAt = ref<[string, number, number] | null>(null);
 // the suggestion whose Dismiss menu is open
 const dismissing = ref<number | null>(null);
 
-// the texts of the locale, loaded at the first need: more context, the other mentions, a correction
+// the texts of the locale, loaded at the first need: more context, a correction
 const texts = shallowRef<ApiData | null>(null);
 // the load of the texts, true once they are in fields (null: loaded again at the next need)
 let textsLoad: Promise<boolean> | null = null;
@@ -387,10 +355,19 @@ const highOnes = computed(() => suggestions.value.filter((s) => s.level === 'hig
 
 // the suggestions marked, by id: saved together (one version of the text for its links)
 const drafts = reactive(new Map<number, Draft>());
-watch(
-  () => drafts.size,
-  (n) => emit('drafts', n)
-);
+
+/** Two mentions of the same document: dismissed together */
+const sameDocument = (a: LinkSuggestion, b: LinkSuggestion) =>
+  a.action === b.action && a.target.document_id === b.target.document_id;
+
+const linkCount = computed(() => [...drafts.values()].filter((draft) => !draft.dismiss).length);
+// a dismissal is about all the mentions of a document: counted once
+const dismissalCount = computed(() => {
+  const dismissed = suggestions.value.filter((s) => drafts.get(s.id)?.dismiss);
+  return dismissed.filter((s, i) => dismissed.findIndex((other) => sameDocument(s, other)) === i).length;
+});
+const draftCount = computed(() => linkCount.value + dismissalCount.value);
+watch(draftCount, (n) => emit('drafts', n));
 // gone (the list replaced, its marks told lost): a save running sends nothing more after the request in flight
 let gone = false;
 onBeforeUnmount(() => {
@@ -398,9 +375,14 @@ onBeforeUnmount(() => {
   emit('drafts', 0);
 });
 const highLeft = computed(() => highOnes.value.filter((s) => !drafts.has(s.id)));
+// one link for each document without any, in the text or marked
+const firstLeft = computed(() => {
+  const marked = new Set([...drafts.values()].flatMap((draft) => (draft.dismiss ? [] : [draft.target.document_id])));
+  return onePerDocument(highLeft.value).filter((s) => !marked.has(s.target.document_id));
+});
 const saveSummary = computed(() => {
-  const dismissals = [...drafts.values()].filter((draft) => draft.dismiss).length;
-  const links = drafts.size - dismissals;
+  const dismissals = dismissalCount.value;
+  const links = linkCount.value;
   return [
     links
       ? $ngettext('%{n} link: one version of the text', '%{n} links: one version of the text', links, { n: links })
@@ -422,7 +404,7 @@ function fieldLabel(field: string): string {
   return $gettext(field);
 }
 
-/** The place marked for a suggestion, when not the suggested one (other words, another mention) */
+/** The place marked for a suggestion, when not the suggested one (other words) */
 function placeOf(suggestion: LinkSuggestion): Place | undefined {
   const draft = drafts.get(suggestion.id);
   return draft?.dismiss === false ? draft.place : undefined;
@@ -439,13 +421,6 @@ function partsOf(suggestion: LinkSuggestion): TextParts {
     return paragraphParts(text, suggestion.start, suggestion.end);
   }
   return excerptParts(suggestion);
-}
-
-// a text loaded (null: an empty field)
-const hasText = (field: string) => typeof fields[field] === 'string';
-
-function mentionParts(field: string, start: number, end: number): TextParts {
-  return paragraphParts(fields[field] ?? '', start, end);
 }
 
 // the excerpt is cut, or it is the whole paragraph now
@@ -533,6 +508,18 @@ function closeDismiss(event: FocusEvent) {
   }
 }
 
+/** Where the document is linked already, or that this mention is not the one to link if only one is */
+function linkedLabel(suggestion: LinkSuggestion): string {
+  switch (linkedAlready(suggestion, document.value)) {
+    case 'before':
+      return $gettext('already linked before');
+    case 'after':
+      return $gettext('already linked further on');
+    default:
+      return suggestion.main === false ? $gettext('other mention') : '';
+  }
+}
+
 function reasonsOf(suggestion: LinkSuggestion): string[] {
   const reasons: string[] = [];
   const { rule } = suggestion;
@@ -563,14 +550,7 @@ function reasonsOf(suggestion: LinkSuggestion): string[] {
 }
 
 function applyLabel(suggestion: LinkSuggestion): string {
-  switch (suggestion.action) {
-    case 'remove':
-      return $gettext('Remove this link');
-    case 'retarget':
-      return $gettext('Retarget');
-    default:
-      return $gettext('Apply');
-  }
+  return suggestion.action === 'retarget' ? $gettext('Retarget') : $gettext('Apply');
 }
 
 function dismissLabel(reason: LinkSuggestionDismissReason): string {
@@ -606,11 +586,27 @@ function markDismissed(suggestion: LinkSuggestion, reason?: LinkSuggestionDismis
   if (locked.value) {
     return;
   }
-  drafts.set(suggestion.id, { dismiss: true, reason });
+  // with the other mentions of the document, but those marked to link: the links are saved first
+  for (const other of suggestions.value) {
+    if (sameDocument(other, suggestion) && (other === suggestion || !drafts.has(other.id))) {
+      drafts.set(other.id, { dismiss: true, reason });
+    }
+  }
 }
 
-function markHigh() {
-  highLeft.value.forEach((suggestion) => mark({ id: suggestion.id }));
+/** Cancel a mark: of a dismissal, at all the mentions of its document */
+function unmark(suggestion: LinkSuggestion) {
+  const dismissal = drafts.get(suggestion.id)?.dismiss;
+  drafts.delete(suggestion.id);
+  if (dismissal) {
+    suggestions.value
+      .filter((other) => sameDocument(other, suggestion) && drafts.get(other.id)?.dismiss)
+      .forEach((other) => drafts.delete(other.id));
+  }
+}
+
+function markAll(chosen: LinkSuggestion[]) {
+  chosen.forEach((suggestion) => mark({ id: suggestion.id }));
 }
 
 function draftLabel(suggestion: LinkSuggestion): string {
@@ -623,19 +619,12 @@ function draftLabel(suggestion: LinkSuggestion): string {
   if (draft && draft.target.document_id !== suggestion.target.document_id) {
     return $gettext('Linked to %{title} when saved', { title: titleOf(draft.target) });
   }
-  switch (suggestion.action) {
-    case 'remove':
-      return $gettext('Link removed when saved');
-    case 'retarget':
-      return $gettext('Retargeted when saved');
-    default:
-      return draft?.item.field !== undefined ? $gettext('Linked there when saved') : $gettext('Linked when saved');
-  }
+  return suggestion.action === 'retarget' ? $gettext('Retargeted when saved') : $gettext('Linked when saved');
 }
 
 /**
  * The marks of the suggestions as they are now: those gone or stale are dropped, and those at a place of the text
- * (other words, another mention) once it changed
+ * (other words) once it changed
  */
 function keepDrafts(textChanged: boolean) {
   for (const [id, draft] of drafts) {
@@ -677,7 +666,7 @@ async function save() {
       if (gone) {
         break;
       }
-      // linked by the apply (its document): done
+      // gone with the apply, or dismissed with another mention of its document: done
       if (!suggestions.value.some((s) => s.id === suggestion.id)) {
         drafts.delete(suggestion.id);
         continue;
@@ -729,7 +718,7 @@ async function applyItems(
     drafts.delete(suggestion.id);
   }
   version.value = data.version;
-  suggestions.value = inTextOrder(data.suggestions, props.locale.document);
+  suggestions.value = ordered(data.suggestions);
   expanded.clear();
   // the texts changed: loaded again at the next need
   forgetTexts();
@@ -738,9 +727,11 @@ async function applyItems(
 
 async function dismissOne(suggestion: LinkSuggestion, reason?: LinkSuggestionDismissReason): Promise<void> {
   const { data } = await c2c.moderator.dismissLinkSuggestion(suggestion.id, reason);
-  suggestions.value = suggestions.value.filter((s) => s.id !== suggestion.id);
-  // the correction of that suggestion, open behind: it is gone
-  if (correcting.value?.id === suggestion.id) {
+  // with the other mentions of its document
+  const mentions = suggestions.value.filter((s) => sameDocument(s, suggestion));
+  suggestions.value = suggestions.value.filter((s) => !mentions.includes(s));
+  // the correction of one of them, open behind: it is mentions
+  if (mentions.some((s) => s.id === correcting.value?.id)) {
     correcting.value = null;
   }
   done.value.push({
@@ -750,21 +741,16 @@ async function dismissOne(suggestion: LinkSuggestion, reason?: LinkSuggestionDis
     target: suggestion.target,
     decision: data.decision,
   });
-  drafts.delete(suggestion.id);
+  mentions.forEach((s) => drafts.delete(s.id));
 }
 
-function correct(suggestion: LinkSuggestion, at: [string, number, number] | null = null) {
+function correct(suggestion: LinkSuggestion) {
   loadTexts().then((loaded) => {
     // as it is now: an apply may have moved it, or replaced it, while the texts were loaded
     const current = suggestions.value.find((s) => s.id === suggestion.id);
     // not while a change is pending: its answer replaces the texts of the dialog
     // not when a correction is open already: a button behind it reached with the keyboard
     if (loaded && current && !current.stale && !locked.value && !correcting.value && !drafts.has(current.id)) {
-      // a mention moved by an apply meanwhile: the dialog starts at the suggested place
-      correctingAt.value =
-        at && current.mentions.some(([field, start, end]) => field === at[0] && start === at[1] && end === at[2])
-          ? at
-          : null;
       correcting.value = current;
     }
   });
@@ -780,9 +766,7 @@ function markCorrection(item: LinkSuggestionApplyItem, target: SuggestedDocument
   mark(item, target);
 }
 
-// a duplicate removed is undone from the history (its links); a duplicate dismissed, here
-const canUndo = (item: Done) =>
-  item.decision !== null && (item.outcome === 'dismissed' || item.suggestion.action !== 'remove');
+const canUndo = (item: Done) => item.decision !== null;
 
 /** Take back a decision saved: a dismissal, or a link (a new version of the text) */
 function undo(item: Done) {
@@ -800,7 +784,7 @@ function undo(item: Done) {
       // a link taken back writes a version; a dismissal none, but the text may have been edited by someone else since
       const textChanged = data.versions || data.version !== version.value;
       version.value = data.version;
-      suggestions.value = inTextOrder(data.suggestions, props.locale.document);
+      suggestions.value = ordered(data.suggestions);
       if (textChanged) {
         expanded.clear();
         forgetTexts();
@@ -849,7 +833,7 @@ function reload() {
         fields[field] = text;
       }
       // no excerpt from this route: the whole paragraph is shown
-      suggestions.value = inTextOrder(locale?.suggestions ?? [], props.locale.document);
+      suggestions.value = ordered(locale?.suggestions ?? []);
       expanded.clear();
       for (const suggestion of suggestions.value) {
         expanded.add(suggestion.id);
@@ -960,16 +944,5 @@ function reload() {
   height: auto;
   padding: 0 0.25rem;
   vertical-align: baseline;
-}
-
-.mention {
-  display: flex;
-  gap: 0.5rem;
-  align-items: flex-start;
-  margin-top: 0.4rem;
-}
-
-.mention .excerpt {
-  flex: 1;
 }
 </style>

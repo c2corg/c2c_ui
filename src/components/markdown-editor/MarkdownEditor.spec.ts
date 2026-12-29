@@ -7,7 +7,6 @@ import MarkdownEditor from './MarkdownEditor.vue';
 import { ApiData } from '@/js/apis/BaseApi';
 import { LINK_SUGGESTIONS } from '@/js/composables/link-suggestions';
 import cooker from '@/js/cooker';
-import type { NameElsewhere } from '@/js/link-suggestions';
 
 const api = vi.hoisted(() => ({ getDocumentLink: vi.fn(), search: vi.fn(), outing: { getAll: vi.fn() } }));
 vi.mock('@/js/apis/c2c', () => ({ default: api }));
@@ -266,7 +265,6 @@ describe('MarkdownEditor, Missing links', () => {
     start: 10,
     end: 27,
     matched: 'refuge des Écrins',
-    mentions: [],
     target: hut,
   };
 
@@ -286,7 +284,6 @@ describe('MarkdownEditor, Missing links', () => {
       field?: string | null;
       provided?: boolean;
       underlines?: boolean;
-      elsewhere?: NameElsewhere[];
       text?: string | null;
     } = {}
   ) {
@@ -294,7 +291,6 @@ describe('MarkdownEditor, Missing links', () => {
     const provided = {
       status: ref(options.status ?? 'ready'),
       forField: (field: string) => list.value.filter((s) => s.field === field),
-      elsewhere: vi.fn(() => options.elsewhere ?? []),
       drop: vi.fn((s: typeof suggestion) => (list.value = list.value.filter((x) => x !== s))),
       retry: vi.fn(),
       underlines: ref(options.underlines ?? true),
@@ -376,25 +372,21 @@ describe('MarkdownEditor, Missing links', () => {
     wrapper.unmount();
   });
 
-  it('tells where the names of the field are linked or suggested, when it has no suggestion', async () => {
-    const elsewhere = [
-      { name: 'Taoudeni', field: 'description', linked: true },
-      { name: 'singes en hiver', field: 'remarks', linked: false },
-    ];
-    const { wrapper } = mountWithSuggestions({ list: [], field: 'summary', elsewhere });
+  it('lists each mention of a document, and leaves the others once one is linked', async () => {
+    const text = 'Depuis le refuge des Écrins, revenir au refuge des Écrins.';
+    const start = text.lastIndexOf('refuge');
+    const again = { ...suggestion, start, end: start + suggestion.matched.length };
+    const { wrapper, provided } = mountWithSuggestions({ text, list: [suggestion, again] });
     await button(wrapper).trigger('click');
-    expect(wrapper.findAll('.elsewhere li').map((li) => li.text())).toEqual([
-      '“Taoudeni” is already linked in “description”',
-      '“singes en hiver” is suggested in “remarks”',
-    ]);
-    wrapper.unmount();
+    expect(wrapper.findAll('.suggestion')).toHaveLength(2);
 
-    for (const options of [{ elsewhere }, { list: [], elsewhere, status: 'loading' }, { list: [] }]) {
-      const other = mountWithSuggestions(options).wrapper;
-      await button(other).trigger('click');
-      expect(other.find('.elsewhere').exists()).toBe(false);
-      other.unmount();
-    }
+    await wrapper.findAll('.suggestion')[1]!.findAll('button')[0]!.trigger('click');
+    expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual([
+      'Depuis le refuge des Écrins, revenir au [[waypoints/104115|refuge des Écrins]].',
+    ]);
+    expect(provided.drop).toHaveBeenCalledWith(again);
+    expect(wrapper.findAll('.suggestion')).toHaveLength(1);
+    wrapper.unmount();
   });
 
   it('shows the words in the text', async () => {
@@ -886,7 +878,6 @@ describe('MarkdownEditor, [[ autocomplete', () => {
     const provided = {
       status: ref('skipped'),
       forField: () => [],
-      elsewhere: () => [],
       drop: vi.fn(),
       retry: vi.fn(),
       underlines: ref(true),

@@ -9,7 +9,6 @@ const at = (start: number, end: number): EditorSuggestion => ({
   start,
   end,
   matched: '',
-  mentions: [],
   target: {
     document_id: 1,
     document_type: 'w',
