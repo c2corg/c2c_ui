@@ -167,6 +167,15 @@
               <button type="button" class="button" @click="showSuggestion(suggestion)">
                 {{ $gettext('Show') }}
               </button>
+              <router-link
+                :to="targetRoute(suggestion)"
+                target="_blank"
+                class="button"
+                :title="$gettext('Open in a new tab')"
+                :aria-label="$gettext('Open in a new tab')"
+              >
+                <fa-icon icon="external-link-alt" />
+              </router-link>
             </div>
           </div>
         </li>
@@ -278,6 +287,16 @@
             {{ $gettext('Link') }}
           </button>
           <button type="button" class="button" @click="changeFromCard">{{ $gettext('Change…') }}</button>
+          <!-- a new tab: the text being edited stays -->
+          <router-link
+            :to="targetRoute(card)"
+            target="_blank"
+            class="button"
+            :title="$gettext('Open in a new tab')"
+            :aria-label="$gettext('Open in a new tab')"
+          >
+            <fa-icon icon="external-link-alt" />
+          </router-link>
         </div>
         <p v-if="!isPhone" class="hint">{{ $gettext('Alt+Enter in the text, Esc to close') }}</p>
       </div>
@@ -642,6 +661,10 @@ const targetTitle = (suggestion: EditorSuggestion) =>
     title: suggestion.target.title,
     title_prefix: suggestion.target.title_prefix,
   });
+const targetRoute = (suggestion: EditorSuggestion) => ({
+  name: $documentUtils.getDocumentType(suggestion.target.document_type ?? undefined),
+  params: { id: suggestion.target.document_id },
+});
 // a waypoint's elevation and range tell namesakes apart
 function targetDetails(suggestion: EditorSuggestion): string {
   const range = suggestion.target.areas.find((area) => area.area_type === 'range')?.title;

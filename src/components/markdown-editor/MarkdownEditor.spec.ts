@@ -1,4 +1,4 @@
-import { flushPromises, mount } from '@vue/test-utils';
+import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, isProxy, nextTick, ref } from 'vue';
 
@@ -326,6 +326,7 @@ describe('MarkdownEditor, Missing links', () => {
           IconWaypointType: true,
           IconDocument: true,
           FaIcon: true,
+          RouterLink: RouterLinkStub,
         },
         directives: { translate: {} },
       },
@@ -396,6 +397,16 @@ describe('MarkdownEditor, Missing links', () => {
     const textarea = wrapper.get('textarea').element as HTMLTextAreaElement;
     expect([textarea.selectionStart, textarea.selectionEnd]).toEqual([10, 27]);
     expect(document.activeElement).toBe(textarea);
+    wrapper.unmount();
+  });
+
+  it('opens the proposed document of a row in a new tab', async () => {
+    const { wrapper } = mountWithSuggestions();
+    await button(wrapper).trigger('click');
+    const link = wrapper.get('.suggestion').getComponent(RouterLinkStub);
+    expect(link.props('to')).toEqual({ name: 'waypoint', params: { id: 104115 } });
+    expect(link.attributes('target')).toBe('_blank');
+    expect(link.attributes('aria-label')).toBe('Open in a new tab');
     wrapper.unmount();
   });
 
@@ -548,6 +559,20 @@ describe('MarkdownEditor, Missing links', () => {
     ]);
     expect(provided.drop).toHaveBeenCalledWith(suggestion);
     expect(wrapper.find('.link-card').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('opens the proposed document in a new tab, the card and the text staying as they are', async () => {
+    const { wrapper } = mountWithSuggestions();
+    await clickAt(wrapper, 15);
+    const link = wrapper.get('.link-card').getComponent(RouterLinkStub);
+    expect(link.props('to')).toEqual({ name: 'waypoint', params: { id: 104115 } });
+    expect(link.attributes('target')).toBe('_blank');
+    expect(link.attributes('aria-label')).toBe('Open in a new tab');
+
+    await link.trigger('click');
+    expect(wrapper.find('.link-card').exists()).toBe(true);
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined();
     wrapper.unmount();
   });
 
