@@ -459,12 +459,6 @@
     "Allow all": "Dovoli vse",
     "Already in a link": "Že v povezavi",
     "Already linked": "Že povezano",
-    "Also mentioned %{n} more time: link it there instead": [
-      "Omenjeno še %{n}-krat: raje poveži tam",
-      "Omenjeno še %{n}-krat: raje poveži eno od njih",
-      "Omenjeno še %{n}-krat: raje poveži eno od njih",
-      "Omenjeno še %{n}-krat: raje poveži eno od njih"
-    ],
     "Also save offline": "Shrani tudi za uporabo offline",
     "Alt+Enter in the text, Esc to close": "Alt+Enter v besedilu, Esc za zapiranje",
     "Altitude": "Višina",
@@ -493,7 +487,6 @@
     "Anonymization": "Anonimizacija",
     "Another access": "Drugo izhodišče",
     "Another document": "Drug dokument",
-    "Another mention": "Druga omemba",
     "Any": "Katera koli",
     "App guide": "Priročnik za aplikacijo",
     "Applications": "Aplikacije",
@@ -647,12 +640,6 @@
     "Choose another copy": "Izberi drugo kopijo",
     "Choose file": "Izberite datoteko",
     "Choose the activity and the date before saving.": "Pred shranjevanjem izberi dejavnost in datum.",
-    "Choose the high suggestion": [
-      "Izberi %{n} zanesljiv predlog",
-      "Izberi %{n} zanesljiva predloga",
-      "Izberi %{n} zanesljive predloge",
-      "Izberi %{n} zanesljivih predlogov"
-    ],
     "Class %{letter}": "Razred %{letter}",
     "Clear": "Briši",
     "Clear the filters": "Počisti filtre",
@@ -934,7 +921,6 @@
     "Drop your GPS files here: they stay in this browser": "Sem povlecite datoteke GPS: ostanejo v tem brskalniku",
     "Dry your skins by the stove.": "Posušite kože ob peči.",
     "Duplicate images": "Podvojene slike",
-    "Duplicate links": "Podvojene povezave",
     "Duration": "Čas",
     "E": {
       "wind direction": "V"
@@ -1330,9 +1316,7 @@
     "Link": "Poveži",
     "Link an account": "Poveži račun",
     "Link copied": "Povezava kopirana",
-    "Link here instead": "Raje poveži tukaj",
     "Link moved": "Povezava premaknjena",
-    "Link removed when saved": "Povezava odstranjena ob shranjevanju",
     "Link the car park, the village or the stop where the walk starts.": "Povežite parkirišče, vas ali postajališče, kjer se hoja začne.",
     "Link the place where it starts: the route then shows how to get there, and its public transport.": "Povežite kraj, kjer se začne: smer nato prikaže, kako priti tja, in javni prevoz.",
     "Link the route": "Poveži smer",
@@ -1341,12 +1325,10 @@
     "Link written.": "Povezava zapisana.",
     "Link: %{title}": "Poveži: %{title}",
     "Linked": "Povezano",
-    "Linked again:": "Ponovno povezano:",
     "Linked by contributors": "Povezali sodelavci",
     "Linked documents": "Povezani dokumenti",
     "Linked from the text of": "Povezano iz besedila",
     "Linked from the text of:": "Povezano iz besedila:",
-    "Linked there when saved": "Povezano tam ob shranjevanju",
     "Linked to": "Povezano z",
     "Linked to %{title} when saved": "Povezano na %{title} ob shranjevanju",
     "Linked to %{title}.": "Povezano: %{title}.",
@@ -1691,8 +1673,6 @@
     "On your phone, open this site in the browser, then add it to the home screen from the Share menu (iPhone) or the ⋮ menu (Android).": "Na telefonu odprite to spletno mesto v brskalniku, nato pa ga dodajte na začetni zaslon prek menija za deljenje (iPhone) ali menija ⋮ (Android).",
     "On {site}": "Na {site}",
     "Once validated by a moderator of the topoguide and by a moderator of the forum, the account is merged into the target account, in the topoguide and in the forum: this cannot be undone.": "Ko ga potrdita moderator wikivodnika in moderator foruma, se račun združi s ciljnim računom, v wikivodniku in na forumu: tega ni mogoče razveljaviti.",
-    "One link per document is enough:": "Ena povezava na dokument zadošča:",
-    "One link per document: choose where it goes.": "Ena povezava na dokument: izberi, kam gre.",
     "One selection for the Outings and the Routes overlays.": "Ena izbira za plasti Vzponi in Smeri.",
     "Only documents less than 30 days old can be deleted": {
       "API message": "Izbrisati je mogoče le dokumente, ki so stari manj kot 30 dni"
@@ -1740,7 +1720,6 @@
     "Other title": "Drug naslov",
     "Other tools can complement Itinévert:": "Itinévert lahko dopolnijo druga orodja:",
     "Other words": "Druge besede",
-    "Other words or another document, linked here": "Druge besede ali drug dokument, povezano tukaj",
     "Others here:": "Drugi tukaj:",
     "Oups! Something went wrong with forum. Here is the message :": "Ups! Prišlo je do težave s forumom. Tukaj je sporočilo:",
     "Oups! something went wrong...": "Ups! nekaj je šlo narobe...",
@@ -1811,7 +1790,6 @@
     "Pick an older activity, or upload a GPS file": "Izberite starejšo dejavnost ali naložite datoteko GPS",
     "Pin the map to a side of the screen": "Pogledi zemljevida (na desni ...)",
     "Pitch description tag": "Za opis raztežajev",
-    "Place": "Mesto",
     "Place the climbing site on the map: the nearest accesses are listed here.": "Postavite plezališče na zemljevid: tukaj se izpišejo najbližja izhodišča.",
     "Place the hut on the map: the nearest accesses are listed here.": "Postavite kočo na zemljevid: tukaj se izpišejo najbližja izhodišča.",
     "Place the route on the map: the nearest accesses are listed here.": "Postavite smer na zemljevid: tukaj se izpišejo najbližja izhodišča.",
@@ -1941,7 +1919,6 @@
     "Remove the offline copy": "Odstrani offline kopijo",
     "Remove the timestamps of the track": "Odstrani časovne oznake na črti",
     "Remove this account": "Odstrani ta račun",
-    "Remove this link": "Odstrani to povezavo",
     "Removed from favourites.": "Odstranjeno iz priljubljenih.",
     "Rename folder": "Preimenuj mapo",
     "Repack your bag. Something is always missing.": "Znova zložite nahrbtnik. Vedno nekaj manjka.",
@@ -2419,7 +2396,6 @@
     },
     "The measures could not be loaded.": "Meritev ni bilo mogoče naložiti.",
     "The merged document comes back with its associations, favourites and the routes it was the main waypoint of. What was changed on the other document since the merge stays with it.": "Združeni dokument se obnovi s svojimi povezavami, priljubljenimi in smermi, katerih glavna točka je bil. Spremembe na drugem dokumentu od združitve dalje ostanejo pri njem.",
-    "The name is written several times: one link per document, choose where.": "Ime je zapisano večkrat: ena povezava na dokument, izberi, kje.",
     "The name of a climbing site: often the name of the village or the place near it too, which the text may mean.": "Ime plezališča: pogosto tudi ime vasi ali kraja v bližini, ki ga besedilo morda misli.",
     "The name without its generic words (&quot;Galise&quot; for &quot;Pointe de la Galise&quot;) of a document associated with the text.": "Ime brez splošnih besed (&quot;Galise&quot; za &quot;Pointe de la Galise&quot;) dokumenta, povezanega z besedilom.",
     "The names and the snow figures could not be loaded": "Imen in podatkov o snegu ni bilo mogoče naložiti",
@@ -2427,7 +2403,6 @@
     "The names come next.": "Sledijo imena.",
     "The names of the regions could not be loaded": "Imen regij ni bilo mogoče naložiti",
     "The names of the summits could not be loaded": "Imen vrhov ni bilo mogoče naložiti",
-    "The names of waypoints and routes written in the texts of the collaborative documents without a link, the documents linked twice and the links whose words name another document. Applying a suggestion writes a new version of the text, commented with the counts of the links.": "Imena točk in smeri, zapisana brez povezave v besedilih skupnih dokumentov, dvakrat povezani dokumenti in povezave, katerih besede imenujejo drug dokument. Uporaba predloga zapiše novo različico besedila s komentarjem o številu povezav.",
     "The names the moderators dismissed, the most dismissed first. The job suggests a name often dismissed as &quot;to check&quot;, then sets it aside. A choice here replaces the decisions; set aside removes its suggestions at once.": "Imena, ki so jih moderatorji zavrnili, najpogosteje zavrnjena najprej. Opravilo ime, ki je pogosto zavrnjeno, predlaga kot &quot;za preverjanje&quot;, nato ga odloži. Izbira tukaj nadomesti odločitve; »odloženo« takoj odstrani njegove predloge.",
     "The nearest stations. Your position stays in your browser.": "Najbližje postaje. Vaš položaj ostane v brskalniku.",
     "The new address cannot be written in a text: change it by hand.": "Novega naslova ni mogoče zapisati v besedilo: spremenite ga ročno.",
@@ -4056,7 +4031,6 @@
     "the document does not exist any more": "dokument ne obstaja več",
     "the first copy after the page was last seen working (%{date}): none before": "prva kopija po tem, ko je stran nazadnje delovala (%{date}): prej nobene",
     "the first good copy after the link was added, as far as known": "prva dobra kopija po dodajanju povezave, kolikor je znano",
-    "the first link is kept": "prva povezava ostane",
     "the last copy before the page was last seen working (%{date})": "zadnja kopija, preden je stran nazadnje delovala (%{date})",
     "the magnifying glass searches a route, a waypoint, an article…": "Lupa išče Smer, Točko, Članek …",
     "the only one of that name within 30 km": "edini s tem imenom v krogu 30 km",
@@ -4186,8 +4160,6 @@
       "langs": "kitajščina"
     },
     "« Auto » follows the setting of your system.": "»Samodejno« sledi nastavitvam vašega sistema.",
-    "“%{name}” is already linked in “%{field}”": "“%{name}” je že povezano v “%{field}”",
-    "“%{name}” is suggested in “%{field}”": "“%{name}” je predlagano v “%{field}”",
     "↑ ↓ to choose, Enter to link, Esc to close": "↑ ↓ za izbiro, Enter za povezavo, Esc za zapiranje"
   }
 }
