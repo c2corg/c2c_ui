@@ -77,4 +77,104 @@ describe('FeedWidget', () => {
     expect(personal).toHaveBeenCalled();
     expect(wrapper.findAll('.feed-card.stub')).toHaveLength(1);
   });
+
+  describe('left, then mounted again', () => {
+    const page = (id: number, token: string) =>
+      new ApiData(
+        Promise.resolve({
+          data: { feed: [{ id, document: { type: 'o' }, image1: null }], pagination_token: token },
+        }) as never
+      ) as never;
+    // a page that never comes: the feed stays as it is
+    const pending = () => new ApiData(new Promise(() => {}) as never) as never;
+
+    const mountOn = async (path = '/') => {
+      const router = createRouter({
+        history: createMemoryHistory(),
+        routes: [{ path: '/:id?', name: 'home', component: { render: () => null } }],
+      });
+      await router.push(path);
+      const wrapper = mount(FeedWidget, {
+        props: { type: 'default' },
+        global: {
+          plugins: [router],
+          stubs: { FeedCard: { props: ['item'], template: '<div class="feed-card stub">{{ item.id }}</div>' } },
+          config: { globalProperties: { $gettext: (text: string) => text, $language: { current: 'fr' } } as never },
+        },
+      });
+      await flushPromises();
+      return wrapper;
+    };
+    const cards = (wrapper: Awaited<ReturnType<typeof mountOn>>) =>
+      wrapper.findAll('.feed-card.stub').map((card) => card.text());
+
+    // two pages loaded, a third one on its way
+    const leaveFeed = async () => {
+      window.history.replaceState({ position: 3 }, '');
+      const getFeed = vi
+        .spyOn(c2c.feed, 'getDefaultFeed')
+        .mockReturnValueOnce(page(1, 'a'))
+        .mockReturnValueOnce(page(2, 'b'))
+        .mockImplementation(pending);
+      const wrapper = await mountOn();
+      expect(cards(wrapper)).toEqual(['1', '2']);
+      const { state } = window.history;
+      wrapper.unmount();
+      getFeed.mockClear();
+      return { getFeed, state };
+    };
+
+    it('shows the cards it had at once on the same history entry, and goes on from there', async () => {
+      const { getFeed, state } = await leaveFeed();
+      expect(state.position).toBe(3);
+
+      // another page, then back
+      window.history.replaceState({ position: 4 }, '');
+      window.history.replaceState(state, '');
+      const wrapper = await mountOn();
+      expect(cards(wrapper)).toEqual(['1', '2']);
+      expect(getFeed).toHaveBeenCalledTimes(1);
+      expect(getFeed.mock.calls[0][0]).toMatchObject({ token: 'b' });
+    });
+
+    it('puts the feed back where it was just before the page was left', async () => {
+      window.history.replaceState({ position: 3 }, '');
+      vi.spyOn(c2c.feed, 'getDefaultFeed').mockReturnValueOnce(page(1, 'a')).mockImplementation(pending);
+      vi.stubGlobal('CSS', { supports: () => true });
+      const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
+      const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect');
+
+      const wrapper = await mountOn();
+      const { state } = window.history;
+      rect.mockReturnValue({ top: -1000 } as DOMRect);
+      // the page being left: no router view here to unmount the feed, the navigation stops after its guards
+      wrapper.vm.$router.beforeResolve(() => false);
+      await wrapper.vm.$router.push('/12');
+      // the top of the page has changed for the next one
+      rect.mockReturnValue({ top: -900 } as DOMRect);
+      wrapper.unmount();
+
+      window.history.replaceState(state, '');
+      rect.mockReturnValue({ top: -700 } as DOMRect);
+      await mountOn();
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      expect(scrollBy).toHaveBeenCalledWith({ top: 300, behavior: 'instant' });
+      vi.unstubAllGlobals();
+    });
+
+    it('starts over on a new history entry', async () => {
+      const { getFeed } = await leaveFeed();
+      window.history.replaceState({ position: 4 }, '');
+      const wrapper = await mountOn();
+      expect(cards(wrapper)).toEqual([]);
+      expect(getFeed.mock.calls[0][0]).toMatchObject({ token: undefined });
+    });
+
+    it('starts over for another feed on the same entry', async () => {
+      const { getFeed } = await leaveFeed();
+      const wrapper = await mountOn('/12');
+      expect(cards(wrapper)).toEqual([]);
+      expect(getFeed.mock.calls[0][0]).toMatchObject({ token: undefined });
+    });
+  });
 });
