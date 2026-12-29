@@ -76,7 +76,7 @@ const open = async (extra: Partial<C2cDocument> = {}, waypoints: C2cDocument[] =
       stubs: {
         FaIcon: true,
         RouterLink: RouterLinkStub,
-        AddLink: { props: ['query'], template: '<a class="add"><slot /></a>' },
+        AccessCreation: { name: 'AccessCreation', props: ['reached'], template: '<form />' },
         LazyMapView: { name: 'LazyMapView', props: ['documents'], template: '<div class="map-stub" />' },
         InputDocument: { name: 'InputDocument', emits: ['update:modelValue'], template: '<input />' },
       },
@@ -192,6 +192,52 @@ describe('the accesses suggested in the route form', () => {
     expect(document.value!.associations!.waypoints!.map((w) => w.document_id)).toEqual([101]);
     await wrapper.find('.unlink').trigger('click');
     expect(document.value!.associations!.waypoints).toEqual([]);
+  });
+
+  it('keeps the form of a new access open when the route needs none any more, and links what it saves', async () => {
+    answer([suggested(101)]);
+    const { wrapper, document } = await open();
+    const form = () => wrapper.findComponent({ name: 'AccessCreation' });
+    await wrapper.find('.create-new').trigger('click');
+    form().vm.$emit('update:saving', true);
+
+    // reached through its climbing site
+    document.value!.associations!.waypoints!.push(waypoint(6, 'climbing_outdoor'));
+    document.value!.main_waypoint_id = 6;
+    await nextTick();
+    expect(form().exists()).toBe(true);
+
+    form().vm.$emit('update:saving', false);
+    form().vm.$emit('created', { ...waypoint(200, 'access'), geometry: { geom } });
+    await nextTick();
+    expect(document.value!.associations!.waypoints!.map((w) => w.document_id)).toEqual([5, 6, 200]);
+    expect(wrapper.find('.question').exists()).toBe(false);
+  });
+
+  it('links the access created in the form it opens', async () => {
+    answer([suggested(101)]);
+    const { wrapper, document } = await open();
+    const form = () => wrapper.findComponent({ name: 'AccessCreation' });
+    expect(form().exists()).toBe(false);
+
+    await wrapper.find('.create-new').trigger('click');
+    expect(form().props('reached')).toStrictEqual(document.value);
+    expect(wrapper.find('.create-access').attributes('aria-expanded')).toBe('true');
+    // one map at a time
+    expect(wrapper.find('.map-stub').exists()).toBe(false);
+
+    // closed while it saves, the access would be published but not linked
+    form().vm.$emit('update:saving', true);
+    await nextTick();
+    await wrapper.find('.create-access').trigger('click');
+    expect(form().exists()).toBe(true);
+    form().vm.$emit('update:saving', false);
+
+    form().vm.$emit('created', { ...waypoint(200, 'access'), geometry: { geom } });
+    await nextTick();
+    expect(form().exists()).toBe(false);
+    expect(document.value!.associations!.waypoints!.map((w) => w.document_id)).toEqual([5, 200]);
+    expect(wrapper.find('.question').text()).toContain('Access added');
   });
 
   it('suggests the accesses of a waterfall with an ice climbing route', async () => {

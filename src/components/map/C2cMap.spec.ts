@@ -3106,7 +3106,7 @@ describe('C2cMap', () => {
       wrapper.unmount();
     });
 
-    it('are shown one by one for the notice of the page: the view, the outline and the card, gone with the card', async () => {
+    it('are shown one by one for the notice of the page: the outline and the card, gone with the card, the view kept if it can', async () => {
       fetchData.mockResolvedValue({ data: { results: [area(1), area(2)] } } as never);
       const { wrapper, map } = await mountMap({ checkProtectionAreas: true, documents: [route] });
       await moveTo(map, viewAround(6.8, 45.9, 3000));
@@ -3115,22 +3115,22 @@ describe('C2cMap', () => {
       vm.showProtectionAreas([99]);
       expect(shown()).toHaveLength(0);
 
+      const moves = map.cameras.length;
       vm.showProtectionAreas([2]);
       await flushPromises();
       // the layer was hidden
       expect(map.layout['protection-fill'].visibility).toBe('visible');
-      const [west, south] = map.cameras.at(-1)!.bounds as number[];
-      expect(west).toBeCloseTo(6.799);
-      expect(south).toBeCloseTo(45.899);
+      // the document meets the area in the view: nothing moves
+      expect(map.cameras).toHaveLength(moves);
       expect(shown()).toHaveLength(1);
       expect(wrapper.find('.protection-sheet').text()).toContain('area 2');
 
-      // too large for the zoom of the areas: where the document is
-      map.cameraForBounds = () => ({ center: [0, 0], zoom: 8 });
+      // the user looks elsewhere: back to where the document meets the area, at the same zoom
+      await moveTo(map, viewAround(7.5, 45.9, 3000));
       vm.showProtectionAreas([1]);
       await flushPromises();
-      const camera = map.cameras.at(-1) as { center: number[]; zoom: number };
-      expect(camera.zoom).toBe(12);
+      const camera = map.cameras.at(-1) as { center: number[]; zoom?: number };
+      expect(camera.zoom).toBeUndefined();
       expect(camera.center[0]).toBeCloseTo(6.8);
       expect(shown()).toHaveLength(1);
 
@@ -3140,6 +3140,25 @@ describe('C2cMap', () => {
       await flushPromises();
       expect(wrapper.find('.protection-sheet').exists()).toBe(false);
       expect(shown()).toHaveLength(0);
+      wrapper.unmount();
+    });
+
+    it('are brought on the screen in 3D, where the extent holds places beside it', async () => {
+      fetchData.mockResolvedValue({ data: { results: [area(1)] } } as never);
+      const { wrapper, map } = await mountMap({ checkProtectionAreas: true, documents: [route], show3d: true });
+      await moveTo(map, viewAround(6.8, 45.9, 3000));
+      await wrapper.find('.ol-control-3d button').trigger('click');
+      await flushPromises();
+      Object.defineProperties(map.getContainer(), { clientWidth: { value: 600 }, clientHeight: { value: 400 } });
+      const vm = wrapper.vm as unknown as { showProtectionAreas: (ids: number[]) => void };
+      const place = vi.spyOn(map, 'project').mockReturnValue({ x: 300, y: 200 });
+      const moves = map.cameras.length;
+      vm.showProtectionAreas([1]);
+      expect(map.cameras).toHaveLength(moves);
+      place.mockReturnValue({ x: -50, y: 200 });
+      vm.showProtectionAreas([1]);
+      expect(map.cameras).toHaveLength(moves + 1);
+      expect((map.cameras.at(-1) as { center: number[] }).center[0]).toBeCloseTo(6.8);
       wrapper.unmount();
     });
 

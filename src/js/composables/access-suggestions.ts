@@ -32,6 +32,10 @@ export type AccessSuggestions = {
   linked: Ref<Access[]>;
   link(access: Access | C2cDocument): void;
   unlink(access: Access): void;
+  /** Whether the form of a new access is open: the panel stays, whatever the document becomes */
+  creating: Ref<boolean>;
+  /** Whether that access is being created: the document is saved after it, not to miss its link */
+  savingCreation: Ref<boolean>;
   retry(): void;
 };
 
@@ -151,13 +155,21 @@ export function routeNeedsAccess(document: C2cDocument) {
   );
 }
 
-// where the document starts, in longitude and latitude: the first point of its track, or its point
+/** The first point of the track of a document, in longitude and latitude */
+export function trackStart(document: C2cDocument): [number, number] | null {
+  const detail = document.geometry?.geom_detail;
+  return lonLat(() => detail && lineCoordinates(JSON.parse(detail)).find((line) => line.length)?.[0]);
+}
+
+// where the document starts: the first point of its track, or its point
 function positionOf(document: C2cDocument): [number, number] | null {
-  const { geom_detail: detail, geom } = document.geometry ?? {};
+  const geom = document.geometry?.geom;
+  return trackStart(document) ?? lonLat(() => geom && (JSON.parse(geom) as { coordinates: number[] }).coordinates);
+}
+
+function lonLat(read: () => number[] | '' | null | undefined): [number, number] | null {
   try {
-    const start =
-      (detail && lineCoordinates(JSON.parse(detail)).find((line) => line.length)?.[0]) ||
-      (geom && (JSON.parse(geom) as { coordinates: number[] }).coordinates);
+    const start = read();
     if (start) {
       const [lon, lat] = toLonLat(start);
       return [lon, lat];
@@ -197,7 +209,11 @@ export function useAccessSuggestions(document: Ref<C2cDocument | undefined>): Ac
     },
     { immediate: true }
   );
-  const shown = computed(() => !!document.value && wasMissing.value && needsAccess(document.value));
+  const creating = ref(false);
+  const savingCreation = ref(false);
+  const shown = computed(
+    () => !!document.value && (creating.value || (wasMissing.value && needsAccess(document.value)))
+  );
 
   // without the accesses: linking one does not change the list under the pointer
   const request = computed<AccessSuggestionsRequest | null>(() => {
@@ -288,6 +304,8 @@ export function useAccessSuggestions(document: Ref<C2cDocument | undefined>): Ac
     status,
     suggestions,
     linked,
+    creating,
+    savingCreation,
     link: (access) =>
       $documentUtils.addAssociation(document.value!, 'type' in access ? access : toWaypoint(access as Access)),
     unlink: (access) => {

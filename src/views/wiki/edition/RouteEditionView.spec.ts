@@ -5,6 +5,7 @@ import { nextTick } from 'vue';
 import RouteEditionView from './RouteEditionView.vue';
 import { mountEdition } from './edition-test-utils';
 
+import type { AccessSuggestions } from '@/js/composables/access-suggestions';
 import constants from '@/js/constants';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
@@ -107,5 +108,26 @@ describe('RouteEditionView', () => {
     await nextTick();
     expect(document().rock_free_rating).toBe('6a');
     expect(fields.value.rock_free_rating.values).toEqual(sharedValues);
+  });
+
+  it('saves once the access being created is linked', async () => {
+    const { wrapper, save, setDocument } = mountEdition(RouteEditionView, 'route', errors);
+    setDocument({ type: 'r', activities: ['hiking'], geometry: null, associations: { waypoints: [] } });
+    await flushPromises();
+    const container = wrapper.findComponent({ name: 'EditionContainer' });
+    const { access } = wrapper.findComponent({ name: 'AccessPanel' }).props() as { access: AccessSuggestions };
+
+    expect(wrapper.findComponent({ name: 'AccessPanel' }).props('documentSaving')).toBe(false);
+    access.savingCreation.value = true;
+    await nextTick();
+    expect(container.props('isLoading')).toBe(true);
+    container.vm.$emit('save', 'comment');
+    expect(save).not.toHaveBeenCalled();
+
+    access.savingCreation.value = false;
+    await nextTick();
+    expect(container.props('isLoading')).toBe(false);
+    container.vm.$emit('save', 'comment');
+    expect(save).toHaveBeenCalledExactlyOnceWith('comment');
   });
 });
