@@ -259,7 +259,6 @@ import {
 import type { ApiData } from '@/js/apis/BaseApi';
 import c2c from '@/js/apis/c2c';
 import {
-  LINK_SUGGESTION_ACTIONS,
   LINK_SUGGESTION_DISMISS_REASONS,
   type LinkSuggestion,
   type LinkSuggestionApplyItem,
@@ -307,7 +306,7 @@ const area = computed(() => mainArea(props.locale.document));
 /** The suggestions in the order of the text (without the duplicate links to remove of an older API) */
 const ordered = (list: LinkSuggestion[]) =>
   inTextOrder(
-    list.filter(({ action }) => LINK_SUGGESTION_ACTIONS.includes(action)),
+    list.filter(({ action }) => action !== 'remove'),
     props.locale.document
   );
 

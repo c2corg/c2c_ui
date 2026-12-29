@@ -941,7 +941,8 @@ export type SuggestedDocument = z.input<typeof suggestedDocument>;
 const linkSuggestion = z.object({
   id: z.number(),
   // add: a mention without a link; retarget: a link whose words name another document
-  action: z.enum(LINK_SUGGESTION_ACTIONS),
+  // remove: a duplicate link, from an older API only, left out of the lists
+  action: z.enum([...LINK_SUGGESTION_ACTIONS, 'remove']),
   field: z.string(),
   // the offsets of the name, or of the link ([[...]])
   start: z.number(),

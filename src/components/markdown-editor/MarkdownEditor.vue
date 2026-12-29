@@ -800,6 +800,8 @@ function onUnderlinesSwitch(event: Event) {
 const card = ref<EditorSuggestion | null>(null);
 // opened by a tap, the keyboard closed: linking its words does not open it
 let cardByTouch = false;
+// the text its position is in
+let cardText = '';
 const cardStyle = ref<Record<string, string>>({});
 const barStyle = ref<Record<string, string>>({});
 
@@ -874,6 +876,7 @@ function openCard(suggestion: EditorSuggestion, by: 'click' | 'touch' | 'keyboar
   cardByTouch = by === 'touch';
   isPhone.value = typeof window.matchMedia === 'function' && window.matchMedia(PHONE_QUERY).matches;
   card.value = suggestion;
+  cardText = textarea.value!.value;
   stopOutsideWatch();
   document.addEventListener('pointerdown', onOutside, true);
   document.addEventListener('focusin', onOutside, true);
@@ -1046,19 +1049,17 @@ function changeFromCard() {
   }
 }
 
-// the card follows the suggestions: the same words (their document may have changed with a new answer), the same
-// words and document moved (the nearest mention), or no card
+// the card follows its mention, moved with the text (its document may have changed with a new answer), never another
+// mention of the same name; else no card
 watch(fieldSuggestions, (now) => {
   const shown = card.value;
   if (!shown) {
     return;
   }
-  card.value =
-    now.find((s) => s.start === shown.start && s.matched === shown.matched) ??
-    now
-      .filter((s) => s.matched === shown.matched && s.target.document_id === shown.target.document_id)
-      .sort((a, b) => Math.abs(a.start - shown.start) - Math.abs(b.start - shown.start))[0] ??
-    null;
+  const text = textarea.value?.value ?? '';
+  const moved = remap([shown], cardText, text)[0];
+  cardText = text;
+  card.value = (moved && now.find((s) => s.start === moved.start && s.matched === moved.matched)) ?? null;
   if (!card.value) {
     stopOutsideWatch();
   }

@@ -551,6 +551,41 @@ describe('MarkdownEditor, Missing links', () => {
     wrapper.unmount();
   });
 
+  it('keeps the card on its mention when the text moves, not on another one of the same name', async () => {
+    // a second mention, 30 characters after the first
+    const second = { ...suggestion, start: suggestion.start + 30, end: suggestion.end + 30 };
+    const { wrapper, list } = mountWithSuggestions();
+    const textarea = wrapper.get('textarea').element as HTMLTextAreaElement;
+    const type = (value: string) => {
+      textarea.value = value;
+      textarea.dispatchEvent(new Event('input'));
+    };
+    const text = textarea.value.slice(0, suggestion.end) + ', ensuite le ' + suggestion.matched + '.';
+    type(text);
+    list.value = [suggestion, second];
+    await nextTick();
+    expect(text.slice(second.start, second.end)).toBe(suggestion.matched);
+    await clickAt(wrapper, second.start + 2);
+
+    // 25 characters before (an address pasted becomes a link): the first mention is now nearer to where the second was
+    const added = 'x'.repeat(25);
+    const shift = (s: typeof suggestion) => ({ ...s, start: s.start + added.length, end: s.end + added.length });
+    type(added + text);
+    list.value = [shift(suggestion), shift(second)];
+    await nextTick();
+    expect(wrapper.findAll('.link-underlines mark').map((mark) => mark.classes().includes('is-current'))).toEqual([
+      false,
+      true,
+    ]);
+
+    // its mention gone: no card, though the other one is still there
+    type(added + text.slice(0, second.start) + 'refuge.');
+    list.value = [shift(suggestion)];
+    await nextTick();
+    expect(wrapper.find('.link-card').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
   it('closes the card on a click elsewhere or a key typed, and opens none when the underlines are off', async () => {
     const { wrapper } = mountWithSuggestions();
     await clickAt(wrapper, 15);

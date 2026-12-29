@@ -1546,7 +1546,7 @@ describe('LinkSuggestionBox', () => {
     });
 
     it('leaves out the duplicate links to remove of an older API', async () => {
-      const suggestions = [suggestion(11), suggestion(12, { action: 'remove' as 'add' })];
+      const suggestions = [suggestion(11), suggestion(12, { action: 'remove' })];
       const wrapper = await opened(
         mount(LinkSuggestionBox, { props: { locale: locale({ suggestions }) }, global: global() })
       );

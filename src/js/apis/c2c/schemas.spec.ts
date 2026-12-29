@@ -88,6 +88,29 @@ describe('the c2c API schemas', () => {
       expect(errorsOf(schemas.xreport, xreport)).toBeUndefined();
     });
 
+    it('accept the link suggestions of an older API, with duplicate links to remove', () => {
+      const doc = { document_id: 1, document_type: 'w', title: 'Granier', title_prefix: null };
+      const suggestion = {
+        id: 1,
+        action: 'remove',
+        field: 'description',
+        start: 0,
+        end: 7,
+        matched: 'Granier',
+        key: 'granier',
+        rule: 'duplicate',
+        level: 'high',
+        associated: false,
+        capitalized: true,
+        mentions: [],
+        target: doc,
+        current_target: null,
+        stale: false,
+      };
+      const locales = [{ document: doc, lang: 'fr', version: 1, suggestions: [suggestion] }];
+      expect(errorsOf(schemas.linkSuggestionsPage, { total: 1, counts: {}, locales })).toBeUndefined();
+    });
+
     it('reject what the UI could not read', () => {
       expect(errorsOf(schemas.image, base('i'))).toBeDefined(); // no file
       expect(errorsOf(schemas.map, { ...base('m'), scale: '1:25000' })).toBeDefined();
