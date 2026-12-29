@@ -22,9 +22,7 @@
         :open="isOpen(area)"
         @show-on-map="$emit('show-on-map', area.ids)"
         @whole-text="wholeTexts.add(area.id)"
-      >
-        <p v-if="!isRegulated(area)" class="protection-area-status">{{ adviceLabel }}</p>
-      </protection-area-item>
+      />
       <details v-if="grouped.length" class="protection-area protection-area-group">
         <summary class="protection-area-header">
           <span class="protection-area-summary">
@@ -34,7 +32,6 @@
         </summary>
         <!-- all there is to know about each: no second fold -->
         <div class="protection-area-content">
-          <p class="protection-area-status">{{ adviceLabel }}</p>
           <protection-area-item
             v-for="area of grouped"
             :key="area.id"
@@ -301,7 +298,6 @@ const lines = computed(() => [
   ...sortedAreas.value.filter(isRegulated),
   ...sortedAreas.value.filter((area) => !isRegulated(area) && !grouped.value.length),
 ]);
-const adviceLabel = computed(() => $gettext('No legal obligation, but precautions for wildlife'));
 
 // "whole year", "March to July", "November to April"; null without period
 function periodLabel(period: boolean[] | null): string | null {
@@ -463,11 +459,5 @@ const rulePlaces = computed(() => {
 .protection-area-no-track,
 .protection-area-hint {
   font-size: 0.875rem;
-}
-
-.protection-area-status {
-  margin: 0.375rem 0;
-  font-size: 0.875rem;
-  font-style: italic;
 }
 </style>
