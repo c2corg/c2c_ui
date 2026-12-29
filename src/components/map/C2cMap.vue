@@ -4823,10 +4823,13 @@ function isInView([lon, lat]: [number, number]): boolean {
   return x >= 0 && x <= clientWidth && y >= 0 && y <= clientHeight;
 }
 
+// no closer to a tiny area: what is around it still tells where it is
+const AREA_MAX_ZOOM = 15;
+
 /**
  * Shows these areas of the page's notice (one, or the parts of one): their outline and their card, as after a click on
  * the first. The view stays as it is when it holds the place where the document meets them (the first view does), or
- * else moves there, without a change of zoom.
+ * else moves there, without a change of zoom; but it moves closer to an area too small to be seen in it.
  */
 function showProtectionAreas(ids: number[]) {
   const areas = ids.flatMap((id) => biodivAreas.get(id) ?? []);
@@ -4838,7 +4841,13 @@ function showProtectionAreas(ids: number[]) {
     areas.map((area) => area.geometry),
     documentTrack(shownDocument) ?? documentPoints(shownDocument).map((point) => [point])
   ) ?? [(extent[0] + extent[2]) / 2, (extent[1] + extent[3]) / 2];
-  if (!isInView([lon!, lat!])) map.easeTo({ center: [lon!, lat!] });
+  const fitted = map.cameraForBounds(extent as [number, number, number, number], { bearing: map.getBearing() });
+  const closer = Math.min((fitted?.zoom ?? 0) - Math.log2(3), AREA_MAX_ZOOM);
+  if (fitted && 2 ** (map.getZoom() - fitted.zoom!) < 1 / 5 && closer > map.getZoom()) {
+    map.easeTo({ center: fitted.center, zoom: closer }); // a third of the view
+  } else if (!isInView([lon!, lat!])) {
+    map.easeTo({ center: [lon!, lat!] });
+  }
   openProtectionCard(BiodivInformation, { data: JSON.parse(areas[0]!.properties!.biodivData as string) });
   shownAreaCard = protectionSheet.value;
   (map.getSource('protection-shown') as GeoJSONSource | undefined)?.setData({

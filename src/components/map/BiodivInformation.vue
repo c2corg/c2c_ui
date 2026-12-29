@@ -13,7 +13,7 @@
          $gettext('Wildlife quiet zone') $gettext('Hunting reserve or research area') $gettext('Grouse and ptarmigan')
          $gettext('Birds of prey and cliff birds') $gettext('Ibex, chamois and bats') $gettext('Other sensitive area') -->
     <template #subtitle>
-      <!-- $gettext('Regulated area') $gettext('Agreed area') -->
+      <!-- $gettext('Regulated area') $gettext('Sensitive area') -->
       <span class="area-header">{{ $gettext(status.label) }}</span>
       <span v-if="data.title" class="biodiv-kind">{{ $gettext(kind.label) }}</span>
     </template>

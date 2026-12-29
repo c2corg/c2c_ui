@@ -56,14 +56,14 @@ const activeRule = computed(() => props.rules.find(({ code }) => code === active
 .protection-area-rules {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
-  margin: 0.5rem 0;
+  gap: var(--sign-gap, 0.5rem);
+  margin: 0.375rem 0 0.5rem;
 }
 
 .protection-area-rule {
   display: block;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: var(--sign-size, 2.5rem);
+  height: var(--sign-size, 2.5rem);
   padding: 0;
   border: 0;
   border-radius: 4px;

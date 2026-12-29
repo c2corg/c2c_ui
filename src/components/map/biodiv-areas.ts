@@ -138,11 +138,11 @@ export const isLargeArea = (geometry: Parameters<typeof geometryAreaKm2>[0]) =>
 
 // The two statuses of an area, in the colours of the Swiss federal map of the wildlife tranquillity zones (swisstopo),
 // so that both sides of the border look the same: red, a regulation (a nature reserve, an order of protection...: what
-// is forbidden or regulated there is binding); yellow, an area that
-// Biodiv'Sports calls agreed ("concertée") with the local stakeholders: it binds no one (the area of a species)
+// is forbidden or regulated there is binding); yellow, a sensitive area, which binds no one (that of a species;
+// "concertée", agreed with the local stakeholders, for Biodiv'Sports)
 export const BIODIV_STATUSES = {
   regulated: { label: 'Regulated area', color: 'rgb(251, 52, 24)' },
-  recommended: { label: 'Agreed area', color: 'rgb(251, 201, 0)' },
+  recommended: { label: 'Sensitive area', color: 'rgb(251, 201, 0)' },
 } as const;
 
 export type BiodivStatus = keyof typeof BIODIV_STATUSES;

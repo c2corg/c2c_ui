@@ -12,80 +12,37 @@
       <p v-if="several" class="protection-area-hint" v-translate>
         Click on each area to learn more about its features and its rules or recommendations
       </p>
-      <!-- one area: unfolded when the document is in it or almost, a line when it is only close; several: a line each, only
-           the one set by law unfolded when there is one -->
-      <component
-        :is="folded ? 'details' : 'div'"
-        v-for="area of sortedAreas"
+      <!-- one area: unfolded when the document is in it or almost, a line when it is only close; several: a line for each
+           set by law, unfolded when it is the only one, and one line for all the others -->
+      <protection-area-item
+        v-for="area of lines"
         :key="area.id"
-        class="protection-area"
-        :open="folded && isOpen(area) ? true : undefined"
+        v-bind="itemProps(area)"
+        :foldable="folded"
+        :open="isOpen(area)"
+        @show-on-map="$emit('show-on-map', area.ids)"
+        @whole-text="wholeTexts.add(area.id)"
       >
-        <component :is="folded ? 'summary' : 'p'" class="protection-area-header">
-          <span class="protection-area-name">
-            <!-- a dot stays at the end of a line, before what goes to the next -->
-            <strong>{{ area.title }}</strong><template v-for="detail of details(area)" :key="detail.name"
-              >&nbsp;·
-              <component
-                :is="detail.strong ? 'strong' : 'span'"
-                :class="`protection-area-detail protection-area-${detail.name}`"
-                :title="detail.title"
-                >{{ detail.text }}</component
-              ></template
-            >
+        <p v-if="!isRegulated(area)" class="protection-area-status">{{ adviceLabel }}</p>
+      </protection-area-item>
+      <details v-if="grouped.length" class="protection-area protection-area-group">
+        <summary class="protection-area-header">
+          <span class="protection-area-summary">
+            <strong>{{ $ngettext('%{n} sensitive area:', '%{n} sensitive areas:', grouped.length) }}</strong>
+            {{ groupedNames }}
           </span>
-          <!-- not heard by the page: the map closes its card at a click outside it -->
-          <button
-            type="button"
-            class="protection-area-show"
-            :class="{ button: $screen.isMobile }"
-            :title="$gettext('Show on the map')"
-            :aria-label="$gettext('Show on the map')"
-            @click.stop="$emit('show-on-map', area.ids)"
-          >
-            <fa-icon icon="map-marker-alt" />
-            <!-- on a phone, the text would take half of the line -->
-            <span v-if="!$screen.isMobile" v-translate>Show on the map</span>
-          </button>
-          <!-- folded: its signs in small, on one line; unfolded, they are larger, with what they mean -->
-          <span v-if="folded && area.rules.length" class="protection-area-mini-rules" aria-hidden="true">
-            <span v-for="rule of area.rules" :key="rule.code" :title="biodivRuleName(rule)">
-              <protection-area-sign :rule="rule" />
-            </span>
-          </span>
-        </component>
-        <protection-area-rules v-if="area.rules.length" :rules="area.rules" />
-        <p
-          v-if="!isRegulated(area)"
-          class="protection-area-status"
-          :title="$gettext('Advice to protect wildlife')"
-          v-translate
-        >
-          Area agreed with the local stakeholders
-        </p>
-        <!-- all there is to know once a line is unfolded; an area unfolded from the start only begins a long text -->
-        <p v-for="(paragraph, i) of shownText(area)" :key="i" class="protection-area-description">
-          {{ paragraph }}
-        </p>
-        <button
-          v-if="isShortened(area)"
-          type="button"
-          class="protection-area-more"
-          @click="wholeTexts.add(area.id)"
-          v-translate
-        >
-          Learn more
-        </button>
-        <p class="protection-area-source">
-          {{ $gettext(biodivKindOf(area.kind).label) }}
-          <template v-if="area.infoUrl">
-            ·
-            <a :href="area.infoUrl" class="external-link" target="_blank" rel="noopener" v-translate
-              >Official information</a
-            >
-          </template>
-        </p>
-      </component>
+        </summary>
+        <!-- all there is to know about each: no second fold -->
+        <div class="protection-area-content">
+          <p class="protection-area-status">{{ adviceLabel }}</p>
+          <protection-area-item
+            v-for="area of grouped"
+            :key="area.id"
+            v-bind="itemProps(area)"
+            @show-on-map="$emit('show-on-map', area.ids)"
+          />
+        </div>
+      </details>
       <p v-if="unknownRelation" class="protection-area-no-track" v-translate>
         Without a track, the exact passage is not known.
       </p>
@@ -97,11 +54,11 @@
 <script setup lang="ts">
 import { computed, reactive, type PropType } from 'vue';
 
+import ProtectionAreaItem, { type AreaDetail } from './ProtectionAreaItem.vue';
 import ProtectionAreaRules from './ProtectionAreaRules.vue';
-import ProtectionAreaSign from './ProtectionAreaSign.vue';
 
 import { areaText, isRegulatedArea, sortRules, textExcerpt } from '@/components/map/biodiv-advice';
-import { biodivKindOf, biodivRuleName, type BiodivRule } from '@/components/map/biodiv-areas';
+import type { BiodivRule } from '@/components/map/biodiv-areas';
 import type { CrossedArea } from '@/components/map/protection-crossing';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 
@@ -223,14 +180,8 @@ function relationLabel(area: ShownArea): string | null {
 
 // what follows the name of an area: whether it is set by law, its period (in bold when the area is in force), how close
 // it is
-interface Detail {
-  name: string;
-  text: string | null;
-  strong?: boolean;
-  title?: string;
-}
 const details = (area: ShownArea) => {
-  const all: Detail[] = [
+  const all: AreaDetail[] = [
     {
       name: 'regulated',
       text: isRegulated(area) ? $gettext('Regulated area') : null,
@@ -247,6 +198,13 @@ const details = (area: ShownArea) => {
   ];
   return all.filter(({ text }) => text);
 };
+
+const itemProps = (area: ShownArea) => ({
+  area,
+  details: details(area),
+  text: shownText(area),
+  isShortened: isShortened(area),
+});
 
 // one area: where the document is; several: how many it crosses and how many are around it
 const intro = computed(() => {
@@ -333,6 +291,18 @@ const sortedAreas = computed(() =>
     .map(({ area }) => area)
 );
 
+// several areas not set by law: on one line, after those that are
+const grouped = computed(() => {
+  const areas = sortedAreas.value.filter((area) => !isRegulated(area));
+  return areas.length > 1 ? areas : [];
+});
+const groupedNames = computed(() => [...new Set(grouped.value.map(({ title }) => title))].join(', '));
+const lines = computed(() => [
+  ...sortedAreas.value.filter(isRegulated),
+  ...sortedAreas.value.filter((area) => !isRegulated(area) && !grouped.value.length),
+]);
+const adviceLabel = computed(() => $gettext('No legal obligation, but precautions for wildlife'));
+
 // "whole year", "March to July", "November to April"; null without period
 function periodLabel(period: boolean[] | null): string | null {
   if (!period?.length || !period.some(Boolean)) {
@@ -398,141 +368,100 @@ const rulePlaces = computed(() => {
 </script>
 
 <style scoped>
+@import '@/assets/css/media.css';
+
 .protection-area-info {
+  --sign-size: 2.5rem;
+  --sign-gap: 0.5rem;
+
   overflow: hidden;
   margin-bottom: 1.5rem;
+  padding: 1.25rem 1.5rem 1.25rem calc(1.5rem - 4px); /* no button to close it; the edge is part of the margin */
+  border: var(--c2c-card-border);
+  border-left: 4px solid var(--area-edge, currentcolor); /* as the cards of the outings have */
+  border-radius: 8px;
 }
 
-.protection-area-info a:not(.button) {
+/* two lines for the eleven signs of a large reserve */
+@media (--c2c-phone) {
+  .protection-area-info {
+    --sign-size: 2.25rem;
+    --sign-gap: 0.3rem;
+  }
+}
+
+/* the green of the signs clashes with the blue of the dark notices: that of the page */
+@media screen {
+  html[data-theme='dark'] .protection-area-info.notification {
+    --area-edge: var(--c2c-blue-on-dark);
+    --area-separator: rgba(255, 255, 255, 0.12);
+
+    background: var(--app-surface);
+  }
+}
+
+.protection-area-info :deep(a:not(.button)) {
   color: var(--c2c-link-text);
   text-decoration: none;
 }
 
-.protection-area-info a:not(.button):hover {
+.protection-area-info :deep(a:not(.button):hover) {
   text-decoration: underline;
 }
 
 /* the text in the colour of the site, the title of the notice in that of the notice */
-.protection-area-info p,
-.protection-area-info .protection-area {
+.protection-area-info :deep(p),
+.protection-area-info :deep(.protection-area) {
   color: var(--c2c-text);
 }
 
-.protection-area {
-  margin-top: 0.75rem;
-  padding-top: 0.75rem;
-  border-top: 1px solid rgba(0, 0, 0, 0.08);
+/* the lines: an area or the group of those not set by law, and the areas of the group */
+.protection-area-info :deep(.protection-area) {
+  margin-top: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--area-separator, rgba(0, 0, 0, 0.08));
 }
 
-.protection-area-header {
+.protection-area-info :deep(.protection-area-header) {
   display: flex;
   margin: 0;
-  flex-wrap: wrap;
   gap: 0.375rem;
-  align-items: flex-start;
 }
 
-/* the name, the period and how close it is; the link at the other end of the line */
-.protection-area-name {
-  flex: 1 1 10rem;
-}
-
-/* each whole on the next line rather than cut */
-.protection-area-detail {
-  display: inline-block;
-  font-size: 0.875rem;
-}
-
-.protection-area-show {
-  margin: -0.125rem 0 0 auto; /* higher than the line of the name: their texts side by side */
-}
-
-/* on a phone, a button as those of the filters of the lists */
-.protection-area-show.button {
-  width: 2.25rem;
-  height: 2.25rem;
-  padding: 0;
-  color: var(--c2c-link-text);
-}
-
-/* on one line, however many: they shrink */
-.protection-area-mini-rules {
-  display: flex;
-  flex: 1 1 100%;
-  gap: 0.25rem;
-  min-width: 0;
-}
-
-.protection-area-mini-rules > span {
-  flex: 0 1 1.5rem;
-  min-width: 0;
-  aspect-ratio: 1;
-  font-size: 0.8rem;
-}
-
-details[open] > summary .protection-area-mini-rules {
-  display: none;
-}
-
-/* folded, a line: the marker of the details before the name */
-summary.protection-area-header {
-  position: relative;
-  padding-left: 1.125rem; /* the marker beside the name, also when it takes the whole line of a phone */
+/* folded, a line: the marker of the details before the name, and what it unfolds under the name */
+.protection-area-info :deep(summary.protection-area-header) {
+  padding-left: 1.125rem;
   cursor: pointer;
   list-style: none;
 }
 
-summary.protection-area-header::-webkit-details-marker {
+.protection-area-info :deep(details > .protection-area-content) {
+  padding-left: 1.125rem;
+}
+
+.protection-area-info :deep(summary.protection-area-header::-webkit-details-marker) {
   display: none;
 }
 
-summary.protection-area-header::before {
+.protection-area-info :deep(summary .protection-area-summary) {
+  position: relative;
+}
+
+.protection-area-info :deep(summary .protection-area-summary::before) {
   content: '▸';
   position: absolute;
   top: 0;
-  left: 0;
+  left: -1.125rem;
   color: var(--c2c-link-text);
   transition: transform 0.15s;
 }
 
-details[open] > summary.protection-area-header::before {
+.protection-area-info :deep(details[open] > summary .protection-area-summary::before) {
   transform: rotate(90deg);
 }
 
-details.protection-area[open] > summary.protection-area-header {
-  margin-bottom: 0.375rem;
-}
-
-/* links, high enough for a finger */
-.protection-area-more,
-.protection-area-show:not(.button) {
-  display: inline-flex;
-  gap: 0.25rem;
-  align-items: center;
-  min-height: 1.75rem;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--c2c-link-text);
-  font: inherit;
-  font-size: 0.875rem;
-  cursor: pointer;
-}
-
-.protection-area-more:hover,
-.protection-area-show:not(.button):hover {
-  text-decoration: underline;
-}
-
-.protection-area-more:focus-visible,
-.protection-area-show:focus-visible {
-  outline: 2px solid var(--c2c-primary);
-  outline-offset: 2px;
-}
-
 .protection-area-no-track,
-.protection-area-hint,
-.protection-area-source {
+.protection-area-hint {
   font-size: 0.875rem;
 }
 
@@ -540,10 +469,5 @@ details.protection-area[open] > summary.protection-area-header {
   margin: 0.375rem 0;
   font-size: 0.875rem;
   font-style: italic;
-}
-
-.protection-area-description {
-  margin: 0.375rem 0;
-  overflow-wrap: anywhere; /* the address of a decree, longer than the line of a phone */
 }
 </style>

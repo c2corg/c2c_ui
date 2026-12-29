@@ -20,7 +20,7 @@ const area = (overrides: Partial<CrossedArea> = {}): CrossedArea => ({
   ...overrides,
 });
 
-const mountNotice = (areas: CrossedArea[], props: Record<string, unknown> = {}, isMobile = false) =>
+const mountNotice = (areas: CrossedArea[], props: Record<string, unknown> = {}) =>
   mount(ProtectionAreasNotice, {
     props: { areas, ...props },
     global: {
@@ -35,11 +35,14 @@ const mountNotice = (areas: CrossedArea[], props: Record<string, unknown> = {}, 
             hasSinglePeriod: () => true,
           },
           $language: { current: 'en' },
-          $screen: { isMobile },
         } as never,
       },
     },
   });
+
+// the names of the areas, in the order of the notice
+const names = (wrapper: ReturnType<typeof mountNotice>) =>
+  wrapper.findAll('.protection-area-name').map((name) => name.find('strong').text());
 
 describe('ProtectionAreasNotice', () => {
   it("shows the text of Biodiv'Sports and its link at once, without our advice, which says the same", () => {
@@ -49,7 +52,7 @@ describe('ProtectionAreasNotice', () => {
       'Pour ne pas le déranger : restez sur les traces.',
     ]);
     // advice, not a law: no rules and a species area
-    expect(wrapper.find('.protection-area-status').text()).toBe('Area agreed with the local stakeholders');
+    expect(wrapper.find('.protection-area-status').text()).toBe('No legal obligation, but precautions for wildlife');
     expect(wrapper.find('.protection-area-source').text().replace(/\s+/g, ' ')).toBe(
       'Grouse and ptarmigan · Official information'
     );
@@ -76,7 +79,7 @@ describe('ProtectionAreasNotice', () => {
     expect(reserve([]).exists()).toBe(false);
     expect(reserve([{ code: 'DOGS-LEASH', name: 'Chiens en laisse' }]).exists()).toBe(true);
 
-    // a line that the user unfolds: whole at once
+    // areas that the user unfolds: whole at once
     const lines = mountNotice([area({ description }), area({ id: 2, title: 'Aigle royal' })]);
     expect(lines.findAll('.protection-area-description')[1]!.text()).toMatch(/fin\.$/);
     expect(lines.find('.protection-area-more').exists()).toBe(false);
@@ -130,30 +133,39 @@ describe('ProtectionAreasNotice', () => {
     expect(rules[1]!.find('.is-fallback').exists()).toBe(true);
   });
 
-  it('counts several areas, then shows a line each, those in force first, the only one set by law unfolded', () => {
+  it('counts several areas, then shows a line for each set by law, the only one unfolded, and one line for the others', () => {
     const leash = { code: 'DOGS-LEASH', name: 'Chiens en laisse', pictogram: 'https://x/DOGS-LEASH.svg' };
     const fire = { code: 'FIRE-FORBIDDEN', name: 'Feu interdit', pictogram: 'https://x/FIRE.svg' };
     const summer = Array.from({ length: 12 }, (_, month) => month === (new Date().getMonth() + 6) % 12);
+    const reserve = area({ id: 2, title: 'Réserve', kind: 'nature-reserve', rules: [leash, fire], period: null });
     const wrapper = mountNotice([
       area({ id: 1, title: 'Hors saison', period: summer }),
-      area({ id: 2, title: 'Réserve', kind: 'nature-reserve', rules: [leash, fire], period: null }),
+      reserve,
       area({ id: 3, title: 'En vigueur', rules: [], period: Array(12).fill(true) }),
     ]);
     expect(wrapper.find('p').text()).toBe('3 areas concerned by this route: 3 crossed');
-    // one line each: in force this month, then set by law, then the others
-    const lines = wrapper.findAll('details.protection-area');
-    expect(lines.map((line) => line.find('summary strong').text())).toEqual(['En vigueur', 'Réserve', 'Hors saison']);
-    expect(lines.map((line) => line.attributes('open') !== undefined)).toEqual([false, true, false]);
+    const lines = wrapper.findAll('details');
+    expect(lines).toHaveLength(2);
+    expect(lines.map((line) => line.attributes('open') !== undefined)).toEqual([true, false]);
+    expect(names(wrapper)).toEqual(['Réserve', 'En vigueur', 'Hors saison']);
+    // its signs under its name, then with their meaning, before the text
+    expect(lines[0]!.findAll('summary .protection-area-signs img')).toHaveLength(2);
+    expect(lines[0]!.findAll('.protection-area-rule img')).toHaveLength(2);
+    expect(lines[0]!.find('.protection-area-rule-tip').exists()).toBe(true);
+    // the others: their names, then all about each, without a second fold
+    expect(lines[1]!.find('summary').text().replace(/\s+/g, ' ')).toBe('2 sensitive areas: En vigueur, Hors saison');
+    expect(lines[1]!.findAll('details')).toHaveLength(0);
+    expect(lines[1]!.findAll('.protection-area-status')).toHaveLength(1);
+    expect(lines[1]!.findAll('.protection-area-description').length).toBeGreaterThan(2);
+    // a single one keeps its line
+    const alone = mountNotice([area({ id: 1, title: 'Seule' }), reserve]);
+    expect(alone.find('.protection-area-group').exists()).toBe(false);
+    expect(alone.findAll('details')).toHaveLength(2);
+    expect(names(alone)).toEqual(['Réserve', 'Seule']);
     // two set by law: too much to read
     const two = mountNotice([1, 2].map((id) => area({ id, title: `${id}`, kind: 'nature-reserve' })));
+    expect(two.findAll('details')).toHaveLength(2);
     expect(two.find('details[open]').exists()).toBe(false);
-    // its signs in small under its name, then in large with their meaning, before the text
-    expect(lines[1]!.findAll('summary .protection-area-mini-rules img')).toHaveLength(2);
-    expect(lines[1]!.find('summary + *').find('.protection-area-rule-tip').exists()).toBe(true);
-    expect(lines[1]!.findAll('.protection-area-rule img')).toHaveLength(2);
-    // a line unfolded shows it all: no second fold
-    expect(lines[0]!.find('details').exists()).toBe(false);
-    expect(lines[0]!.find('.protection-area-description').text()).toContain('Zone de tranquillité');
   });
 
   it('sums up the regulations of all the areas, each once, with where it applies', async () => {
@@ -199,10 +211,9 @@ describe('ProtectionAreasNotice', () => {
       area({ id: 3, title: 'Aigle royal' }),
     ]);
     expect(wrapper.find('p').text()).toBe('2 areas concerned by this route: 2 crossed');
-    const lines = wrapper.findAll('details.protection-area');
-    expect(lines.map((line) => line.find('summary strong').text())).toEqual(['Tétras-lyre - hiver', 'Aigle royal']);
+    expect(names(wrapper)).toEqual(['Tétras-lyre - hiver', 'Aigle royal']);
     // the description of the polygon that has one
-    expect(lines[0]!.find('.protection-area-description').text()).toContain('Zone de tranquillité');
+    expect(wrapper.find('.protection-area-description').text()).toContain('Zone de tranquillité');
   });
 
   it('puts the signs that matter most to the practice first', () => {
@@ -243,11 +254,11 @@ describe('ProtectionAreasNotice', () => {
       { documentType: 'o' }
     );
     expect(wrapper.find('p').text()).toBe('4 areas concerned by this outing: 2 crossed, 1 very close, and 1 close');
-    const lines = wrapper.findAll('details.protection-area');
+    const lines = wrapper.findAll('.protection-area-name');
     const relation = '.protection-area-relation';
     expect(
       lines.map((line) => [
-        line.find('summary strong').text(),
+        line.find('strong').text(),
         line.find(relation).exists() ? line.find(relation).text() : null,
       ])
     ).toEqual([
@@ -263,7 +274,7 @@ describe('ProtectionAreasNotice', () => {
     const at = (id: number, position: number, crossed: number) =>
       area({ id, title: `${id}`, position, crossed, distance: crossed ? 0 : 60 });
     const wrapper = mountNotice([at(1, 30.5, 500), at(2, 4, 0), at(3, 12, 500)], { documentType: 'o' });
-    expect(wrapper.findAll('details').map((line) => line.find('summary strong').text())).toEqual(['2', '3', '1']);
+    expect(names(wrapper)).toEqual(['2', '3', '1']);
   });
 
   it('unfolds the only area when it is less than 20 m away, not farther', () => {
@@ -287,12 +298,12 @@ describe('ProtectionAreasNotice', () => {
   it('puts first the areas in force in the months of the outing, not in the current one', () => {
     const only = (...on: number[]) => Array.from({ length: 12 }, (_, month) => on.includes(month));
     const first = (dates: Record<string, string>, period: boolean[]) =>
-      mountNotice([area({ id: 1, title: 'other', period: only(5) }), area({ id: 2, title: 'tested', period })], {
-        documentType: 'o',
-        ...dates,
-      })
-        .find('summary strong')
-        .text();
+      names(
+        mountNotice([area({ id: 1, title: 'other', period: only(5) }), area({ id: 2, title: 'tested', period })], {
+          documentType: 'o',
+          ...dates,
+        })
+      )[0];
     expect(first({ dateStart: '2020-08-01', dateEnd: '2020-08-01' }, only(7))).toBe('tested');
     expect(first({ dateStart: '2020-08-01', dateEnd: '2020-08-01' }, only(6, 8))).toBe('other');
     // over the new year
@@ -324,12 +335,11 @@ describe('ProtectionAreasNotice', () => {
     expect(wrapper.emitted('show-on-map')).toEqual([[[1, 2]]]);
   });
 
-  it('has only the icon of the link to the map on a phone, in a button', () => {
-    const link = (isMobile: boolean) => mountNotice([area()], {}, isMobile).find('.protection-area-show');
-    expect(link(false).text()).toBe('Show on the map');
-    expect(link(true).text()).toBe('');
-    expect(link(true).classes()).toContain('button');
-    expect(link(true).attributes('aria-label')).toBe('Show on the map');
+  it('names the button to the map, which has only an icon', () => {
+    const button = mountNotice([area()]).find('.protection-area-show');
+    expect(button.text()).toBe('');
+    expect(button.attributes('title')).toBe('Show on the map');
+    expect(button.attributes('aria-label')).toBe('Show on the map');
   });
 
   it('speaks of the document: an outing crosses the areas, an image or an incident is in them', () => {

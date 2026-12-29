@@ -3134,6 +3134,23 @@ describe('C2cMap', () => {
       expect(camera.center[0]).toBeCloseTo(6.8);
       expect(shown()).toHaveLength(1);
 
+      // too small to be seen: closer, until it takes a third of the view
+      map.setZoom(8);
+      vm.showProtectionAreas([1]);
+      expect((map.cameras.at(-1) as { zoom: number }).zoom).toBeCloseTo(12 - Math.log2(3));
+      // a tiny one: not that close, and never farther
+      const fit = vi.spyOn(map, 'cameraForBounds').mockReturnValue({ center: [6.8, 45.9], zoom: 20 });
+      vm.showProtectionAreas([1]);
+      expect((map.cameras.at(-1) as { zoom: number }).zoom).toBe(15);
+      // as the map is turned
+      expect(fit).toHaveBeenCalledWith(expect.anything(), { bearing: map.getBearing() });
+      await moveTo(map, viewAround(6.8, 45.9, 3000));
+      map.setZoom(16);
+      const closest = map.cameras.length;
+      vm.showProtectionAreas([1]);
+      expect(map.cameras).toHaveLength(closest);
+      fit.mockRestore();
+
       vi.mocked(respecterCestProtegerService.identify).mockResolvedValue({ data: { results: [] } } as never);
       map.rendered = [];
       map.fire('click', { point: { x: 10, y: 10 }, lngLat: { lng: 7, lat: 46 }, originalEvent: {} });
