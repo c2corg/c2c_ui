@@ -16,6 +16,8 @@ import { saveImageOnly } from '@/js/image-title';
 import type { Image } from '@/js/image-urls';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
+// the first photos of the outing only: more are too many to choose from, and to read
+const PHOTOS_MAX = 20;
 // the photos read at the same time
 const READ_AT_ONCE = 4;
 
@@ -30,7 +32,9 @@ export function useRoutePhotoQuestion(outing: Outing) {
   const { routeId, isAuthor, allowed, wasAskedHere, rememberAsked, rememberAnswered } = question;
 
   const listed = computed(() =>
-    ((outing.associations?.images ?? []) as Photo[]).filter((photo) => photo.image_type !== 'copyright')
+    ((outing.associations?.images ?? []) as Photo[])
+      .filter((photo) => photo.image_type !== 'copyright')
+      .slice(0, PHOTOS_MAX)
   );
   // only the photos of the author. The outing does not tell who added each one: with a single participant they are
   // theirs, else each photo is read

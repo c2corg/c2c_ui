@@ -156,6 +156,17 @@ describe('the question on the photo of the route', () => {
     expect(photoAsked()).toBeUndefined();
   });
 
+  it('proposes, and reads, the first 20 photos at most', async () => {
+    const images = Array.from({ length: 25 }, (_, i) => listed(100 + i));
+    expect((await open(outing({}, images))).findAll('.photo')).toHaveLength(20);
+    expect(api.image.get).not.toHaveBeenCalled();
+
+    const users = [{ document_id: 7 }, { document_id: 8 }];
+    const wrapper = await open(outing({ associations: { routes: [{ document_id: 1 }], users, images } }));
+    expect(wrapper.findAll('.photo')).toHaveLength(20);
+    expect(api.image.get).toHaveBeenCalledTimes(20);
+  });
+
   it('reads no photo when the author is alone', async () => {
     expect(await isAsked()).toBe(true);
     expect(api.image.get).not.toHaveBeenCalled();
