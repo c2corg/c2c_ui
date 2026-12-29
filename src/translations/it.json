@@ -538,6 +538,8 @@
     "Avalanche danger and snow by region": "Pericolo valanghe e neve per regione",
     "Avalanche risk": "Rischio valanghe",
     "Avalanche risk evaluation tool:": "Strumento di valutazione del rischio valanghe:",
+    "Avalanche risk on the day of the outing": "Rischio valanghe nel giorno della gita",
+    "Avalanche risk on the first day of the outing": "Rischio valanghe nel primo giorno della gita",
     "Average slope (degrees)": "Pendenza media (gradi)",
     "Back": "Indietro",
     "Back to code": "Tornare al codice",
@@ -1211,6 +1213,7 @@
     "Is the cloud base lifting? Go and see.": "Le nuvole si alzano? Vai a vedere.",
     "Issue report": "Segnalare un problema",
     "It comes back with its history, associations and comments, as it was when deleted. The links to documents deleted since are not restored.": "Torna con la sua cronologia, le associazioni e i commenti, com'era al momento dell'eliminazione. I collegamenti ai documenti eliminati nel frattempo non vengono ripristinati.",
+    "It does not describe the current risk.": "Non descrive il rischio attuale.",
     "It has already been used, has expired, or was replaced by a more recent request: only the link of the last email sent works.": "Il link è già stato utilizzato, è scaduto o è stato sostituito da una richiesta più recente: funziona solo il link dell’ultima e-mail inviata.",
     "It is saved with the climbing site. Several usual starts? Add them too.": "Viene salvato con il sito di arrampicata. Più partenze abituali? Aggiungi anche quelle.",
     "It is saved with the hut. Several usual starts? Add them too.": "Viene salvato con il rifugio. Più partenze abituali? Aggiungi anche quelle.",
@@ -1732,6 +1735,7 @@
     "Password too short": {
       "API message": "La password è troppo corta"
     },
+    "Past bulletin: %{date}": "Bollettino passato: %{date}",
     "Past days": "Giorni passati",
     "Path": "Sentiero",
     "Pause": {
@@ -2022,6 +2026,7 @@
     "See the activity of this contributor in your feed": "Vedere tutte le attività di questo utente nella tua sezione Notizie",
     "See the analysis of the submitted stories": "Vedere l'analisi delle storie presentate",
     "See the introduction again": "Rivedi l'introduzione",
+    "See the latest bulletin": "Vedi l’ultimo bollettino",
     "See the latest version": "Vedere l'ultima versione",
     "See the suggestions": "Vedi i suggerimenti",
     "See the surroundings with the camera": "Guarda i dintorni con la fotocamera",
