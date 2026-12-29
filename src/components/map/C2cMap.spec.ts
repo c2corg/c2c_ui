@@ -561,8 +561,13 @@ describe('C2cMap', () => {
       await flushPromises();
       expect((map.data['user-tracks'] as FeatureCollection).features[0].properties!.highlighted).toBe(false);
 
-      (wrapper.vm as unknown as { fitLonLat(extent: number[]): void }).fitLonLat([6.8, 45.9, 6.81, 45.91]);
+      const exposed = wrapper.vm as unknown as { fitLonLat(extent: number[], padding?: object): void };
+      exposed.fitLonLat([6.8, 45.9, 6.81, 45.91]);
       expect(map.cameras.at(-1)).toMatchObject({ bounds: [6.8, 45.9, 6.81, 45.91], padding: 40, maxZoom: 15 });
+      // a padding by side: room for the labels written right of their points
+      const padding = { top: 90, right: 110, bottom: 40, left: 60 };
+      exposed.fitLonLat([6.8, 45.9, 6.81, 45.91], padding);
+      expect(map.cameras.at(-1)).toMatchObject({ padding });
       wrapper.unmount();
     });
 

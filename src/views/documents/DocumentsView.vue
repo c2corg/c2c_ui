@@ -324,7 +324,8 @@ async function fitToJourney() {
     return;
   }
   await nextTick();
-  mapInstance.value?.fitLonLat(extent);
+  // clear of the controls at the top left; the times are written right of their points
+  mapInstance.value?.fitLonLat(extent, { top: 90, right: 110, bottom: 40, left: 60 });
 }
 // a journey found: shown at once on the map beside the list
 watch(shownCheck, (check) => {

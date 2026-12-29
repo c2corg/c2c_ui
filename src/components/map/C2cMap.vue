@@ -439,6 +439,7 @@ import {
   type MapGeoJSONFeature,
   MapMouseEvent,
   Marker,
+  type PaddingOptions,
   type Point as Point2D,
   type RasterTileSource,
   ScaleControl,
@@ -2907,9 +2908,10 @@ function highlightOverlayTrack(type: string | null, documentId: number | null) {
 }
 
 /** The view fits this extent, in degrees ([west, south, east, north]) */
-function fitLonLat(extent: number[]) {
+// a padding by side keeps clear of the controls of the map, or leaves room for labels
+function fitLonLat(extent: number[], padding: number | PaddingOptions = 40) {
   if (!map || !isFiniteExtent(extent)) return;
-  fitBounds(extent as Extent, { padding: 40, maxZoom: 15 });
+  fitBounds(extent as Extent, { padding, maxZoom: 15 });
 }
 // what each overlay shows (as a heatmap or as its tracks), its request, and the request that runs
 const shownDensity: Partial<Record<DensityType, string>> = {};
