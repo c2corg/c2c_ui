@@ -118,10 +118,15 @@ describe('checkSteps', () => {
 
 describe('checkDocuments', () => {
   it('draws the lines, the address and the times where a line is taken', () => {
-    const documents = checkDocuments(check) as { document_id: string; type: string; properties: { name?: string } }[];
-    const named = documents.filter((document) => document.type !== 'r').map((document) => document.properties.name);
-    // the boarding of the outbound, its arrival, the boarding of the return, the departure from the address
-    expect(named).toEqual(['07:40 C', '08:27', '17:55 C', '07:30']);
+    type Drawn = { document_id: string; type: string; properties: { name?: string; alwaysLabel?: boolean } };
+    const documents = checkDocuments(check) as Drawn[];
+    const labels = documents
+      .filter((document) => document.properties.alwaysLabel)
+      .map(({ properties }) => properties.name);
+    // the boarding of the outbound; its arrival and the boarding of the return, at the same stop, in one label
+    expect(labels).toEqual(['07:40 C', '08:27 · 17:55 C']);
+    // the address: its icon, without a label over the one of the first stop
+    expect(documents.find((document) => document.type === 'start')?.properties.alwaysLabel).toBeUndefined();
     expect(documents.filter((document) => document.type === 'r')).toHaveLength(3);
   });
 

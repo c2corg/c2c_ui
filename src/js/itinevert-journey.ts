@@ -111,12 +111,16 @@ const point = (id: string, type: 'start' | 'p', [lon, lat]: number[], properties
   properties: { nonInteractive: true, ...properties },
 });
 
+/** A stop of a journey shown on the map, with its time (and the line taken there) */
+type Stop = { id: string; at: number[]; name: string };
+
 function journeyDocuments(journey: CheckedJourney, prefix: string, isReturn: boolean) {
-  const documents: Record<string, unknown>[] = [];
+  const lines: Record<string, unknown>[] = [];
+  const stops: Stop[] = [];
   const sections = (journey.sections ?? []).filter((section) => section.coordinates.length > 1);
   sections.forEach((section, index) => {
     const line = isLine(section);
-    documents.push({
+    lines.push({
       document_id: `${prefix}-section-${index}`,
       type: 'r',
       geometry: {
@@ -133,31 +137,43 @@ function journeyDocuments(journey: CheckedJourney, prefix: string, isReturn: boo
     });
     if (line) {
       // where the line is taken: its time, permanently on the map
-      documents.push(
-        point(`${prefix}-board-${index}`, 'p', section.coordinates[0], {
-          name: `${formatMinutes(section.departure)} ${lineLabel(section)}`,
-          alwaysLabel: true,
-          color: '#FFFFFF',
-          border_color: '#000000',
-          radius: 6,
-        })
-      );
+      stops.push({
+        id: `${prefix}-board-${index}`,
+        at: section.coordinates[0],
+        name: `${formatMinutes(section.departure)} ${lineLabel(section)}`,
+      });
     }
   });
   const last = sections[sections.length - 1];
   if (last && !isReturn) {
     // the arrival at the stop of the access
-    documents.push(
-      point(`${prefix}-end`, 'p', last.coordinates[last.coordinates.length - 1], {
-        name: formatMinutes(last.arrival),
-        alwaysLabel: true,
-        color: '#FFFFFF',
-        border_color: '#000000',
-        radius: 6,
-      })
-    );
+    stops.push({
+      id: `${prefix}-end`,
+      at: last.coordinates[last.coordinates.length - 1],
+      name: formatMinutes(last.arrival),
+    });
   }
-  return documents;
+  return { lines, stops };
+}
+
+// about 150 m: the labels of two stops closer than that would be written over each other
+const NEAR = 0.0015;
+
+/** The stops close to each other as one, their times in one label: the arrival and the departure of the return */
+function mergedStops(stops: Stop[]): Stop[] {
+  const merged: Stop[] = [];
+  for (const stop of stops) {
+    const near = merged.find(
+      ({ at: [lon, lat] }) =>
+        Math.abs(stop.at[0] - lon) * Math.cos((lat * Math.PI) / 180) < NEAR && Math.abs(stop.at[1] - lat) < NEAR
+    );
+    if (near) {
+      near.name = `${near.name} · ${stop.name}`;
+    } else {
+      merged.push({ ...stop });
+    }
+  }
+  return merged;
 }
 
 /** The journeys of a check as documents of the map: their lines, the address, the times where a line is taken */
@@ -165,12 +181,18 @@ export function checkDocuments(check: CheckAnswer | null): Record<string, unknow
   if (!check?.outbound?.sections?.length) {
     return [];
   }
+  const outbound = journeyDocuments(check.outbound, 'itinevert-outbound', false);
+  const back = check.return ? journeyDocuments(check.return, 'itinevert-return', true) : { lines: [], stops: [] };
+  const stops = mergedStops([...outbound.stops, ...back.stops]).map(({ id, at, name }) =>
+    point(id, 'p', at, { name, alwaysLabel: true, color: '#FFFFFF', border_color: '#000000', radius: 6 })
+  );
   return [
-    ...journeyDocuments(check.outbound, 'itinevert-outbound', false),
-    ...(check.return ? journeyDocuments(check.return, 'itinevert-return', true) : []),
+    ...outbound.lines,
+    ...back.lines,
+    ...stops,
+    // the address: its time is the one of the card, and a label there would cover the one of the first stop, near it
     point('itinevert-address', 'start', [check.lon, check.lat], {
       name: formatMinutes(check.outbound.departure),
-      alwaysLabel: true,
       color: '#4CAF50',
       radius: 12,
       image_url: start,
