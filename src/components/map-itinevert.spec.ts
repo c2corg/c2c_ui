@@ -170,7 +170,7 @@ describe('BiodivInformation', () => {
     const wrapper = mountPeriod(months(0));
     expect(wrapper.find('.document-sheet.map-document-sheet').exists()).toBe(true);
     // its status: recommended without regulations
-    expect(wrapper.find('.area-header').text()).toBe('Agreed area');
+    expect(wrapper.find('.area-header').text()).toBe('Sensitive area');
   });
 
   describe('flying', () => {
@@ -186,7 +186,7 @@ describe('BiodivInformation', () => {
       const wrapper = mountArea({ title: 'Zone', kind: 'grouse' });
       expect(wrapper.find('.biodiv-kind').text()).toBe('Grouse and ptarmigan');
       // the area of a species: a recommendation, yellow
-      expect(wrapper.find('.area-header').text()).toBe('Agreed area');
+      expect(wrapper.find('.area-header').text()).toBe('Sensitive area');
       expect(wrapper.find('.biodiv-kind-color').attributes('style')).toContain('rgb(251, 201, 0)');
       // a reserve: a regulation, red
       const reserve = mountArea({ kind: 'nature-reserve', status: 'regulated' });
