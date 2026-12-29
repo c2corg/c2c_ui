@@ -98,8 +98,13 @@ export function useRouteAccessQuestion(outing: Outing) {
   const failed = ref(false);
   /** Whether the form of a new access is open: the question stays, whatever is told on another device meanwhile */
   const creating = ref(false);
+  // an access was created, and is not linked yet: the question stays too, to link it again
+  const unlinked = ref(false);
 
-  const shown = computed(() => linked.value || (route.value !== null && (allowed.value || creating.value)));
+  const isAuthor = () => user.id !== null && user.id === outing.author?.user_id;
+  const shown = computed(
+    () => linked.value || (route.value !== null && (allowed.value || creating.value || (unlinked.value && isAuthor())))
+  );
   const nearest = computed(() => access.value && nearestEnd(access.value, ends!));
 
   const remember = (on: number) =>
@@ -148,8 +153,6 @@ export function useRouteAccessQuestion(outing: Outing) {
     },
     { immediate: true }
   );
-
-  const isAuthor = () => user.id !== null && user.id === outing.author?.user_id;
 
   async function link() {
     // signed out, or in as someone else, while the access was being created: not in their name. The question comes back
@@ -200,12 +203,17 @@ export function useRouteAccessQuestion(outing: Outing) {
     linkCreated(created: C2cDocument, title: string) {
       choose(accessOf(created, title));
       creating.value = false;
+      unlinked.value = true;
       return link();
     },
     notNow() {
+      unlinked.value = false;
       remember(0);
       preferences.set(NOT_NOW, new Date().toISOString());
     },
-    neverAgain: () => preferences.set(OFF, true),
+    neverAgain() {
+      unlinked.value = false;
+      preferences.set(OFF, true);
+    },
   };
 }

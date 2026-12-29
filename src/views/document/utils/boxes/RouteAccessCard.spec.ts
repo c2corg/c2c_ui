@@ -361,6 +361,19 @@ describe('an access to create', () => {
     expect(wrapper.text()).toContain('Access added');
   });
 
+  it('keeps the access to link again when the questions are turned off on another device meanwhile', async () => {
+    api.association.create.mockImplementation(() => refusal(new Error('down')));
+    const { wrapper, form } = await openForm();
+    useSyncedPreferencesStore().set('route_question.off', true);
+    form().vm.$emit('created', created);
+    await flushPromises();
+    expect(wrapper.find('.answer').text()).toContain('New car park');
+    expect(wrapper.find('.link').exists()).toBe(true);
+
+    await wrapper.find('.not-now').trigger('click');
+    expect(wrapper.find('.route-access-card').exists()).toBe(false);
+  });
+
   it('does not link the access created in the name of who signed in meanwhile', async () => {
     const { wrapper, form } = await openForm();
     user.id = 8;
