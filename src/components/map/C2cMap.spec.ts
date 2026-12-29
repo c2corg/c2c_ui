@@ -561,9 +561,14 @@ describe('C2cMap', () => {
       await flushPromises();
       expect((map.data['user-tracks'] as FeatureCollection).features[0].properties!.highlighted).toBe(false);
 
-      const exposed = wrapper.vm as unknown as { fitLonLat(extent: number[], padding?: object): void };
+      const exposed = wrapper.vm as unknown as {
+        fitLonLat(extent: number[], padding?: object): void;
+        isMovedByUser(): boolean;
+      };
       exposed.fitLonLat([6.8, 45.9, 6.81, 45.91]);
       expect(map.cameras.at(-1)).toMatchObject({ bounds: [6.8, 45.9, 6.81, 45.91], padding: 40, maxZoom: 15 });
+      // the view the page chose stays: not fitted on the documents again after a resize
+      expect(exposed.isMovedByUser()).toBe(true);
       // a padding by side: room for the labels written right of their points
       const padding = { top: 90, right: 110, bottom: 40, left: 60 };
       exposed.fitLonLat([6.8, 45.9, 6.81, 45.91], padding);

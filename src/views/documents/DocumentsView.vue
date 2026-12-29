@@ -317,16 +317,27 @@ const documentsShownOnMap = computed(() =>
   filteredWaypoints.value.concat(mapSearchDocuments.value, journeyDocuments.value)
 );
 
-/** The map fitted to the journey shown, once drawn */
+/** The map fitted to the journey shown, once drawn; the map loaded after (asked on a phone): once it is there */
+let journeyFitPending = false;
 async function fitToJourney() {
   const extent = checkExtent(shownCheck.value);
   if (!extent) {
     return;
   }
   await nextTick();
+  if (!mapInstance.value) {
+    journeyFitPending = true;
+    return;
+  }
+  journeyFitPending = false;
   // clear of the controls at the top left; the times are written right of their points
-  mapInstance.value?.fitLonLat(extent, { top: 90, right: 110, bottom: 40, left: 60 });
+  mapInstance.value.fitLonLat(extent, { top: 90, right: 170, bottom: 40, left: 60 });
 }
+watch(mapInstance, (instance) => {
+  if (instance && journeyFitPending) {
+    void fitToJourney();
+  }
+});
 // a journey found: shown at once on the map beside the list
 watch(shownCheck, (check) => {
   if (check && showMap.value) {

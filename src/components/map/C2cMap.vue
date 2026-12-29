@@ -2911,6 +2911,9 @@ function highlightOverlayTrack(type: string | null, documentId: number | null) {
 // a padding by side keeps clear of the controls of the map, or leaves room for labels
 function fitLonLat(extent: number[], padding: number | PaddingOptions = 40) {
   if (!map || !isFiniteExtent(extent)) return;
+  // the view the page chose: kept after a resize (the list hidden on a phone), and when results come (fitMapToDocuments)
+  userMoved = true;
+  fitOnFirstDocuments = false;
   fitBounds(extent as Extent, { padding, maxZoom: 15 });
 }
 // what each overlay shows (as a heatmap or as its tracks), its request, and the request that runs
