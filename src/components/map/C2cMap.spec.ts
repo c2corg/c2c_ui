@@ -2178,6 +2178,52 @@ describe('C2cMap', () => {
       }
     });
 
+    it('fits the extent a page asked while the map was hidden once it is shown, not its documents', async () => {
+      let resized: (width: number, height: number) => void = () => {};
+      const observer = globalThis.ResizeObserver;
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(
+            callback: (entries: { contentRect: { width: number; height: number }; target: Element }[]) => void
+          ) {
+            resized = (width, height) =>
+              callback([{ contentRect: { width, height }, target: document.createElement('div') }]);
+          }
+          observe() {}
+          disconnect() {}
+        }
+      );
+      vi.useFakeTimers();
+      try {
+        const { wrapper, map } = await mountMap({ documents: [route], showFilterControl: true }, '/routes');
+        const height = (value: number) =>
+          Object.defineProperty(map.getContainer(), 'clientHeight', { value, configurable: true });
+        height(600);
+        resized(600, 600);
+        // the list of a phone: the map hidden, and the documents of the page change (a journey added)
+        height(0);
+        resized(0, 0);
+        await wrapper.setProps({ documents: [route, { ...route, document_id: 2 }] });
+        await flushPromises();
+        const exposed = wrapper.vm as unknown as { fitLonLat(extent: number[], padding?: object): void };
+        const cameras = map.cameras.length;
+        exposed.fitLonLat([5.7, 45.05, 5.94, 45.19], { top: 90, right: 170, bottom: 40, left: 60 });
+        expect(map.cameras).toHaveLength(cameras);
+
+        // shown: on the extent asked, with its padding
+        height(600);
+        resized(390, 600);
+        vi.advanceTimersByTime(300);
+        await flushPromises();
+        expect(map.cameras.at(-1)).toMatchObject({ bounds: [5.7, 45.05, 5.94, 45.19], padding: { right: 170 } });
+        wrapper.unmount();
+      } finally {
+        vi.useRealTimers();
+        vi.stubGlobal('ResizeObserver', observer);
+      }
+    });
+
     it('keeps the view when the same documents come again, in another array', async () => {
       const wait = () => new Promise((resolve) => setTimeout(resolve, 100));
       const { wrapper, map } = await mountMap({ documents: [route], showFilterControl: true }, '/routes');
