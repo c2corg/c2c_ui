@@ -617,6 +617,21 @@ describe('C2cMap', () => {
     });
   });
 
+  it('names the points of a journey always, as on the signs of a line', async () => {
+    const board = {
+      document_id: 'itinevert-outbound-board-1',
+      type: 'p',
+      // with an elevation and a time, as the points of a track
+      geometry: { geom: JSON.stringify({ type: 'Point', coordinates: [...fromLonLat([5.715, 45.191]), 0, 0] }) },
+      properties: { name: '07:01 T75', alwaysLabel: true, nonInteractive: true, color: '#FFFFFF' },
+    };
+    await mountMap({ documents: [route, board] });
+    const labels = state.markers.filter((marker) => marker.added && !marker.removed);
+    expect(labels.map((m) => m.element?.textContent)).toEqual(['07:01 T75']);
+    // MapLibre refuses a position of 4 numbers: the label would not be drawn
+    expect(labels[0].lngLat).toHaveLength(2);
+  });
+
   it('highlights a stop with its name, then not', async () => {
     const stop = { document_id: 4, type: 's', stoparea_name: 'Gare', geometry: { geom: point(6.8, 45.9) } };
     const { wrapper, map } = await mountMap({ documents: [route, stop] });

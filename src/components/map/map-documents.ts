@@ -527,8 +527,11 @@ export const toGeoJson = (feature: DocumentFeature, style: Style, highlight = fa
 /** Where the label of a feature goes: the point, the middle of the (first) line, the middle of the polygon */
 export function labelAnchor(geometry: Geometry): [number, number] {
   switch (geometry.type) {
-    case 'Point':
-      return geometry.coordinates as [number, number];
+    case 'Point': {
+      // a point can have an elevation and a time too: a marker takes the longitude and the latitude only
+      const [lon, lat] = geometry.coordinates;
+      return [lon, lat];
+    }
     case 'LineString':
     case 'MultiLineString': {
       const line = geometry.type === 'LineString' ? geometry.coordinates : geometry.coordinates[0];

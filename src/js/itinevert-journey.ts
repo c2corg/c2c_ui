@@ -103,10 +103,11 @@ export function checkSteps(check: CheckAnswer) {
 // the documents of the map (map-documents.ts) are in Web Mercator, with an elevation and a time
 const mercator = ([lon, lat]: number[]) => [...fromLonLat([lon, lat]), 0, 0];
 
+// a point as the ones of the documents: without the elevation and the time of a track
 const point = (id: string, type: 'start' | 'p', [lon, lat]: number[], properties: Record<string, unknown>) => ({
   document_id: id,
   type,
-  geometry: { version: 1, geom: JSON.stringify({ type: 'Point', coordinates: mercator([lon, lat]) }) },
+  geometry: { version: 1, geom: JSON.stringify({ type: 'Point', coordinates: fromLonLat([lon, lat]) }) },
   properties: { nonInteractive: true, ...properties },
 });
 
