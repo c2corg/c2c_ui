@@ -73,7 +73,7 @@
               class="button is-primary link"
               :class="{ 'is-loading': linking }"
               :disabled="linking"
-              @click="link"
+              @click="onLink"
             >
               {{ $gettext('Yes, link it') }}
             </button>
@@ -217,6 +217,12 @@ const reason = computed(() => {
 const choosing = ref(false);
 const notAnAccess = ref(false);
 const others = computed(() => accesses.value.filter((one) => one.document_id !== access.value?.document_id));
+
+// the other choices close: none can be made on an access while another one is being linked
+function onLink() {
+  choosing.value = false;
+  void link();
+}
 
 function pick(other: Access) {
   choosing.value = false;

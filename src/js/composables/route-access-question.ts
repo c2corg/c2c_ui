@@ -153,6 +153,7 @@ export function useRouteAccessQuestion(outing: Outing) {
     if (linking.value) {
       return;
     }
+    const author = user.id;
     linking.value = true;
     failed.value = false;
     try {
@@ -168,7 +169,8 @@ export function useRouteAccessQuestion(outing: Outing) {
     } finally {
       linking.value = false;
     }
-    if (linked.value) {
+    // signed out meanwhile: the preferences are those of the visitors, or of another account
+    if (linked.value && user.id === author) {
       remember(0);
     }
   }

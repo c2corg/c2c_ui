@@ -208,6 +208,32 @@ describe('the answers', () => {
     expect(wrapper.text()).toContain('Access added');
   });
 
+  it('closes the other choices while it links', async () => {
+    let done!: (value: unknown) => void;
+    api.association.create.mockImplementation(() => new ApiData(new Promise((resolve) => (done = resolve)) as never));
+    const wrapper = await open();
+    await wrapper.find('.other-access').trigger('click');
+    await wrapper.find('.link').trigger('click');
+
+    expect(wrapper.find('.others').exists()).toBe(false);
+    expect(wrapper.find('.other-access').attributes('disabled')).toBeDefined();
+    done({ data: {} });
+    await flushPromises();
+    expect(wrapper.text()).toContain('Access added');
+  });
+
+  it('remembers the answer for its author only, not for who signed in meanwhile', async () => {
+    let done!: (value: unknown) => void;
+    api.association.create.mockImplementation(() => new ApiData(new Promise((resolve) => (done = resolve)) as never));
+    const wrapper = await open();
+    const asked = () => useSyncedPreferencesStore().get('route_question.asked');
+    await wrapper.find('.link').trigger('click');
+    user.id = 8;
+    done({ data: {} });
+    await flushPromises();
+    expect(asked()).toEqual([[1, 12]]);
+  });
+
   it('keeps the question when the link fails', async () => {
     api.association.create.mockImplementation(() => refusal(new Error('down')));
     const wrapper = await open();
