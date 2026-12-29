@@ -375,6 +375,10 @@ function setGeometryPoint([lon, lat]: [number, number]) {
 }
 
 onMounted(() => {
+  // no track to give
+  if (!props.geomDetailEditable) {
+    return;
+  }
   trackingService.getStatus($user.id!).then(
     ({ data }) => {
       if (Object.values(data).includes('configured')) {
