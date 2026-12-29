@@ -35,6 +35,15 @@ describe('InputAddress', () => {
     getPropositions.mockReset();
   });
 
+  it('shows an address given after it is shown', async () => {
+    const wrapper = mountInput();
+    await wrapper.setProps({
+      defaultAddress: { address: 'The address of my search', geometry: { coordinates: [5.7, 45.2] } },
+    });
+
+    expect((wrapper.find('input').element as HTMLInputElement).value).toBe('The address of my search');
+  });
+
   it('proposes the favourite places, then the recent ones, on focus', async () => {
     rememberPlace(grenoble);
     rememberPlace(voiron);

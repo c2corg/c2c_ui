@@ -136,6 +136,10 @@ const { $gettext, $language, $user } = useGlobalProperties();
 
 /** Format address proposition rendered by Photon */
 function formatProposition(proposition: Proposition) {
+  // already formatted: an address chosen before, or given by the page (the address of an Itinévert search)
+  if (proposition.address) {
+    return proposition.address;
+  }
   const properties = proposition.properties || {};
   const coords = proposition.geometry?.coordinates;
   if (Object.keys(properties).length === 0) {
@@ -218,6 +222,16 @@ function notifyParent() {
 }
 
 watch(() => localData.selectedAddress, notifyParent);
+
+// an address given after the field is shown (the trip planner of a route, prefilled from a search): shown in the field
+watch(
+  () => props.defaultAddress,
+  (address) => {
+    if (address && !focused.value) {
+      localData.address = formatProposition(address as Proposition);
+    }
+  }
+);
 
 /**
  * Build a feature with point geom being lon lat
