@@ -1,5 +1,5 @@
 <template>
-  <div ref="root" class="columns" v-infinite-scroll="{ load, disabled: loading, distance: 500 }">
+  <div ref="root" class="columns" v-infinite-scroll="{ load, disabled: loading || !started, distance: 500 }">
     <!-- first load: grey cards the shape of a feed card, instead of an empty page for seconds on a slow network -->
     <p v-if="showSkeleton" class="is-sr-only" role="status">{{ $gettext('Loading...') }}</p>
     <div v-for="(column, i) of columns" :key="i" :class="'column ' + cssColumnsClass">
@@ -16,8 +16,10 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import type * as z from 'zod/mini';
+
+import { feedHistoryEntry, isCurrentEntry, saveFeed, takeFeed } from './feed-history';
 
 import FeedCard from '@/components/cards/FeedCard.vue';
 import SkeletonCard from '@/components/cards/SkeletonCard.vue';
@@ -49,12 +51,19 @@ const props = defineProps({
 });
 
 const route = useRoute();
-const { $language } = useGlobalProperties();
+const router = useRouter();
+const { $language, $user } = useGlobalProperties();
 
 const promise = ref<{ loading?: boolean } | null>(null);
 let feedItems: FeedItem[] = [];
 let paginationToken: string | undefined;
 let endOfFeed = false;
+// nothing to load before the feed is mounted: it may be one the back button returns to
+const started = ref(false);
+let historyEntry = '';
+let shownFeed = '';
+// of the feed in the window, just before the page is left
+let top = 0;
 const columns = ref<Column[]>([]);
 const cssColumnsClass = ref<string | null>(null);
 const root = useTemplateRef<HTMLElement>('root');
@@ -193,10 +202,13 @@ function load() {
   }
 }
 
-// the feed a request is for
-const feedOf = () => `${props.type} ${route.fullPath}`;
+// the feed a request is for: the personal one is the account's
+const feedOf = () =>
+  [props.type, props.type === 'personal' ? $user.id : '', route.fullPath, $language.current].join(' ');
 
 function initialize() {
+  historyEntry = feedHistoryEntry();
+  shownFeed = feedOf();
   paginationToken = undefined;
   endOfFeed = false;
   feedItems = [];
@@ -206,20 +218,78 @@ function initialize() {
   load();
 }
 
-watch([() => route.fullPath, () => props.type], initialize);
+// back on the page: the feed as it was left, at the same place
+function restore() {
+  const entry = feedHistoryEntry();
+  const snapshot = takeFeed<FeedItem>(entry, feedOf());
+  if (!snapshot?.items.length) {
+    return false;
+  }
+  historyEntry = entry;
+  shownFeed = snapshot.feed;
+  ({ items: feedItems, paginationToken, endOfFeed } = snapshot);
+  initializeColumns();
+
+  // the router scrolls to the saved position, but what is above the feed may not be there yet (the announcement of the
+  // home page): the feed itself is put back in place, and the browser holds it when the rest comes. Safari may not
+  // (no scroll anchoring): the saved position is then right once all is there
+  if (window.CSS?.supports?.('overflow-anchor', 'auto')) {
+    requestAnimationFrame(() => {
+      if (root.value) {
+        window.scrollBy({ top: root.value.getBoundingClientRect().top - snapshot.top, behavior: 'instant' });
+      }
+    });
+  }
+  return true;
+}
+
+// the page is left: nothing to keep when the feed goes without a navigation (the dashboard of the home page)
+function save() {
+  if (isCurrentEntry(historyEntry)) {
+    return;
+  }
+  saveFeed(historyEntry, {
+    feed: shownFeed,
+    // a copy: a page still loading must not be added without its token
+    items: [...feedItems],
+    paginationToken,
+    endOfFeed,
+    top,
+  });
+}
+
+function restoreOrInitialize() {
+  if (!restore()) {
+    initialize();
+  }
+}
+
+// another feed, or another history entry of the page
+watch(feedOf, () => {
+  save();
+  restoreOrInitialize();
+});
 // the latest items, from the start
 usePullRefresh(() => {
   initialize();
   return promise.value;
 });
 
+// not when unmounted: what is above the feed has already changed for the next page (the ad of the top)
+const removeNavigationGuard = router.beforeResolve(() => {
+  top = root.value?.getBoundingClientRect().top ?? 0;
+});
+
 onMounted(() => {
   window.addEventListener('resize', initializeColumns);
-  initialize();
+  restoreOrInitialize();
+  started.value = true;
 });
 
 onBeforeUnmount(() => {
+  removeNavigationGuard();
   window.removeEventListener('resize', initializeColumns);
+  save();
 });
 </script>
 
