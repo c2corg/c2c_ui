@@ -5,6 +5,7 @@
 // Asked during the day after the creation, wherever the outing was published from (the form, a draft of the device), for
 // an outing with a track and a single route: with several, nothing tells whose access it is. Once per route, not during
 // the week after a "Not now", and never after "Do not ask me again" (kept on the account).
+// Never for a route that a moderator told needs no access.
 
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
 
@@ -131,6 +132,10 @@ export function useRouteAccessQuestion(outing: Outing) {
       waypoints: waypoints.map((waypoint) => waypoint.document_id!).slice(0, WAYPOINTS_MAX),
       route: routeId!,
     });
+    // a moderator told it needs none
+    if (suggestions.dismissed) {
+      return;
+    }
     const near = suggestions.accesses.filter((found) => (nearestEnd(found, ends!)?.meters ?? Infinity) <= NEAR_METERS);
     if (left || !allowed.value) {
       return;

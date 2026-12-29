@@ -800,7 +800,11 @@ export const missingAccessesPage = z.object({
 });
 
 // GET /documents/access-suggestions: the accesses suggested for a document being edited (signed-in users)
-export const accessSuggestions = z.object({ accesses: z.array(suggestedAccess) });
+export const accessSuggestions = z.object({
+  accesses: z.array(suggestedAccess),
+  // a moderator told that the route needs no access (missing from an older API)
+  dismissed: z.optional(z.boolean()),
+});
 
 // GET /images/orphans: the images linked to no document, the last created first (moderators)
 export const ORPHAN_IMAGE_TYPES = ['collaborative', 'personal', 'copyright'] as const;
