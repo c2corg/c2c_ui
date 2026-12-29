@@ -71,6 +71,30 @@ export const splitLines = (value: unknown) =>
     .map((line) => line.trim())
     .filter(Boolean);
 
+const ARROW = /\s*(?:<=>|<->|<>|=>|->|[→⇒↔⇔])\s*|\s+>\s+/;
+
+/**
+ * Where a line goes, from the name OpenStreetMap gives it: "Bus Y02 : Annemasse → Sixt" as "Annemasse ↔ Sixt", its
+ * number being shown beside. The ends only of a line that names many stops.
+ */
+export function lineTitle({ name = '', ref = '', rels = '' }: { name?: string; ref?: string; rels?: string }): string {
+  const compact = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  const [, prefix, rest] = name.match(/^([^:]{1,30}?)\s*:\s*(.+)$/) ?? [];
+  const numbered =
+    prefix && ((ref && compact(prefix).includes(compact(ref))) || /^(bus|ligne|line|tram|car)\b/i.test(prefix));
+  const places = (numbered ? rest : name).split(ARROW).filter(Boolean);
+  if (places.length < 2) return places[0] ?? '';
+  const shown = places.length > 3 ? [places[0], places.at(-1)!] : places;
+  // a relation per direction; a loop only has one
+  return shown.join(splitLines(rels).length > 1 && places[0] !== places.at(-1) ? ' ↔ ' : ' → ');
+}
+
+/** "Gare Routière (Annemasse)", as Navitia writes the stops: the stop, and its town. */
+export function splitTown(label: string | null | undefined): { name: string; town: string | null } {
+  const [, name, town] = label?.match(/^(.+?)\s*\(([^()]+)\)$/) ?? [];
+  return town ? { name, town } : { name: label ?? '', town: null };
+}
+
 /** Link of a website tag, only if it is an http(s) address. */
 export function safeWebsite(value: unknown): string | null {
   try {
@@ -91,6 +115,69 @@ export function isoDate(date: Date) {
 export function addDays(day: string, days: number) {
   const [year, month, date] = day.split('-').map(Number);
   return isoDate(new Date(year, month - 1, date + days));
+}
+
+/** The Monday of the week of a YYYY-MM-DD day. */
+export function mondayOf(day: string) {
+  const [year, month, date] = day.split('-').map(Number);
+  return addDays(day, -((new Date(year, month - 1, date).getDay() + 6) % 7));
+}
+
+/** "October 26 – November 1" in the given language. */
+export function formatPeriod(first: string, last: string, language: string | undefined) {
+  const format = new Intl.DateTimeFormat(language?.replace('_', '-'), {
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'UTC',
+  });
+  // without the year that formatRange adds from a year to the next
+  return first === last
+    ? format.format(new Date(first))
+    : [first, last].map((day) => format.format(new Date(day))).join(' – ');
+}
+
+/** Days of the week (1 for Monday) as "Mon–Fri" or "Mon, Tue, Thu", in the given language; null for all of them. */
+export function formatWeekdays(days: number[], language: string | undefined): string | null {
+  if (days.length === 7) return null;
+  // the first of January 2024 is a Monday
+  const name = (day: number) => formatDay(`2024-01-0${day}`, language?.replace('_', '-'), { weekday: 'short' });
+  const runs: number[][] = [];
+  for (const day of days) {
+    const run = runs.at(-1);
+    if (run && run.at(-1) === day - 1) run.push(day);
+    else runs.push([day]);
+  }
+  return runs.flatMap((run) => (run.length > 2 ? [`${name(run[0])}–${name(run.at(-1)!)}`] : run.map(name))).join(', ');
+}
+
+type DayGroup<Item> = { key: string; days: number[]; items: Item[] };
+
+// the days that most of the week has first, then from Monday to Sunday
+const byDays = (a: { days: number[] }, b: { days: number[] }) => b.days.length - a.days.length || a.days[0] - b.days[0];
+
+/** Trips that run on the same days, together: the columns of the timetable of a line. */
+export function groupByDays<Item extends { days: number[] }>(items: Item[]): DayGroup<Item>[] {
+  const groups = new Map<string, DayGroup<Item>>();
+  for (const item of items) {
+    const key = item.days.join('');
+    const group = groups.get(key) ?? { key, days: item.days, items: [] };
+    group.items.push(item);
+    groups.set(key, group);
+  }
+  return [...groups.values()].sort(byDays);
+}
+
+/** Days with all the same departures, together, each day being in one group: what to read on a day at a stop. */
+export function sameTimesByDays<Item extends { days: number[] }>(items: Item[]): DayGroup<Item>[] {
+  const groups = new Map<string, DayGroup<Item>>();
+  for (const day of [1, 2, 3, 4, 5, 6, 7]) {
+    const indices = items.flatMap((item, index) => (item.days.includes(day) ? [index] : []));
+    if (!indices.length) continue;
+    const group = groups.get(indices.join()) ?? { key: String(day), days: [], items: indices.map((i) => items[i]) };
+    group.days.push(day);
+    groups.set(indices.join(), group);
+  }
+  return [...groups.values()].sort((a, b) => a.days[0] - b.days[0]);
 }
 
 /** "Monday, October 26" in the given language. */

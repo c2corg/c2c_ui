@@ -70,7 +70,9 @@ export type TransportFeature = {
   network?: string;
   operator?: string;
   colour?: string;
+  // its page on the site of its operator, and the site of its network
   website?: string;
+  network_website?: string;
   from?: string;
   to?: string;
   mode?: string;

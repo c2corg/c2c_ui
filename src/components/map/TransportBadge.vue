@@ -1,7 +1,7 @@
 <template>
-  <!-- the number of a line, with the icon of its mode, on its colour -->
+  <!-- the number of a line on its colour, with the icon of its mode where it is not said beside -->
   <span class="transport-badge" :style="{ backgroundColor: colour, color: textColour }">
-    <img :src="assetUrl('boxes', `${modeIcon(mode)}.svg`)" alt="" :style="{ filter: iconFilter }" />
+    <img v-if="mode" :src="assetUrl('boxes', `${modeIcon(mode)}.svg`)" alt="" :style="{ filter: iconFilter }" />
     <span v-if="label">{{ label }}</span>
   </span>
 </template>
@@ -14,7 +14,7 @@ import { modeIcon, readableTextColour } from '@/js/transport-utils';
 
 const props = defineProps<{
   label?: string;
-  /** Bus, tram, train... as OpenStreetMap writes them */
+  /** Bus, tram, train... as OpenStreetMap writes them; none: no icon */
   mode?: string;
   /** #rrggbb */
   colour: string;

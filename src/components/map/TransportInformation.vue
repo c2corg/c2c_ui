@@ -1,11 +1,19 @@
 <template>
   <!-- a public transport line or stop clicked on the map (transport-overlay.ts), in the sheet of the documents
-       (DocumentSheet.vue): what OpenStreetMap says of it, its planned timetable of a day, and the documents it leads to -->
+       (DocumentSheet.vue): what OpenStreetMap says of it, its planned timetable of a week, and the documents it leads to,
+       in sections as those of the panel of /map (MapPanelSection.vue) -->
   <document-sheet class="map-document-sheet transport-sheet" :title="title" @close="$emit('close')">
-    <template #icon><img :src="assetUrl('boxes', `${modeIcon(modes[0])}.svg`)" alt="" /></template>
+    <template #icon><span class="transport-mode" :style="{ maskImage: modeMask }" /></template>
     <template #subtitle>
-      <transport-badge v-if="isLine && feature.ref" :label="feature.ref" :mode="feature.mode" :colour="lineColour" />
-      <span>{{ modeLabel }}</span>
+      <transport-badge v-if="isLine && feature.ref" :label="feature.ref" :colour="lineColour" />
+      <span v-if="networks.length" class="transport-networks">
+        <template v-for="(network, index) of networks" :key="network.name">
+          <template v-if="index"> · </template>
+          <a v-if="network.url" :href="network.url" target="_blank" rel="noopener">{{ network.name }}</a>
+          <template v-else>{{ network.name }}</template>
+        </template>
+      </span>
+      <span v-else>{{ modeLabel }}</span>
     </template>
 
     <dl v-if="facts.length" class="transport-facts">
@@ -15,109 +23,73 @@
       </div>
     </dl>
 
-    <p v-if="!hasTimetable" class="transport-schedule transport-message">{{ unknownTimetable }}</p>
-    <section v-else class="transport-schedule">
-      <transport-day-navigation v-model="date" />
+    <div class="transport-sections">
+      <map-panel-section class="transport-schedule">
+        <template #title>
+          <span class="transport-schedule-title">{{ $gettext('Timetable') }}</span>
+          <transport-week-navigation v-if="hasTimetable" v-model="date" :period="period" />
+        </template>
 
-      <p v-if="loading" class="transport-message">{{ $gettext('Loading...') }}</p>
-      <p v-else-if="error" class="transport-message has-text-danger" role="alert">{{ error }}</p>
-      <template v-else-if="answer">
-        <p v-if="!answer.published" class="transport-message">{{ unknownTimetable }}</p>
-        <p v-else-if="!hasService" class="transport-message">
-          {{ $gettext('No service this day.') }}
-          <button v-if="answer.next_date" type="button" class="transport-next" @click="date = answer.next_date">
-            {{ $gettext('Next service:') }} {{ formatTimetableDay(answer.next_date, $language.current) }}
-          </button>
-          <span v-else-if="nextSearched">{{ $gettext('None in the next 30 days.') }}</span>
-          <button v-else type="button" class="transport-next" @click="load(true)">
-            {{ $gettext('Find the next day of service') }}
-          </button>
+        <p v-if="!hasTimetable" class="transport-message">{{ unknownTimetable }}</p>
+        <p v-else-if="loading" class="transport-message">{{ $gettext('Loading...') }}</p>
+        <p v-else-if="error" class="transport-message has-text-danger" role="alert">{{ error }}</p>
+        <template v-else-if="answer">
+          <p v-if="!answer.published" class="transport-message">{{ unknownTimetable }}</p>
+          <p v-else-if="!hasService" class="transport-message">
+            {{ $gettext('No service this week.') }}
+            <button v-if="answer.next_date" type="button" class="transport-next" @click="date = answer.next_date">
+              {{ $gettext('Next service:') }} {{ formatTimetableDay(answer.next_date, $language.current) }}
+            </button>
+            <span v-else-if="nextSearched">{{ $gettext('None in the next 30 days.') }}</span>
+            <button v-else type="button" class="transport-next" @click="load(true)">
+              {{ $gettext('Find the next day of service') }}
+            </button>
+          </p>
+          <template v-else>
+            <transport-day-filter
+              v-if="serviceDays.size > 1"
+              :model-value="shownDay"
+              :days="serviceDays"
+              @update:model-value="day = $event"
+            />
+            <transport-stop-table v-if="stopSchedule" :schedule="stopSchedule" :day="shownDay" />
+            <transport-line-table v-if="lineSchedule" :schedule="lineSchedule" :day="shownDay" />
+            <p v-if="hasOnDemand" class="transport-source">
+              <fa-icon icon="phone" />
+              {{ $gettext('On demand: usually to be booked beforehand, check with the operator.') }}
+            </p>
+            <p v-if="isCut" class="transport-source">
+              {{ $gettext('Too many departures: only the first days are shown.') }}
+            </p>
+          </template>
+        </template>
+
+        <p class="transport-links">
+          <a v-if="website" :href="website" target="_blank" rel="noopener">
+            {{ $gettext('Official timetable') }} <fa-icon icon="external-link-alt" />
+          </a>
+          <!-- eslint-disable-next-line vue/singleline-html-element-content-newline -->
+          <span>
+            {{ $gettext('Sources:') }}
+            <template v-if="hasTimetable"
+              ><a href="https://www.navitia.io" target="_blank" rel="noopener" :title="navitiaLine">Navitia</a>
+              {{ $gettext('(planned timetable)') }},
+            </template>
+            <a :href="openStreetMapUrl" target="_blank" rel="noopener">OpenStreetMap</a>
+          </span>
         </p>
+      </map-panel-section>
 
-        <div v-if="stopSchedule?.lines.length" class="transport-scroll">
-          <table class="transport-departures">
-            <thead>
-              <tr>
-                <th>{{ $gettext('Line', 'Public transport') }}</th>
-                <th>{{ $gettext('Direction', 'Public transport') }}</th>
-                <th>{{ $gettext('Departures') }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="(line, index) of stopSchedule.lines" :key="line.route_id ?? line.line_id ?? index">
-                <td>
-                  <transport-badge :label="line.code ?? ''" :mode="navitiaMode(line)" :colour="navitiaColour(line)" />
-                </td>
-                <td>{{ line.direction }}</td>
-                <td>
-                  <span
-                    v-for="(time, timeIndex) of line.departures"
-                    :key="timeIndex"
-                    class="transport-time"
-                    :class="{ 'is-on-demand': line.on_demand?.includes(time) }"
-                    :title="line.on_demand?.includes(time) ? $gettext('On demand') : undefined"
-                    >{{ time }}</span
-                  >
-                  <template v-if="!line.departures.length">–</template>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <div v-for="(direction, index) of lineSchedule?.directions" :key="index" class="transport-direction">
-          <h3 v-if="direction.direction">→ {{ direction.direction }}</h3>
-          <div v-if="direction.trips.length" class="transport-scroll">
-            <table class="transport-trips">
-              <thead v-if="direction.trips.some((trip) => trip.on_demand)">
-                <tr>
-                  <td></td>
-                  <td v-for="(trip, tripIndex) of direction.trips" :key="tripIndex">
-                    <small v-if="trip.on_demand">{{ $gettext('On demand') }}</small>
-                  </td>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="(stop, stopIndex) of direction.stops" :key="stopIndex">
-                  <th scope="row">{{ stop.name }}</th>
-                  <td v-for="(trip, tripIndex) of direction.trips" :key="tripIndex">{{ trip.times[stopIndex] }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <div v-for="section of sections" :key="section.type" class="transport-linked">
-          <h3>{{ section.title }}</h3>
-          <ul>
-            <li v-for="item of section.items" :key="item.document_id">
-              <router-link :to="{ name: section.type, params: { id: item.document_id } }">{{
-                item.title || `#${item.document_id}`
-              }}</router-link>
-              <small v-if="item.note"> · {{ item.note }}</small>
-            </li>
-          </ul>
-          <router-link v-if="section.all" :to="section.all" class="transport-all">{{ section.allLabel }}</router-link>
-        </div>
-
-        <p v-if="hasOnDemand" class="transport-source">
-          {{ $gettext('On-demand trips usually have to be booked beforehand: check with the operator.') }}
-        </p>
-        <p class="transport-source">
-          {{ $gettext('Planned timetable, from Navitia.') }}
-          <template v-if="navitiaLine">{{ navitiaLine }}</template>
-        </p>
-      </template>
-    </section>
-
-    <template v-if="website || openStreetMapUrl" #actions>
-      <a v-if="website" class="button" :href="website" target="_blank" rel="noopener">
-        {{ $gettext('Website') }} <fa-icon class="ml-2" icon="external-link-alt" />
-      </a>
-      <a v-if="openStreetMapUrl" class="button" :href="openStreetMapUrl" target="_blank" rel="noopener">
-        {{ $gettext('See on OpenStreetMap') }} <fa-icon class="ml-2" icon="external-link-alt" />
-      </a>
-    </template>
+      <transport-linked-documents
+        v-for="section of sections"
+        :key="section.type"
+        :type="section.type"
+        :title="section.title"
+        :items="section.items"
+        :all="section.all"
+        :all-label="section.allLabel"
+      />
+    </div>
   </document-sheet>
 </template>
 
@@ -125,20 +97,27 @@
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 
 import DocumentSheet from './DocumentSheet.vue';
+import MapPanelSection from './MapPanelSection.vue';
 import TransportBadge from './TransportBadge.vue';
-import TransportDayNavigation from './TransportDayNavigation.vue';
+import TransportDayFilter from './TransportDayFilter.vue';
+import TransportLineTable from './TransportLineTable.vue';
+import TransportLinkedDocuments from './TransportLinkedDocuments.vue';
+import TransportStopTable from './TransportStopTable.vue';
+import TransportWeekNavigation from './TransportWeekNavigation.vue';
 import { transportLineColour, type TransportFeature } from './transport';
 
 import { HttpError } from '@/js/apis/http';
 import transportService, { type LineSchedules, type StopSchedules } from '@/js/apis/transport-service';
 import { assetUrl } from '@/js/asset-urls';
+import { formatDay } from '@/js/calendar-date';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import {
+  addDays,
   formatInterval,
   formatTimetableDay,
   isoDate,
+  lineTitle,
   modeIcon,
-  normalizeColour,
   safeWebsite,
   seasonalKind,
   splitLines,
@@ -156,6 +135,9 @@ const { $gettext, $language } = useGlobalProperties();
 const isLine = computed(() => props.feature.kind === 'line');
 const lineColour = computed(() => transportLineColour(props.feature));
 const modes = computed(() => splitLines(isLine.value ? props.feature.mode : props.feature.modes));
+
+// the icons are grey: drawn in the colour of the icons of the sheets
+const modeMask = computed(() => `url("${assetUrl('boxes', `${modeIcon(modes.value[0])}.svg`)}")`);
 
 const modeLabel = computed(() => {
   const labels: Record<string, string> = {
@@ -178,7 +160,7 @@ const modeLabel = computed(() => {
 
 const title = computed(
   () =>
-    props.feature.name ||
+    (isLine.value ? lineTitle(props.feature) : props.feature.name) ||
     props.feature.ref ||
     (isLine.value ? $gettext('Public transport line') : $gettext('Public transport stop'))
 );
@@ -201,27 +183,36 @@ const facts = computed(() => {
     tourism: $gettext('Tourism', 'Transport service'),
   };
   return [
-    { label: $gettext('Network', 'Public transport'), value: feature.network },
-    { label: $gettext('Operator', 'Public transport'), value: feature.operator },
-    {
-      label: $gettext('Itinerary', 'Public transport'),
-      value: isLine.value ? [feature.from, feature.to].filter(Boolean).join(' → ') : null,
-    },
     { label: $gettext('Season', 'Public transport'), value: season && seasons[season] },
-    { label: $gettext('Opening hours', 'Public transport'), value: feature.opening_hours },
+    // as OpenStreetMap writes them ("Mo-Fr 08:35-20:05"): the timetable says more, when there is one
+    {
+      label: $gettext('Opening hours', 'Public transport'),
+      value: hasTimetable.value ? null : feature.opening_hours,
+    },
     { label: $gettext('Frequency', 'Public transport'), value: formatInterval(feature.interval) },
     { label: $gettext('Service', 'Public transport'), value: services[feature.service ?? ''] },
     {
       label: $gettext('Lines', 'Public transport'),
-      value: isLine.value ? null : splitLines(feature.lines).join(', '),
+      // the timetable has them, when there is one
+      value: isLine.value || hasTimetable.value ? null : splitLines(feature.lines).join(', '),
     },
   ].filter((fact) => fact.value);
 });
 
+// the network, with its site, then the company that runs the line for it
+const networks = computed(() => {
+  const { network, operator, network_website: site } = props.feature;
+  return [
+    { name: network, url: safeWebsite(site) },
+    { name: operator, url: network ? null : safeWebsite(site) },
+  ].filter(({ name }, index) => name && !(index && name === network)) as { name: string; url: string | null }[];
+});
 const website = computed(() => safeWebsite(props.feature.website));
 const openStreetMapUrl = computed(() => {
   const relation = splitLines(props.feature.rels)[0];
-  return isLine.value && /^\d+$/.test(relation ?? '') ? `https://www.openstreetmap.org/relation/${relation}` : null;
+  return isLine.value && /^\d+$/.test(relation ?? '')
+    ? `https://www.openstreetmap.org/relation/${relation}`
+    : 'https://www.openstreetmap.org/copyright';
 });
 
 // --- the timetable ---
@@ -233,11 +224,26 @@ const stopSchedule = shallowRef<StopSchedules | null>(null);
 const lineSchedule = shallowRef<LineSchedules | null>(null);
 const answer = computed(() => lineSchedule.value ?? stopSchedule.value);
 
+const period = computed((): [string, string] | null =>
+  answer.value ? [answer.value.first_day, answer.value.last_day] : null
+);
+// the API stops at the last day it has whole
+const isCut = computed(() => !!period.value && period.value[1] < addDays(period.value[0], 6));
+
+// the whole week, or a day of it: kept from a week, a line or a stop to another, where it has a service
+const day = ref<number | null>(null);
+const trips = computed((): { days: number[]; on_demand: boolean }[] => [
+  ...(lineSchedule.value?.directions.flatMap((direction) => direction.trips) ?? []),
+  ...(stopSchedule.value?.lines.flatMap((line) => line.departures) ?? []),
+]);
+const serviceDays = computed(() => new Set(trips.value.flatMap(({ days }) => days)));
+const shownDay = computed(() => (day.value && serviceDays.value.has(day.value) ? day.value : null));
+
 const nextSearched = ref(false);
 
 // the tiles give the id of those that Navitia has: nothing is asked for the others
 const hasTimetable = computed(() => !!props.feature.navitia_id);
-// not the same as no service: Navitia does not have the line or the stop, or not that day yet
+// not the same as no service: Navitia does not have the line or the stop, or not that week yet
 const unknownTimetable = computed(() => $gettext('Unknown timetable'));
 // whose timetable it is: to notice a line that is not the one of the map
 const navitiaLine = computed(() => {
@@ -245,15 +251,9 @@ const navitiaLine = computed(() => {
   return line ? [line.network, line.code, line.name].filter(Boolean).join(' · ') : '';
 });
 
-const hasService = computed(
-  () =>
-    !!lineSchedule.value?.directions.some((direction) => direction.trips.length) ||
-    !!stopSchedule.value?.lines.some((line) => line.departures.length)
-);
-const hasOnDemand = computed(
-  () =>
-    !!lineSchedule.value?.directions.some((direction) => direction.trips.some((trip) => trip.on_demand)) ||
-    !!stopSchedule.value?.lines.some((line) => line.on_demand?.length)
+const hasService = computed(() => trips.value.length > 0);
+const hasOnDemand = computed(() =>
+  trips.value.some(({ on_demand, days }) => on_demand && (!shownDay.value || days.includes(shownDay.value)))
 );
 
 function errorMessage(reason: unknown) {
@@ -305,7 +305,7 @@ async function load(searchNext = false) {
     if (request === lastRequest) loading.value = false;
   }
 }
-// another line or stop in the same card: the timetable of today again
+// another line or stop in the same card: the timetable of this week again
 watch(
   () => props.feature,
   () => (date.value = isoDate(new Date()))
@@ -315,11 +315,6 @@ onBeforeUnmount(() => {
   lastRequest++;
   emit('closed');
 });
-
-type NavitiaLine = StopSchedules['lines'][number];
-// Navitia calls the buses of the long distance coaches
-const navitiaMode = ({ mode }: NavitiaLine) => (mode ?? '').toLowerCase().replace('coach', 'bus');
-const navitiaColour = ({ color }: NavitiaLine) => normalizeColour(color ? `#${color}` : '', '#4a5568');
 
 // --- the documents the stops lead to ---
 
@@ -331,23 +326,31 @@ const sections = computed(() => {
   const list = (name: string) => (linked.waypoint_ids.length ? { name, query } : null);
   return [
     {
-      type: 'waypoint',
-      title: $gettext('Waypoints near a stop'),
-      items: linked.waypoints.map((item) => ({ ...item, note: `${item.distance} km` })),
+      type: 'waypoint' as const,
+      title: isLine.value ? $gettext('Waypoints linked to this line') : $gettext('Waypoints linked to this stop'),
+      items: linked.waypoints.map((item) => ({
+        ...item,
+        note: `${item.distance.toLocaleString($language.current?.replace('_', '-'))} km`,
+      })),
       all: null,
       allLabel: '',
     },
     {
-      type: 'route',
-      title: $gettext('Routes you can reach'),
-      items: linked.routes.map((item) => ({ ...item, note: '' })),
+      type: 'route' as const,
+      title: isLine.value
+        ? $gettext('Routes you can reach from this line')
+        : $gettext('Routes you can reach from this stop'),
+      items: linked.routes,
       all: list('routes'),
       allLabel: $gettext('See all routes'),
     },
     {
-      type: 'outing',
+      type: 'outing' as const,
       title: $gettext('Recent outings'),
-      items: linked.outings.map((item) => ({ ...item, note: item.date_end })),
+      items: linked.outings.map((item) => ({
+        ...item,
+        note: formatDay(item.date_end, $language.current?.replace('_', '-')),
+      })),
       all: list('outings'),
       allLabel: $gettext('See all outings'),
     },
@@ -356,54 +359,72 @@ const sections = computed(() => {
 </script>
 
 <style scoped>
-.transport-sheet :deep(.document-sheet-icon) {
-  background: var(--c2c-grey-lighter);
+.transport-sheet {
+  /* the muted texts, as in the panel of /map */
+  --panel-muted: var(--c2c-grey);
+}
 
-  img {
-    height: 1.25rem;
+@media screen {
+  html[data-theme='dark'] .transport-sheet {
+    --panel-muted: var(--app-text-muted);
   }
 }
 
-.transport-sheet :deep(.document-sheet-subtitle) {
-  display: flex;
-  gap: 0.5em;
-  align-items: center;
+.transport-mode {
+  width: 1.25rem;
+  height: 1.25rem;
+  background: currentcolor;
+  mask: center / contain no-repeat;
 }
 
+/* as the facts of the documents (DocumentSheet.vue), for longer values */
 .transport-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.5rem;
   margin: 0;
-  font-size: 0.9em;
-  text-align: left;
+  padding: 0.5rem 0.7rem;
+  border-radius: 10px;
+  background: var(--c2c-white-ter);
 
   div {
     display: flex;
-    gap: 0.5em;
+    flex-direction: column-reverse;
+    justify-content: flex-end;
   }
 
   dt {
-    flex: none;
-    font-weight: bold;
+    color: var(--c2c-grey-dark);
+    font-size: 0.72rem;
+    line-height: 1.2;
   }
 
   dd {
     margin: 0;
+    font-size: 0.9rem;
+    font-weight: 700;
     overflow-wrap: anywhere;
   }
 }
 
-.transport-schedule {
-  margin-top: 0.75rem;
-  font-size: 0.9em;
+.transport-sections {
+  font-size: 0.9rem;
   text-align: left;
 
-  h3 {
-    margin: 0.75rem 0 0.25rem;
-    font-weight: bold;
+  .panel-section + .panel-section {
+    margin-top: 0.75rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--c2c-grey-lighter);
   }
 }
 
+.transport-schedule-title {
+  flex: 1;
+}
+
 .transport-message {
-  margin-bottom: 0.75rem;
+  padding: 0.5rem 0;
+  color: var(--panel-muted);
   text-align: center;
 }
 
@@ -413,70 +434,51 @@ const sections = computed(() => {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--c2c-link-text);
+  color: var(--c2c-primary-text);
   cursor: pointer;
   font: inherit;
-}
 
-.transport-scroll {
-  overflow-x: auto;
-}
-
-.transport-departures {
-  width: 100%;
-
-  th,
-  td {
-    padding: 0.3em 0.6em 0.3em 0;
-    vertical-align: top;
-  }
-
-  tbody tr + tr > td {
-    border-top: 1px solid var(--app-border);
+  &:hover {
+    text-decoration: underline;
   }
 }
 
-.transport-time {
-  display: inline-block;
-  margin: 0 0.6em 0.2em 0;
-  font-variant-numeric: tabular-nums;
+.transport-networks a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--c2c-grey-light);
 
-  &.is-on-demand {
-    border-bottom: 1px dashed currentcolor;
-    font-style: italic;
+  &:hover {
+    color: var(--c2c-link-text);
   }
 }
 
-.transport-trips {
-  font-variant-numeric: tabular-nums;
+/* the operator's own timetable, and where this one comes from: in sight, and quiet */
+.transport-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.1rem 1rem;
+  margin-top: 0.5rem;
 
-  /* the names of the stops stay while the trips scroll */
-  th {
-    position: sticky;
-    left: 0;
-    padding-right: 0.8em;
-    background: var(--app-surface);
-    font-weight: normal;
-    white-space: nowrap;
+  svg {
+    font-size: 0.7em;
   }
 
-  td {
-    padding: 0 0.5em;
-    text-align: center;
+  span {
+    color: var(--panel-muted);
+    font-size: 0.8rem;
   }
-}
 
-.transport-linked ul {
-  padding-left: 1.2em;
-  list-style: disc;
-}
-
-.transport-all {
-  font-weight: bold;
+  span a {
+    color: inherit;
+    text-decoration: underline;
+  }
 }
 
 .transport-source {
-  margin-top: 0.75rem;
-  font-size: 0.857em;
+  margin-top: 0.4rem;
+  color: var(--panel-muted);
+  font-size: 0.8rem;
 }
 </style>

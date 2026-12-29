@@ -25,16 +25,24 @@ type LinkedDocument = { document_id: number; title?: string | null };
 
 /** The waypoints, routes and outings that a stop or a line of the transport map leads to */
 export type LinkedDocuments = {
-  waypoints: (LinkedDocument & { distance: number })[];
+  waypoints: (LinkedDocument & { waypoint_type: string; distance: number })[];
   // all the waypoints, nearest first: the lists of routes and outings filter on them
   waypoint_ids: number[];
   routes: LinkedDocument[];
   outings: (LinkedDocument & { date_end: string })[];
 };
 
-export type StopSchedules = {
+/** Seven days, from Monday or from today: YYYY-MM-DD. Fewer for a line with too many departures */
+type Period = { first_day: string; last_day: string };
+
+/** `days`: the days of the week it runs, 1 for Monday, 7 for Sunday */
+export type Departure = { time: string; days: number[]; on_demand: boolean };
+
+/** `times`: the time at each stop, null where the trip does not call */
+export type Trip = { times: (string | null)[]; days: number[]; on_demand: boolean };
+
+export type StopSchedules = Period & {
   stop_area: { id: string; name?: string | null; lon: number; lat: number };
-  date: string;
   lines: {
     line_id: string | null;
     route_id: string | null;
@@ -45,17 +53,16 @@ export type StopSchedules = {
     network: string | null;
     mode: string | null;
     direction: string | null;
-    departures: string[];
-    on_demand: string[];
+    departures: Departure[];
   }[];
-  // false: Navitia has no timetable for that day yet, which is not a day without service
+  // false: Navitia has no timetable for that week yet, which is not a week without service
   published: boolean;
-  // the next day with a departure, when there is none on `date`: null unless `search_next` was asked for
+  // the next day with a departure, when there is none in these days: null unless `search_next` was asked for
   next_date: string | null;
   associations: LinkedDocuments;
 };
 
-export type LineSchedules = {
+export type LineSchedules = Period & {
   line: {
     line_id: string;
     code: string | null;
@@ -63,12 +70,11 @@ export type LineSchedules = {
     network: string | null;
     mode: string | null;
   };
-  date: string;
   directions: {
     direction: string | null;
-    stops: { id: string | null; name: string | null; stop_area_id: string | null }[];
-    // the time at each stop, null where the trip does not call
-    trips: { times: (string | null)[]; on_demand: boolean }[];
+    // label: the name, then the town in brackets
+    stops: { id: string | null; name: string | null; label?: string | null; stop_area_id: string | null }[];
+    trips: Trip[];
   }[];
   published: boolean;
   next_date: string | null;
@@ -77,9 +83,10 @@ export type LineSchedules = {
 
 type ScheduleQuery = {
   navitia_id: string;
+  // a day of the week asked for
   date: string;
   lang?: string;
-  // when nothing runs that day, look for the next day of service (one more paid call to Navitia)
+  // when nothing runs that week, look for the next day of service (one more paid call to Navitia)
   search_next?: true;
 };
 
@@ -110,12 +117,12 @@ class TransportService {
     return limit(() => this.http.get<{ stopareas?: Stoparea[] }>(`/waypoints/${waypointId}/stopareas`));
   }
 
-  /** The planned departures of a stop of the transport map on a day, and the documents it leads to */
+  /** The planned departures of a stop of the transport map in a week, and the documents it leads to */
   getStopSchedules(params: ScheduleQuery) {
     return this.http.get<StopSchedules>('/transport/stops/schedules', { params }).then((response) => response.data);
   }
 
-  /** The planned timetable of a line of the transport map on a day, and the documents its stops lead to */
+  /** The planned timetable of a line of the transport map in a week, and the documents its stops lead to */
   getLineSchedules(params: ScheduleQuery) {
     return this.http.get<LineSchedules>('/transport/lines/schedules', { params }).then((response) => response.data);
   }
