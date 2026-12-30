@@ -1,6 +1,14 @@
 <template>
-  <section v-if="shown" class="route-access-card no-print" :aria-label="$gettext('Complete the route')">
-    <div v-if="linked" class="question is-alone" role="status">
+  <route-question-card
+    v-if="shown"
+    class="route-access-card"
+    :thanks="linked"
+    :saving="linking"
+    :busy="creating"
+    @not-now="notNow"
+    @never-again="neverAgain"
+  >
+    <template #thanks>
       <p class="has-text-weight-semibold">
         <fa-icon icon="check" class="has-text-success mr-1" />
         <span>{{ $gettext('Access added') }}</span>
@@ -12,145 +20,136 @@
           </template>
         </translated-parts>
       </p>
-    </div>
+    </template>
 
-    <template v-else>
-      <div class="question">
-        <p class="has-text-weight-semibold">{{ question }}</p>
-        <p>{{ reason }}</p>
-        <p class="details collaborative">
-          <translated-parts
-            :message="
-              $gettext('A route is a collaborative document, under the %{licence} licence: everyone can complete it.')
+    <template #question>
+      <p class="has-text-weight-semibold">{{ question }}</p>
+      <p>{{ reason }}</p>
+      <p class="details collaborative">
+        <translated-parts
+          :message="
+            $gettext('A route is a collaborative document, under the %{licence} licence: everyone can complete it.')
+          "
+        >
+          <template #licence>
+            <a
+              :href="'https://creativecommons.org/licenses/by-sa/3.0/deed.' + $language.current"
+              target="_blank"
+              rel="noopener"
+              >CC BY-SA</a
+            >
+          </template>
+        </translated-parts>
+      </p>
+    </template>
+
+    <access-creation
+      v-if="creating"
+      v-model:saving="savingCreation"
+      class="creation"
+      :reached="reached"
+      :notice="
+        $gettext(
+          'The access is published right away, under the same licence. Check that it is a public place: a car park, a village, a stop.'
+        )
+      "
+      @created="linkCreated($event, $documentUtils.getDocumentTitle($event))"
+      @cancel="creating = false"
+    />
+
+    <div v-else class="content-box">
+      <div class="answer">
+        <router-link
+          v-if="access"
+          :to="{ name: 'waypoint', params: { id: access.document_id } }"
+          target="_blank"
+          class="has-text-weight-semibold"
+        >
+          {{ titleOf(access) }}
+        </router-link>
+        <p v-if="access" class="details">{{ describeAccess({ ...access, distance_km: null }, $gettext) }}</p>
+        <p v-if="access?.outings" class="details">
+          <fa-icon icon="route" class="mr-1" />
+          <span>{{ describeTracks(access, $ngettext) }}</span>
+        </p>
+
+        <div class="actions">
+          <button
+            v-if="access"
+            type="button"
+            class="button is-primary link"
+            :class="{ 'is-loading': linking }"
+            :disabled="linking"
+            @click="onLink"
+          >
+            {{ $gettext('Yes, link it') }}
+          </button>
+          <button v-else type="button" class="button is-primary create-access" @click="creating = true">
+            {{ $gettext('Create the access') }}
+          </button>
+          <button
+            type="button"
+            class="button other-access"
+            :aria-expanded="choosing"
+            :disabled="linking"
+            @click="choosing = !choosing"
+          >
+            {{ access ? $gettext('Another access') : $gettext('Search for an access') }}
+          </button>
+        </div>
+        <p v-if="failed" class="help is-danger" role="alert">
+          {{ $gettext('The access could not be linked. Try again later.') }}
+        </p>
+
+        <div v-if="choosing" class="others">
+          <button
+            v-for="other of others"
+            :key="other.document_id"
+            type="button"
+            class="button is-small other"
+            @click="pick(other)"
+          >
+            {{ titleOf(other) }}
+          </button>
+          <label class="label" :for="searchId">{{ $gettext('Search for an access') }}</label>
+          <input-document
+            document-type="waypoint"
+            waypoint-type="access"
+            :input-id="searchId"
+            :placeholder="$gettext('Car park, village, bus stop…')"
+            :model-value="null"
+            @update:model-value="onPicked"
+          />
+          <p v-if="notAnAccess" class="help is-danger" role="alert">
+            {{ $gettext('This waypoint is not an access.') }}
+          </p>
+          <button
+            v-if="access"
+            type="button"
+            class="button is-small create-access"
+            @click="
+              choosing = false;
+              creating = true;
             "
           >
-            <template #licence>
-              <a
-                :href="'https://creativecommons.org/licenses/by-sa/3.0/deed.' + $language.current"
-                target="_blank"
-                rel="noopener"
-                >CC BY-SA</a
-              >
-            </template>
-          </translated-parts>
-        </p>
-      </div>
-
-      <access-creation
-        v-if="creating"
-        v-model:saving="savingCreation"
-        class="creation"
-        :reached="reached"
-        :notice="
-          $gettext(
-            'The access is published right away, under the same licence. Check that it is a public place: a car park, a village, a stop.'
-          )
-        "
-        @created="linkCreated($event, $documentUtils.getDocumentTitle($event))"
-        @cancel="creating = false"
-      />
-
-      <div v-else class="content-box">
-        <div class="answer">
-          <router-link
-            v-if="access"
-            :to="{ name: 'waypoint', params: { id: access.document_id } }"
-            target="_blank"
-            class="has-text-weight-semibold"
-          >
-            {{ titleOf(access) }}
-          </router-link>
-          <p v-if="access" class="details">{{ describeAccess({ ...access, distance_km: null }, $gettext) }}</p>
-          <p v-if="access?.outings" class="details">
-            <fa-icon icon="route" class="mr-1" />
-            <span>{{ describeTracks(access, $ngettext) }}</span>
-          </p>
-
-          <div class="actions">
-            <button
-              v-if="access"
-              type="button"
-              class="button is-primary link"
-              :class="{ 'is-loading': linking }"
-              :disabled="linking"
-              @click="onLink"
-            >
-              {{ $gettext('Yes, link it') }}
-            </button>
-            <button v-else type="button" class="button is-primary create-access" @click="creating = true">
-              {{ $gettext('Create the access') }}
-            </button>
-            <button
-              type="button"
-              class="button other-access"
-              :aria-expanded="choosing"
-              :disabled="linking"
-              @click="choosing = !choosing"
-            >
-              {{ access ? $gettext('Another access') : $gettext('Search for an access') }}
-            </button>
-          </div>
-          <p v-if="failed" class="help is-danger" role="alert">
-            {{ $gettext('The access could not be linked. Try again later.') }}
-          </p>
-
-          <div v-if="choosing" class="others">
-            <button
-              v-for="other of others"
-              :key="other.document_id"
-              type="button"
-              class="button is-small other"
-              @click="pick(other)"
-            >
-              {{ titleOf(other) }}
-            </button>
-            <label class="label" :for="searchId">{{ $gettext('Search for an access') }}</label>
-            <input-document
-              document-type="waypoint"
-              waypoint-type="access"
-              :input-id="searchId"
-              :placeholder="$gettext('Car park, village, bus stop…')"
-              :model-value="null"
-              @update:model-value="onPicked"
-            />
-            <p v-if="notAnAccess" class="help is-danger" role="alert">
-              {{ $gettext('This waypoint is not an access.') }}
-            </p>
-            <button
-              v-if="access"
-              type="button"
-              class="button is-small create-access"
-              @click="
-                choosing = false;
-                creating = true;
-              "
-            >
-              <fa-icon icon="plus" class="mr-1" />
-              <span>{{ $gettext('Create the access') }}</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="map">
-          <lazy-map-view ref="map" :documents="mapDocuments" @loaded="loadedMap = map" />
+            <fa-icon icon="plus" class="mr-1" />
+            <span>{{ $gettext('Create the access') }}</span>
+          </button>
         </div>
       </div>
 
-      <div v-if="!creating" class="footer">
-        <button type="button" class="button not-now" :disabled="linking" @click="notNow">
-          {{ $gettext('Not now') }}
-        </button>
-        <button type="button" class="never-again" :disabled="linking" @click="neverAgain">
-          {{ $gettext('Do not ask me again') }}
-        </button>
+      <div class="map">
+        <lazy-map-view ref="map" :documents="mapDocuments" @loaded="loadedMap = map" />
       </div>
-    </template>
-  </section>
+    </div>
+  </route-question-card>
 </template>
 
 <script setup lang="ts">
 // The access its route lacks, asked to the author of a new outing (route-access-question.ts)
 import { computed, defineAsyncComponent, ref, shallowRef, useTemplateRef, watch } from 'vue';
+
+import RouteQuestionCard from './RouteQuestionCard.vue';
 
 import { LazyMapView } from '@/components/map/lazy-map-view';
 import type { Outing } from '@/js/apis/c2c/schemas';
@@ -165,11 +164,14 @@ const AccessCreation = defineAsyncComponent(() => import('@/views/wiki/edition/u
 
 // one outing: the page gives a key
 const props = defineProps<{ outing: Outing }>();
+// whether the question is asked, answered or not; null while it is not known
+const emit = defineEmits<{ asked: [asked: boolean | null] }>();
 
 const { $documentUtils, $gettext, $language } = useGlobalProperties();
 
 const {
   shown,
+  asked,
   route,
   accesses,
   access,
@@ -184,6 +186,7 @@ const {
   notNow,
   neverAgain,
 } = useRouteAccessQuestion(props.outing);
+watch(asked, (now) => emit('asked', now), { immediate: true });
 
 const searchId = `route-access-search-${nextUid()}`;
 
@@ -278,24 +281,9 @@ watch(
 <style scoped>
 @import '@/assets/css/media.css';
 
-.route-access-card {
-  margin-bottom: 1.5rem;
-  border: 1px solid var(--app-border);
-  border-radius: var(--c2c-radius);
-  background: var(--app-surface);
-  color: var(--c2c-text);
-}
-
-.question {
-  /* the card does not clip it: the results of the search go over its edge */
-  border-radius: var(--c2c-radius) var(--c2c-radius) 0 0;
-  padding: 0.75rem 1rem;
-  background: var(--app-accent-background);
-  overflow-wrap: anywhere;
-
-  &.is-alone {
-    border-radius: var(--c2c-radius);
-  }
+.details {
+  color: var(--app-text-muted);
+  font-size: var(--c2c-size-7);
 }
 
 .creation {
@@ -315,14 +303,8 @@ watch(
   overflow-wrap: anywhere;
 }
 
-.details {
-  color: var(--app-text-muted);
-  font-size: var(--c2c-size-7);
-}
-
 .actions,
-.others,
-.footer {
+.others {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -348,29 +330,9 @@ watch(
   height: 14rem;
 }
 
-.footer {
-  justify-content: space-between;
-  border-top: 1px solid var(--app-border);
-  padding: 0.625rem 1rem;
-}
-
-.never-again {
-  border: 0;
-  background: none;
-  color: var(--app-text-muted);
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
 @media screen and (--c2c-mobile) {
   .content-box {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .button,
-  .never-again {
-    min-height: 44px;
   }
 }
 </style>

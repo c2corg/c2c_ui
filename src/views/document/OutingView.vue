@@ -8,7 +8,18 @@
     ></masked-document-version-info>
     <document-view-header v-if="document" :document="document" :version="version" />
 
-    <route-access-card v-if="document && isNormalView" :key="document.document_id" :outing="document" />
+    <!-- one question at most on the route: its access, else a photo -->
+    <route-access-card
+      v-if="document && isNormalView"
+      :key="document.document_id"
+      :outing="document"
+      @asked="accessAsked = $event"
+    />
+    <route-photo-card
+      v-if="document && isNormalView && accessAsked === false"
+      :key="'photo-' + document.document_id"
+      :outing="document"
+    />
 
     <images-box v-if="document" :document="document" priority />
 
@@ -145,6 +156,7 @@ import CommentsBox from './utils/boxes/CommentsBox.vue';
 import ImagesBox from './utils/boxes/ImagesBox.vue';
 import MapBox from './utils/boxes/MapBox.vue';
 import RouteAccessCard from './utils/boxes/RouteAccessCard.vue';
+import RoutePhotoCard from './utils/boxes/RoutePhotoCard.vue';
 import ToolBox from './utils/boxes/ToolBox.vue';
 import { documentViewProps, useDocumentView } from './utils/document-view';
 import ActivitiesField from './utils/field-viewers/ActivitiesField.vue';
@@ -162,6 +174,9 @@ import { hasWideMap } from '@/js/wide-map-activities';
 const props = defineProps(documentViewProps);
 
 const { promise, documentType, fields, document, version, locale, isNormalView } = useDocumentView<Outing>(props);
+
+// whether the access of the route is asked; null while it is not known
+const accessAsked = ref<boolean | null>(null);
 
 // the sensitive areas the map found where the document is
 const hasProtectionArea = ref(false);
