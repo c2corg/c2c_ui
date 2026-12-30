@@ -67,12 +67,13 @@ const shown = computed(() =>
 
 // the statuses of the FFVL open data (terrains.json, December 2026), from open to forbidden; another one is shown as
 // the FFVL writes it
-// $gettext('Open') $gettext('Open, authorisation always required') $gettext('Forbidden without authorisation')
+// the words of the FFVL: a site is 'active' (actif), not 'open'
+// $gettext('Active') $gettext('Active, authorisation always required') $gettext('Forbidden without authorisation')
 // $gettext('Forbidden') $gettext('Temporarily closed')
 // a Map, so that a status such as 'constructor' is not found on the prototype of an object
 const STATUSES = new Map<string, { label: string; level: 'success' | 'warning' | 'danger' }>([
-  ['actif', { label: 'Open', level: 'success' }],
-  ['actif_autorisation_systematique_requise', { label: 'Open, authorisation always required', level: 'warning' }],
+  ['actif', { label: 'Active', level: 'success' }],
+  ['actif_autorisation_systematique_requise', { label: 'Active, authorisation always required', level: 'warning' }],
   ['interdit_sauf_autorisation', { label: 'Forbidden without authorisation', level: 'danger' }],
   ['interdit', { label: 'Forbidden', level: 'danger' }],
   ['non_praticable_temporaire', { label: 'Temporarily closed', level: 'danger' }],
@@ -81,7 +82,7 @@ const statusLabel = (status: string) => {
   const known = STATUSES.get(status);
   return known ? $gettext(known.label) : status;
 };
-// an open site with restrictions is open, but one reads them before flying: orange, as an authorisation to ask
+// an active site with restrictions is active, but one reads them before flying: orange, as an authorisation to ask
 const statusClass = (restriction: WaypointRestriction) => {
   const known = STATUSES.get(restriction.status as string);
   if (!known) return 'is-light';

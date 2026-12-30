@@ -87,11 +87,15 @@ describe('WaypointRestrictionsBox', () => {
     }
   });
 
-  it('colours an open site orange when it has restrictions', () => {
+  it('colours an active site orange when it has restrictions', () => {
     const tagOf = (fields: Partial<WaypointRestriction>) => mountBox([restriction(fields)]).find('.tag');
 
+    expect(tagOf({}).text()).toBe('Active');
+    expect(tagOf({ status: 'actif_autorisation_systematique_requise' }).text()).toBe(
+      'Active, authorisation always required'
+    );
     expect(tagOf({ restrictions: 'Interdit du 15 février au 15 juin' }).classes()).toContain('is-warning');
-    expect(tagOf({ restrictions: 'Interdit du 15 février au 15 juin' }).text()).toBe('Open');
+    expect(tagOf({ restrictions: 'Interdit du 15 février au 15 juin' }).text()).toBe('Active');
     // no restrictions, or only warnings: still green
     expect(tagOf({ restrictions: ' \n ' }).classes()).toContain('is-success');
     expect(tagOf({ warnings: 'Ligne électrique en bout d’attéro' }).classes()).toContain('is-success');
