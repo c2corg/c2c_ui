@@ -1,5 +1,6 @@
 // The questions asked to the author of a new outing, on its page, to complete its route: its access
-// (route-access-question.ts), else a photo (route-photo-question.ts). When they may be asked, and what is remembered.
+// (route-access-question.ts), else a photo (route-photo-question.ts), else its history (route-history-question.ts). When
+// they may be asked, and what is remembered.
 //
 // Asked during the day after the creation, wherever the outing was published from (the form, a draft of the device), for
 // an outing with a single route: with several, nothing tells which one it is about. One question per outing, each one
@@ -20,8 +21,13 @@ const ROUTES_MAX = 50;
 
 const OFF = 'route_question.off';
 const NOT_NOW = 'route_question.not_now';
-const ASKED = { access: 'route_question.asked', photo: 'route_question.photo_asked' };
+const ASKED = {
+  access: 'route_question.asked',
+  photo: 'route_question.photo_asked',
+  history: 'route_question.history_asked',
+};
 type Question = keyof typeof ASKED;
+const QUESTIONS = Object.keys(ASKED) as Question[];
 // the route, and the outing it was asked on, negative once answered. The route is negative when there was no answer to
 // give on this outing: asked again on another one
 type Asked = [route: number, outing: number];
@@ -39,6 +45,8 @@ export function useRouteQuestion(outing: Outing, question: Question) {
   const isSameRoute = () => routeId !== null && singleRoute() === routeId;
 
   const asked = (one: Question) => preferences.get<Asked[]>(ASKED[one]) ?? [];
+  const wasAskedHere = (one: Question) => asked(one).some(([, on]) => Math.abs(on) === outing.document_id);
+  const isOnlyOne = () => QUESTIONS.every((one) => one === question || !wasAskedHere(one));
   const isRecent = () => Date.now() - Date.parse(outing.author?.created_at ?? '') < ASKED_DURING_MS;
   const isAuthor = () => user.id !== null && user.id === outing.author?.user_id;
 
@@ -60,6 +68,7 @@ export function useRouteQuestion(outing: Outing, question: Question) {
         isSameRoute() &&
         isAuthor() &&
         isRecent() &&
+        isOnlyOne() &&
         preferences.get<boolean>(OFF) !== true &&
         !(Date.now() - Date.parse(preferences.get<string>(NOT_NOW) ?? '') < PAUSE_MS) &&
         // asked on this outing and not answered: still there when the page is opened again
@@ -67,8 +76,8 @@ export function useRouteQuestion(outing: Outing, question: Question) {
           route === routeId ? on !== outing.document_id : route === -routeId! && on === outing.document_id
         )
     ),
-    /** Whether another question was asked on this outing, answered or not */
-    wasAskedHere: (one: Question) => asked(one).some(([, on]) => Math.abs(on) === outing.document_id),
+    /** Whether the question was asked on this outing, answered or not */
+    wasAsked: () => wasAskedHere(question),
     rememberAsked: () => remember(outing.document_id!),
     rememberAnswered,
     /** No answer to give on this outing: no pause, and the route may be asked about on another one */

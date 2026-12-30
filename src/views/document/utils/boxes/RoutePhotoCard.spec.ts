@@ -223,6 +223,23 @@ describe('the question on the photo of the route', () => {
     expect(isShown(wrapper)).toBe(false);
   });
 
+  it('tells the page whether it asks, once it knows: the history may be asked else', async () => {
+    expect((await open()).emitted('asked')).toEqual([[null], [true]]);
+    // asked before, on this outing
+    expect((await open()).emitted('asked')).toEqual([[true]]);
+    expect((await open(outing({ document_id: 13 }, []))).emitted('asked')).toEqual([[false]]);
+
+    setActivePinia(createPinia());
+    window.localStorage.clear();
+    api.route.get.mockReturnValueOnce(answer(route([listed(40)])));
+    expect((await open()).emitted('asked')).toEqual([[null], [false]]);
+    // the photos are read before it is known
+    api.image.get.mockImplementation((id: number) => answer({ ...listed(id), creator: { user_id: 8 } }));
+    const users = [{ document_id: 7 }, { document_id: 8 }];
+    const document = outing({ associations: { routes: [{ document_id: 1 }], users, images: [listed(31)] } });
+    expect((await open(document)).emitted('asked')).toEqual([[null], [false]]);
+  });
+
   it('reads no photo when the author is alone', async () => {
     expect(await isAsked()).toBe(true);
     expect(api.image.get).not.toHaveBeenCalled();
