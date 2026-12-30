@@ -125,4 +125,86 @@ describe('AirspacesNotice', () => {
     expect(wrapper.find('#airspaces').exists()).toBe(false);
     expect(fetchAirspaces).not.toHaveBeenCalled();
   });
+
+  it('folds each airspace to a line when there are several, and shows one whole', async () => {
+    const several = await mountNotice(takeoff());
+    expect(several.findAll('details.airspaces-notice-airspace')).toHaveLength(2);
+    expect(several.findAll('summary .airspaces-notice-name').map((name) => name.text())).toEqual([
+      'ANNECY CTR',
+      'GENEVE TMA',
+    ]);
+
+    fetchAirspaces.mockResolvedValueOnce([airspace('ctr', 'ANNECY CTR', [0, 1, 0])]);
+    const one = await mountNotice(takeoff());
+    expect(one.text()).toContain('This place is in 1 airspace whose floor is below FL 115:');
+    expect(one.find('details').exists()).toBe(false);
+    expect(one.find('.airspaces-notice-limits').exists()).toBe(true);
+  });
+
+  it('finds an airspace a track crosses between two of its points, both outside it', async () => {
+    const line = JSON.stringify({
+      type: 'LineString',
+      coordinates: [fromLonLat([5.5, 45.9]), fromLonLat([5.6, 45.9]), fromLonLat([6.6, 45.9])],
+    });
+    fetchAirspaces.mockResolvedValueOnce([airspace('ctr', 'ANNECY CTR', [0, 1, 0])]);
+    const wrapper = await mountNotice({
+      type: 'o',
+      activities: ['paragliding'],
+      geometry: { geom: point(5.5, 45.9), geom_detail: line },
+    });
+    expect(wrapper.findAll('.airspaces-notice-name').map((name) => name.text())).toEqual(['ANNECY CTR']);
+  });
+
+  describe('when the document changes while its airspaces are asked', () => {
+    // two answers the test settles in its own order
+    const deferred = () => {
+      let resolve!: (value: ReturnType<typeof airspace>[]) => void;
+      let reject!: (error: Error) => void;
+      const promise = new Promise<ReturnType<typeof airspace>[]>((res, rej) => {
+        resolve = res;
+        reject = rej;
+      });
+      return { promise, resolve, reject };
+    };
+    const first = takeoff();
+    const second = takeoff({ geometry: { geom: point(6.2, 45.95) } });
+
+    const switchDocuments = async () => {
+      const [a, b] = [deferred(), deferred()];
+      fetchAirspaces.mockReturnValueOnce(a.promise as never).mockReturnValueOnce(b.promise as never);
+      const wrapper = await mountNotice(first);
+      await wrapper.setProps({ document: second });
+      return { wrapper, a, b };
+    };
+    const names = (wrapper: Awaited<ReturnType<typeof mountNotice>>) =>
+      wrapper.findAll('.airspaces-notice-name').map((name) => name.text());
+
+    it('keeps the answer of the second when that of the first comes later', async () => {
+      const { wrapper, a, b } = await switchDocuments();
+      b.resolve([airspace('ctr', 'ANNECY CTR', [0, 1, 0])]);
+      await flushPromises();
+      a.resolve([airspace('tma', 'GENEVE TMA', [5500, 1, 1])]);
+      await flushPromises();
+      expect(names(wrapper)).toEqual(['ANNECY CTR']);
+    });
+
+    it('keeps the answer of the second when the first fails later', async () => {
+      const { wrapper, a, b } = await switchDocuments();
+      b.resolve([airspace('ctr', 'ANNECY CTR', [0, 1, 0])]);
+      await flushPromises();
+      a.reject(new Error('network'));
+      await flushPromises();
+      expect(names(wrapper)).toEqual(['ANNECY CTR']);
+    });
+
+    it('keeps the answer of the second when that of the first comes before', async () => {
+      const { wrapper, a, b } = await switchDocuments();
+      a.resolve([airspace('tma', 'GENEVE TMA', [5500, 1, 1])]);
+      await flushPromises();
+      expect(wrapper.find('#airspaces').exists()).toBe(false);
+      b.resolve([airspace('ctr', 'ANNECY CTR', [0, 1, 0])]);
+      await flushPromises();
+      expect(names(wrapper)).toEqual(['ANNECY CTR']);
+    });
+  });
 });

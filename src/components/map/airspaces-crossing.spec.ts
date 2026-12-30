@@ -66,25 +66,37 @@ describe('isFloorBelow', () => {
 });
 
 describe('crossedAirspaces', () => {
+  const ids = (airspaces: { openaip_id?: unknown }[]) => airspaces.map(({ openaip_id: id }) => id);
+  const at = (points: number[][], flights: number[][][] = []) => ({ track: null, points, flights });
+
   it('lists the airspaces a point is in, not those it is near', () => {
-    expect(crossedAirspaces([airspace('ctr')], [INSIDE], []).map(({ openaip_id: id }) => id)).toEqual(['ctr']);
-    expect(crossedAirspaces([airspace('ctr')], [OUTSIDE, EAST], [])).toEqual([]);
+    expect(ids(crossedAirspaces([airspace('ctr')], at([INSIDE])))).toEqual(['ctr']);
+    expect(crossedAirspaces([airspace('ctr')], at([OUTSIDE, EAST]))).toEqual([]);
   });
 
   it('lists the airspaces a flight crosses, from a take-off to a landing both outside', () => {
-    expect(crossedAirspaces([airspace('ctr')], [OUTSIDE, EAST], [[OUTSIDE, EAST]]).map((a) => a.openaip_id)).toEqual([
-      'ctr',
-    ]);
+    expect(ids(crossedAirspaces([airspace('ctr')], at([OUTSIDE, EAST], [[OUTSIDE, EAST]])))).toEqual(['ctr']);
+  });
+
+  it('lists the airspaces a track crosses between two of its points, both outside', () => {
+    const track = { track: [[OUTSIDE, EAST]], points: [OUTSIDE, EAST], flights: [] };
+    expect(ids(crossedAirspaces([airspace('ctr')], track))).toEqual(['ctr']);
+    // a track that stays out of it
+    const away = [OUTSIDE, [5.5, 46.5], [6.6, 46.5]];
+    expect(crossedAirspaces([airspace('ctr')], { track: [away], points: away, flights: [] })).toEqual([]);
+    // a track all inside it
+    const inside = [INSIDE, [6.2, 45.95]];
+    expect(ids(crossedAirspaces([airspace('ctr')], { track: [inside], points: inside, flights: [] }))).toEqual(['ctr']);
   });
 
   it('leaves out the airspaces whose floor is at FL 115 or higher', () => {
     const airspaces = [airspace('high', [125, FLIGHT_LEVEL, 2]), airspace('low', [5500, FEET, SEA_LEVEL])];
-    expect(crossedAirspaces(airspaces, [INSIDE], []).map((a) => a.openaip_id)).toEqual(['low']);
+    expect(ids(crossedAirspaces(airspaces, at([INSIDE])))).toEqual(['low']);
   });
 
   it('lists the lowest first, each once', () => {
     const airspaces = [airspace('tma', [5500, FEET, SEA_LEVEL]), airspace('ctr'), airspace('ctr')];
-    expect(crossedAirspaces(airspaces, [INSIDE], []).map((a) => a.openaip_id)).toEqual(['ctr', 'tma']);
+    expect(ids(crossedAirspaces(airspaces, at([INSIDE])))).toEqual(['ctr', 'tma']);
   });
 });
 

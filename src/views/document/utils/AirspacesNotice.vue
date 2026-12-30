@@ -1,24 +1,30 @@
 <template>
   <!-- the airspaces a paragliding document crosses (c2corg/c2c_ui#5359), under FL 115, the lowest first: as the notice
        of the sensitive areas (ProtectionAreasNotice.vue), each with its type, its class and its limits, as on the card
-       of the map (AirspaceInformation.vue) -->
+       of the map (AirspaceInformation.vue). One airspace is shown whole; several, one folded line each (the page of an
+       outing may show both notices), all there is to know about it once unfolded -->
   <div v-if="airspaces.length" id="airspaces" class="notification is-info is-light airspaces-notice no-print">
     <strong v-translate>Airspaces</strong>
     <p>{{ intro }}</p>
-    <ul>
-      <li v-for="airspace of airspaces" :key="airspace.openaip_id" class="airspaces-notice-airspace">
-        <p class="airspaces-notice-type">
+    <component
+      :is="folded ? 'details' : 'div'"
+      v-for="airspace of airspaces"
+      :key="airspace.openaip_id"
+      class="airspaces-notice-airspace"
+    >
+      <component :is="folded ? 'summary' : 'p'" class="airspaces-notice-header">
+        <span class="airspaces-notice-summary">
           <span class="airspaces-notice-color" :style="{ backgroundColor: colorOf(airspace) }" />
-          <span>{{ typeOf(airspace) }}</span>
-        </p>
-        <p class="airspaces-notice-name">{{ airspace.name || $gettext(airspaceTypeName(airspace.type)) }}</p>
-        <p class="airspaces-notice-limits">
-          {{ $gettext('Floor: %{limit}', { limit: floorOf(airspace) }) }} ·
-          {{ $gettext('Ceiling: %{limit}', { limit: ceilingOf(airspace) }) }}
-        </p>
-      </li>
-    </ul>
-    <p v-translate>Please refer to the map.</p>
+          <strong class="airspaces-notice-name">{{ nameOf(airspace) }}</strong>
+          <span class="airspaces-notice-type">{{ typeOf(airspace) }}</span>
+        </span>
+      </component>
+      <p class="airspaces-notice-limits">
+        {{ $gettext('Floor: %{limit}', { limit: floorOf(airspace) }) }} ·
+        {{ $gettext('Ceiling: %{limit}', { limit: ceilingOf(airspace) }) }}
+      </p>
+    </component>
+    <p class="airspaces-notice-hint" v-translate>Please refer to the map.</p>
     <p class="airspaces-notice-source">
       <a href="https://www.openaip.net" target="_blank" rel="noopener">{{ source }}</a>
     </p>
@@ -56,23 +62,24 @@ const props = defineProps({
 const { $gettext, $ngettext } = useGlobalProperties();
 
 const airspaces = ref<AirspaceProperties[]>([]);
+// several airspaces: a line each, unfolded on demand
+const folded = computed(() => airspaces.value.length > 1);
 
 // the airspaces of the box of the document, then those it really crosses; none when the API fails (the notice is a
-// help, the map shows the airspaces too)
+// help, the map shows the airspaces too). The answer for a document left meanwhile is dropped, whether it comes or fails
 async function load(document: C2cDocument) {
   airspaces.value = [];
   if (!isParaglidingDocument(document)) return;
-  const { points, flights } = flownGeometry(document);
-  const extent = pointsExtent(points);
+  const geometry = flownGeometry(document);
+  const extent = pointsExtent(geometry.points);
   if (!extent) return;
+  let crossed: AirspaceProperties[] = [];
   try {
-    const features = await airspacesService.fetchAirspaces(extent);
-    // another document meanwhile
-    if (document !== props.document) return;
-    airspaces.value = crossedAirspaces(features, points, flights);
+    crossed = crossedAirspaces(await airspacesService.fetchAirspaces(extent), geometry);
   } catch {
-    airspaces.value = [];
+    crossed = [];
   }
+  if (document === props.document) airspaces.value = crossed;
 }
 
 watch(
@@ -110,6 +117,8 @@ const intro = computed(() => {
 });
 
 const colorOf = (airspace: AirspaceProperties) => AIRSPACE_COLORS[airspaceFamily(airspace.type)];
+// its name, or its type without one
+const nameOf = (airspace: AirspaceProperties) => airspace.name || $gettext(airspaceTypeName(airspace.type));
 // its type, and its ICAO class when it has one
 function typeOf(airspace: AirspaceProperties) {
   const type = $gettext(airspaceTypeName(airspace.type));
@@ -129,13 +138,28 @@ const warning = computed(() =>
 </script>
 
 <style scoped>
+/* as the notice of the sensitive areas (ProtectionAreasNotice.vue) */
 .airspaces-notice {
   overflow: hidden;
   margin-bottom: 1.5rem;
+  padding: 1.25rem 1.5rem 1.25rem calc(1.5rem - 4px); /* no button to close it; the edge is part of the margin */
+  border: var(--c2c-card-border);
+  border-left: 4px solid var(--airspaces-edge, currentcolor);
+  border-radius: 8px;
+}
+
+@media screen {
+  html[data-theme='dark'] .airspaces-notice.notification {
+    --airspaces-edge: var(--c2c-blue-on-dark);
+    --airspaces-separator: rgba(255, 255, 255, 0.12);
+
+    background: var(--app-surface);
+  }
 }
 
 /* the text in the colour of the site, the title of the notice in that of the notice */
-.airspaces-notice p {
+.airspaces-notice p,
+.airspaces-notice-airspace {
   color: var(--c2c-text);
 }
 
@@ -148,24 +172,58 @@ const warning = computed(() =>
   text-decoration: underline;
 }
 
-.airspaces-notice ul {
-  margin: 0.5rem 0;
-}
-
 .airspaces-notice-airspace {
   margin-top: 0.5rem;
   padding-top: 0.5rem;
-  border-top: 1px solid rgba(0, 0, 0, 0.08);
+  border-top: 1px solid var(--airspaces-separator, rgba(0, 0, 0, 0.08));
+}
+
+.airspaces-notice-airspace + .airspaces-notice-hint {
+  margin-top: 0.5rem;
 }
 
 .airspaces-notice-airspace p {
   margin: 0;
 }
 
-.airspaces-notice-type {
-  display: flex;
-  gap: 0.4rem;
+.airspaces-notice-header {
+  margin: 0;
+}
+
+.airspaces-notice-summary {
+  position: relative;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
   align-items: center;
+}
+
+/* folded, a line: the marker of the details before the name, and what it unfolds under the name */
+summary.airspaces-notice-header {
+  padding-left: 1.125rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+summary.airspaces-notice-header::-webkit-details-marker {
+  display: none;
+}
+
+summary .airspaces-notice-summary::before {
+  content: '▸';
+  position: absolute;
+  top: 0;
+  left: -1.125rem;
+  color: var(--c2c-link-text);
+  transition: transform 0.15s;
+}
+
+details[open] > summary .airspaces-notice-summary::before {
+  transform: rotate(90deg);
+}
+
+details > .airspaces-notice-limits {
+  padding-left: 1.125rem;
 }
 
 .airspaces-notice-color {
@@ -176,11 +234,9 @@ const warning = computed(() =>
   opacity: 0.8;
 }
 
-.airspaces-notice-name {
-  font-weight: bold;
-}
-
+.airspaces-notice-type,
 .airspaces-notice-limits,
+.airspaces-notice-hint,
 .airspaces-notice-source {
   font-size: 0.875rem;
 }
