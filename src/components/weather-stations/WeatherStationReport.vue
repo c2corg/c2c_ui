@@ -60,12 +60,14 @@ import StationCredit from './StationCredit.vue';
 import WeatherChart from './WeatherChart.vue';
 import {
   compassLabels,
+  formatPrecipitation,
   formatSnowChange,
   formatSnowDepth,
   formatTemperature,
   formatTime,
   formatWindSpeed,
   isStale,
+  precipitationTime,
   windFrom,
 } from './weather-stations';
 
@@ -150,14 +152,13 @@ const readings = computed(() => {
     ];
   };
   // how the depth changed, dated as the depth it is counted from
-  const change = (): Item[] => {
+  const change = (key: string, label: string, value: number | null | undefined): Item[] => {
     const depth = latest.snow_depth;
-    const value = station.snow_depth_change_7d;
     if (!depth || typeof value !== 'number') return [];
     return [
       {
-        key: 'snow_change',
-        label: $gettext('Snow change, 7 days'),
+        key,
+        label,
         value: formatSnowChange(value, language),
         time: depth.time,
         formattedTime: formatTime(depth.time, language),
@@ -165,9 +166,29 @@ const readings = computed(() => {
       },
     ];
   };
+  // the sum of 24 hours, which an older API does not give
+  const precipitation = (): Item[] => {
+    const value = station.precipitation_24h;
+    const time = precipitationTime(station);
+    const label = $gettext('Precipitation, 24 h');
+    if (typeof value !== 'number' || !time) {
+      return value === null && station.sensors.includes('precipitation') ? [{ key: 'precipitation', label }] : [];
+    }
+    return [
+      {
+        key: 'precipitation',
+        label,
+        value: formatPrecipitation(value, language),
+        time,
+        formattedTime: formatTime(time, language),
+        stale: isStale(time, station),
+      },
+    ];
+  };
   return [
     ...item('snow_depth', 'snow_depth', $gettext('Snow depth'), ({ value }) => formatSnowDepth(value, language)),
-    ...change(),
+    ...change('snow_change_24h', $gettext('Snow change, 24 h'), station.snow_depth_change_24h),
+    ...change('snow_change', $gettext('Snow change, 7 days'), station.snow_depth_change_7d),
     ...item('temperature', 'temperature', $gettext('Temperature'), ({ value }) => formatTemperature(value, language)),
     ...item('wind_speed', 'wind', $gettext('Wind'), ({ value, time }) => {
       const speed = formatWindSpeed(value, language);
@@ -180,6 +201,7 @@ const readings = computed(() => {
     ...(latest.wind_gust
       ? item('wind_gust', 'wind', $gettext('Gusts'), ({ value }) => formatWindSpeed(value, language))
       : []),
+    ...precipitation(),
   ];
 });
 </script>

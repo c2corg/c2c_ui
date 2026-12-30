@@ -12,7 +12,6 @@
       'c2c-map--narrow': mapSize.width < PHONE_BREAKPOINT,
       'c2c-map--track-times': bigEnoughForTrackTimes || isFullscreen,
       [`c2c-map--cursor-${pointerCursor}`]: !!pointerCursor,
-      'c2c-map--flyover-window': flyoverWindow || panoramaWindow,
     }"
   >
     <div
@@ -413,20 +412,33 @@
           'ol-control-use-map-as-filter--call': callCard,
         }"
       >
-        <input
-          id="filter-documents-with-map"
-          class="switch is-rtl is-rounded is-info is-small"
-          type="checkbox"
-          v-model="filterDocumentsWithMap"
-          @change="automaticBbox = false"
-        />
-        <label
-          for="filter-documents-with-map"
-          :title="filterDocumentsWithMap ? $gettext('Map filter on') : $gettext('Map filter off')"
+        <!-- on a phone, the map shown always filters the results: in their list, the filter is only told, and removed -->
+        <button
+          v-if="filterTeleportTarget && filterDocumentsWithMap"
+          type="button"
+          class="button is-small map-extent-label"
+          :title="$gettext('Remove the filter')"
+          @click="removeFilter"
         >
-          <!-- the map was moved while the results were not filtered by it: a click on the switch syncs them -->
-          <span v-translate>Filter on map extent</span>
-        </label>
+          {{ $gettext('Map area') }}
+          <fa-icon icon="xmark" class="ml-2" />
+        </button>
+        <template v-else-if="!filterTeleportTarget">
+          <input
+            id="filter-documents-with-map"
+            class="switch is-rtl is-rounded is-info is-small"
+            type="checkbox"
+            v-model="filterDocumentsWithMap"
+            @change="automaticBbox = false"
+          />
+          <label
+            for="filter-documents-with-map"
+            :title="filterDocumentsWithMap ? $gettext('Map filter on') : $gettext('Map filter off')"
+          >
+            <!-- the map was moved while the results were not filtered by it: a click on the switch syncs them -->
+            <span v-translate>Filter on map extent</span>
+          </label>
+        </template>
       </div>
     </teleport>
 
@@ -906,13 +918,19 @@ import {
   storeMapSettings,
   withMapUrl,
 } from './map-url-state';
+import { isWholeOutingTrack } from './outing-track';
 import { dotGlyph, lineGlyph } from './overlay-glyphs';
 import type { Waypoint as CameraWaypoint } from './panorama-peaks';
 import {
   crossedAreas,
   documentFlights,
   documentPoints,
+  documentTrack,
+  meetingPoint,
+  pointsDistance,
   segmentCrossedAreas,
+  trackRelation,
+  type AreaRelation,
   type CrossedArea,
 } from './protection-crossing';
 import { scrollPassthrough } from './scroll-passthrough';
@@ -948,6 +966,14 @@ import { viewMode } from '@/js/composables/view-mode';
 import config from '@/js/config';
 import debounce from '@/js/debounce';
 import bus from '@/js/event-bus';
+import {
+  cancelFullscreen,
+  enterFullscreen,
+  enterFullWindow,
+  exitFullscreen,
+  fullscreenElement,
+  onFullscreenChange as listenFullscreen,
+} from '@/js/fullscreen';
 import { DEM_ZOOM } from '@/js/geo/elevation';
 import { distance, lineCoordinates } from '@/js/geo/geometry';
 import {
@@ -1552,7 +1578,7 @@ const mapCollapsed = ref(false);
 // the observer of the map has reported a size at least once (until then, the size of the container is not known)
 let mapObserved = false;
 const mapIsHidden = () => mapCollapsed.value || (mapObserved && map!.getContainer().clientHeight === 0);
-// on a phone the one switch lives in the filter row of the page (filterControlTarget), on a wider layout in the map
+// on a phone, the filter is told in the page (filterControlTarget), on a wider layout the map has its switch
 const filterTeleportTarget = computed(() => props.filterControlTarget);
 // the extent the filter last took from the map, kept while the map is collapsed
 let lastFramedExtent: number[] | null = null;
@@ -1565,13 +1591,17 @@ const callToAction = computed(
   () => filterControlShown.value && mapMovedAway.value && !filterDocumentsWithMap.value && !mapCollapsed.value
 );
 // the call is a card (bigger text, on a plain box) only where its text fits beside the map's controls: on a narrower map
-// (a split screen) the switch stays small, with the same text. On a phone the switch sits in the page, not on the map
+// (a split screen) the switch stays small, with the same text
 // measured in the browser: the text of the card, with its border and padding, is 328px wide, beside the 42px of the
 // controls on its left and the 8px of its margin: 380px of map fit all of it, without an ellipsis
 const CALL_CARD_MIN_MAP_WIDTH = 380;
 const callCard = computed(
-  () => callToAction.value && (!!props.filterControlTarget || mapSize.value.width >= CALL_CARD_MIN_MAP_WIDTH)
+  () => callToAction.value && !props.filterControlTarget && mapSize.value.width >= CALL_CARD_MIN_MAP_WIDTH
 );
+function removeFilter() {
+  automaticBbox = false;
+  filterDocumentsWithMap.value = false;
+}
 const recenterPropositions = ref<{ data?: { features: PhotonFeature[] } | null } | null>(null);
 const showRecenterOnPropositions = ref(false);
 const editMapLink = ref<string | null>(null);
@@ -1955,10 +1985,17 @@ function editExtent(): Extent {
   return positions.reduce<Extent>((acc, [x, y]) => extend(acc, [x, y, x, y]), EMPTY);
 }
 
-// the documents, their waypoints and the geometry edited, not their images nor the waypoints of the overlay
+// the page of an outing whose track covers it all: the map fits the track, in 2D and in 3D, and leaves out the waypoints
+// of its routes. Not in the editor, where the track is being drawn
+const fitsTrackOnly = computed(
+  () => props.documents?.length === 1 && !props.edit && isWholeOutingTrack(props.documents[0])
+);
+
+// the documents, their waypoints (see fitsTrackOnly) and the geometry edited, not their images nor the waypoints of the
+// overlay
 function shownExtent(): Extent {
   const extent = features
-    .filter((feature) => feature.group !== 'images' && feature.group !== 'nearby')
+    .filter(({ group }) => group === 'documents' || (group === 'waypoints' && !fitsTrackOnly.value))
     .map((feature) => geometryExtent(feature.geometry))
     .reduce(extend, editExtent());
   return isFiniteExtent(extent) ? extentFromLonLat(extent) : EMPTY;
@@ -2574,6 +2611,7 @@ function style() {
       detailedBaseLayers.map((layer) => [detailLayerId(layer), rasterSource({ ...layer, ...layer.detailTiles! })])
     ),
     protection: { type: 'geojson', data: EMPTY_COLLECTION },
+    'protection-shown': { type: 'geojson', data: EMPTY_COLLECTION },
     'grey-map': { type: 'geojson', data: WORLD_POLYGON },
     documents: { type: 'geojson', data: EMPTY_COLLECTION },
     profile: { type: 'geojson', data: EMPTY_COLLECTION },
@@ -2639,6 +2677,19 @@ function style() {
       filter: ['==', ['get', 'aerial'], true],
       layout: { visibility: 'none' },
       paint: { 'line-color': 'rgb(30, 30, 30)', 'line-width': 2.5 },
+    },
+    // the outline of the area that the page asked to show (showProtectionAreas), on a white casing
+    {
+      id: 'protection-shown-casing',
+      type: 'line',
+      source: 'protection-shown',
+      paint: { 'line-color': '#ffffff', 'line-width': 8, 'line-opacity': 0.8 },
+    },
+    {
+      id: 'protection-shown-line',
+      type: 'line',
+      source: 'protection-shown',
+      paint: { 'line-color': '#0a58ca', 'line-width': 4 },
     },
     {
       id: 'filter-outline',
@@ -4707,9 +4758,21 @@ function loadProtectionAreas() {
         const flying = !!props.biodivSportsActivities?.includes('paragliding');
         const aerial = (result: BiodivResult) =>
           isAerialArea(result.practices) || !!result.rules?.some((rule) => isAerialRule(rule));
-        let crossed = points.length
-          ? crossedAreas(results, points)
-          : results.filter((result) => intersects(geometryExtent(result.geometry), viewLonLat));
+        const track = documentTrack(located);
+        // the point of a waypoint, an image or an incident tells how far the area is, not those around a route
+        const place = !!located && !['r', 'o'].includes(located.type as string);
+        const relations = new Map<BiodivResult, AreaRelation>();
+        if (track) {
+          for (const result of results) {
+            const relation = trackRelation(result.geometry, track);
+            if (relation) relations.set(result, relation);
+          }
+        }
+        let crossed = track
+          ? [...relations.keys()]
+          : points.length
+            ? crossedAreas(results, points)
+            : results.filter((result) => intersects(geometryExtent(result.geometry), viewLonLat));
         // the areas for flights that a flight without track passes over, between its take-off and its landing
         if (flying && points.length) {
           const flown = segmentCrossedAreas(results.filter(aerial), documentFlights(located));
@@ -4728,6 +4791,10 @@ function loadProtectionAreas() {
               period: result.period ?? null,
               rules: result.rules ?? [],
               aerial: flying && aerial(result),
+              ...(relations.get(result) ?? {
+                crossed: null,
+                distance: place && points.length ? pointsDistance(result.geometry, points) : null,
+              }),
             }))
           );
         }
@@ -4737,28 +4804,82 @@ function loadProtectionAreas() {
   }
 }
 
+// the areas drawn by showProtectionAreas go with the card they came with
+let shownAreaCard: unknown = null;
+watch(protectionSheet, (shown) => {
+  if (!shownAreaCard || shown === shownAreaCard) return;
+  shownAreaCard = null;
+  (map?.getSource('protection-shown') as GeoJSONSource | undefined)?.setData(EMPTY_COLLECTION);
+});
+
+// is a place (longitude, latitude) on the screen? The extent alone holds, in 3D, places beside it; the screen alone, the
+// ones behind the camera
+function isInView([lon, lat]: [number, number]): boolean {
+  const [west, south, east, north] = getExtent('EPSG:4326');
+  if (lon < west || lon > east || lat < south || lat > north) return false;
+  if (!is3d.value) return true;
+  const { x, y } = map!.project([lon, lat]);
+  const { clientWidth, clientHeight } = map!.getContainer();
+  return x >= 0 && x <= clientWidth && y >= 0 && y <= clientHeight;
+}
+
+// no closer to a tiny area: what is around it still tells where it is
+const AREA_MAX_ZOOM = 15;
+
+/**
+ * Shows these areas of the page's notice (one, or the parts of one): their outline and their card, as after a click on
+ * the first. The view stays as it is when it holds the place where the document meets them (the first view does), or
+ * else moves there, without a change of zoom; but it moves closer to an area too small to be seen in it.
+ */
+function showProtectionAreas(ids: number[]) {
+  const areas = ids.flatMap((id) => biodivAreas.get(id) ?? []);
+  if (!map || !areas.length) return;
+  protectionAreasVisible.value = true;
+  const extent = areas.map((area) => geometryExtent(area.geometry)).reduce(extend, EMPTY);
+  const shownDocument = props.documents?.[0];
+  const [lon, lat] = meetingPoint(
+    areas.map((area) => area.geometry),
+    documentTrack(shownDocument) ?? documentPoints(shownDocument).map((point) => [point])
+  ) ?? [(extent[0] + extent[2]) / 2, (extent[1] + extent[3]) / 2];
+  const fitted = map.cameraForBounds(extent as [number, number, number, number], { bearing: map.getBearing() });
+  const closer = Math.min((fitted?.zoom ?? 0) - Math.log2(3), AREA_MAX_ZOOM);
+  if (fitted && 2 ** (map.getZoom() - fitted.zoom!) < 1 / 5 && closer > map.getZoom()) {
+    map.easeTo({ center: fitted.center, zoom: closer }); // a third of the view
+  } else if (!isInView([lon!, lat!])) {
+    map.easeTo({ center: [lon!, lat!] });
+  }
+  openProtectionCard(BiodivInformation, { data: JSON.parse(areas[0]!.properties!.biodivData as string) });
+  shownAreaCard = protectionSheet.value;
+  (map.getSource('protection-shown') as GeoJSONSource | undefined)?.setData({
+    type: 'FeatureCollection',
+    features: areas,
+  });
+}
+
 // --- full screen ---
 
+let stopListenFullscreen: (() => void) | null = null;
 const fullScreenElement = () =>
   (props.fullScreenElementId && document.getElementById(props.fullScreenElementId)) || rootElementEl.value!;
 
 function toggleFullscreen() {
-  if (document.fullscreenElement) {
-    document.exitFullscreen();
+  if (fullscreenElement()) {
+    void exitFullscreen();
   } else {
-    fullScreenElement().requestFullscreen();
+    void enterFullscreen(fullScreenElement());
   }
 }
 
 function onFullscreenChange() {
   // the full screen of the panorama left (Esc, the system), its own or that of the map before it: the panorama with it
   const root = rootElementEl.value;
-  if ((panoramaFullscreen || panoramaKeptFullscreen) && !(root && document.fullscreenElement?.contains(root))) {
+  if ((panoramaFullscreen || panoramaKeptFullscreen) && !(root && fullscreenElement()?.contains(root))) {
     // one step back at a time: the sheet of a summit, the picker of a point first, the view then stays over the whole window
     if (panoramaEl.value?.stepBack?.() || cameraEl.value?.stepBack?.()) {
       panoramaFullscreen = false;
       panoramaKeptFullscreen = false;
-      panoramaWindow.value = true;
+      enterFullWindow(root!, { escape: false });
+      panoramaFullscreen = true;
     } else {
       panoramaFullscreen = false;
       closePanorama();
@@ -4767,17 +4888,17 @@ function onFullscreenChange() {
   }
   // the full screen of the flyover left (Esc, the system), or that the map was in: the flyover with it
   if (
-    (flyoverFrom?.fullscreen && document.fullscreenElement !== root) ||
-    (flyoverFrom?.keptFullscreen && !(root && document.fullscreenElement?.contains(root)))
+    (flyoverFrom?.fullscreen && fullscreenElement() !== root) ||
+    (flyoverFrom?.keptFullscreen && !(root && fullscreenElement()?.contains(root)))
   ) {
     void stopFlyover();
   }
-  const fullscreen = !!document.fullscreenElement && document.fullscreenElement === fullScreenElement();
+  const fullscreen = !!fullscreenElement() && fullscreenElement() === fullScreenElement();
   if (fullscreen === isFullscreen.value) return;
   isFullscreen.value = fullscreen;
   showLayerSwitcher.value = false;
   // the size of the map changed: the same rule as a resize (see fitMapToDocuments); the flyover has its own camera
-  if (!flyoverFrom) setTimeout(() => fitMapToDocuments(), 0);
+  if (!flyoverFrom) setTimeout(() => map && fitMapToDocuments(), 0);
 }
 
 // --- the elevation profile ---
@@ -5070,7 +5191,7 @@ function open3d() {
   documents3dVersion++;
   // a list of documents (search results) can be anywhere: the 3D view tilts the view of the map, it does not fit them.
   // Nor while editing
-  bounds3d = isList.value || editor ? getExtent('EPSG:4326') : bounds3dOf(markers, lines);
+  bounds3d = isList.value || editor ? getExtent('EPSG:4326') : bounds3dOf(fitsTrackOnly.value ? [] : markers, lines);
   const country = baseLayers.find((layer) => layer.title === base.value)?.country ?? documentsCountry();
   // the same layer in 3D when it has one there, else the orthophoto of its country
   base3d.value = (
@@ -5138,8 +5259,6 @@ function close3d() {
 // the flyover: shown, and its component and the flights it may follow being loaded
 const flyover = ref(false);
 const flyoverLoading = ref(false);
-// without the Fullscreen API (iPhone): the map over the whole window
-const flyoverWindow = ref(false);
 const flyoverParts = shallowRef<number[][][]>([]);
 // what to go back to: the 3D view or not, its camera and its layer, the full screen entered by the flyover (left when it
 // closes), or the full screen the map was already in (kept)
@@ -5225,50 +5344,21 @@ function centreOnPeak(lonLat: [number, number]) {
 // The panorama over the whole screen: the map in full screen, asked on the click (a browser only allows it then),
 // else over the whole window (an iPhone has no full screen for a page). Left with the panorama, and the panorama with
 // it (Esc).
-const panoramaWindow = ref(false);
 // in full screen for the panorama, or already before it (the button of the map, kept when the panorama is closed)
 let panoramaFullscreen = false;
 let panoramaKeptFullscreen = false;
 
-// Over the whole window (the flyover or the panorama without the Fullscreen API): an ancestor with a z-index of its own
-// (the map pinned to the top of a waypoint, under the navigation bar) would keep the map under the bar and the menu,
-// whatever the z-index of the map. Raised meanwhile, its own z-index back after
-let raisedAncestors: { element: HTMLElement; zIndex: string }[] = [];
-function lowerAncestors() {
-  raisedAncestors.forEach(({ element, zIndex }) => (element.style.zIndex = zIndex));
-  raisedAncestors = [];
-}
-watch(
-  () => flyoverWindow.value || panoramaWindow.value,
-  (overWindow) => {
-    lowerAncestors();
-    if (!overWindow) return;
-    for (let element = rootElementEl.value?.parentElement; element; element = element.parentElement) {
-      if (getComputedStyle(element).zIndex === 'auto') continue;
-      raisedAncestors.push({ element, zIndex: element.style.zIndex });
-      element.style.zIndex = '2000';
-    }
-  }
-);
 function enterPanoramaScreen() {
   const root = rootElementEl.value!;
   // the map in full screen already (its button): it stays so
-  panoramaKeptFullscreen = !!document.fullscreenElement?.contains(root);
+  panoramaKeptFullscreen = !!fullscreenElement()?.contains(root);
   if (panoramaKeptFullscreen) return;
-  if (!document.fullscreenEnabled) {
-    panoramaWindow.value = true;
-    return;
-  }
-  root.requestFullscreen().then(
-    () => {
-      // granted after the panorama was closed: left at once
-      if (overScreenOpen()) panoramaFullscreen = true;
-      else if (document.fullscreenElement === root) document.exitFullscreen().catch(() => undefined);
-    },
-    () => {
-      if (overScreenOpen()) panoramaWindow.value = true;
-    }
-  );
+  void enterFullscreen(root, { escape: false }).then((current) => {
+    if (!current || fullscreenElement() !== root) return;
+    // granted after the panorama was closed: left at once
+    if (overScreenOpen()) panoramaFullscreen = true;
+    else void exitFullscreen();
+  });
 }
 
 function closePanorama() {
@@ -5281,12 +5371,13 @@ function closePanorama() {
 const overScreenOpen = () => !!panoramaFrom.value || !!cameraPosition.value;
 
 function leaveOverScreen() {
-  panoramaWindow.value = false;
-  if (panoramaFullscreen && document.fullscreenElement === rootElementEl.value) {
-    document.exitFullscreen().catch(() => undefined);
-  }
+  const root = rootElementEl.value!;
+  if (!panoramaKeptFullscreen) cancelFullscreen(root);
+  const own = !panoramaKeptFullscreen && panoramaFullscreen && fullscreenElement() === root;
+  // forgotten first: over the window, the exit is told at once, and would step back in the view being closed
   panoramaFullscreen = false;
   panoramaKeptFullscreen = false;
+  if (own) void exitFullscreen();
 }
 
 // --- the camera view (CameraView.vue): the summits and the passes seen from the position followed, named over the
@@ -5417,7 +5508,7 @@ async function startFlyover() {
     base3d: base3d.value,
     fullscreen: false,
     // the map in full screen already (its button): the flyover plays in it, and leaves it as it was
-    keptFullscreen: !!document.fullscreenElement?.contains(rootElementEl.value!),
+    keptFullscreen: !!fullscreenElement()?.contains(rootElementEl.value!),
   };
   flyoverFrom = from;
   flyoverLoading.value = true;
@@ -5437,25 +5528,14 @@ async function startFlyover() {
   hideProfileCursor();
   // asked first: the browser only allows it on the click itself
   const root = rootElementEl.value!;
-  // a browser may never answer (some embedded views): over the window after a while, in full screen if it comes later
-  const entered: Promise<boolean> = from.keptFullscreen
-    ? Promise.resolve(true)
-    : document.fullscreenEnabled
-      ? root.requestFullscreen().then(
-          () => {
-            // granted after the flyover was closed: left at once, unless another flyover plays in it
-            if (flyoverFrom !== from) {
-              if (!flyoverFrom && document.fullscreenElement === root) document.exitFullscreen().catch(() => undefined);
-              return false;
-            }
-            from.fullscreen = true;
-            flyoverWindow.value = false;
-            return true;
-          },
-          () => false
-        )
-      : Promise.resolve(false);
-  const fullscreen = Promise.race([entered, new Promise<boolean>((resolve) => setTimeout(resolve, 1500, false))]);
+  const fullscreen = from.keptFullscreen
+    ? Promise.resolve()
+    : enterFullscreen(root, { escape: false }).then((current) => {
+        if (!current || fullscreenElement() !== root) return;
+        // granted after the flyover was closed: left at once, unless another flyover plays in it
+        if (flyoverFrom === from) from.fullscreen = true;
+        else if (!flyoverFrom) void exitFullscreen();
+      });
   if (!is3d.value) open3d();
   // over the ground as it is, whatever map the 3D view showed: the orthophoto of the country of the document (its
   // areas: the boxes of the countries overlap, Chamonix is in that of Switzerland), else of the place of its track, else
@@ -5468,7 +5548,7 @@ async function startFlyover() {
     orthoLayerOf(points) ||
     worldLayer
   ).title;
-  const [inFullscreen, loaded] = await Promise.all([
+  const [, loaded] = await Promise.all([
     fullscreen,
     loadFlyover().then(
       () => true,
@@ -5483,7 +5563,6 @@ async function startFlyover() {
     return;
   }
   flyoverLoading.value = false;
-  flyoverWindow.value = !inFullscreen && !from.fullscreen;
   flyoverParts.value = parts;
   flyover.value = true;
   showLayers();
@@ -5496,10 +5575,10 @@ async function stopFlyover() {
   flyoverClosedAt = performance.now();
   flyover.value = false;
   flyoverLoading.value = false;
-  flyoverWindow.value = false;
-  if (from.fullscreen && document.fullscreenElement === rootElementEl.value) {
-    document.exitFullscreen().catch(() => undefined);
-  }
+  const root = rootElementEl.value!;
+  // also one the browser has still to answer
+  if (!from.keptFullscreen) cancelFullscreen(root);
+  if (from.fullscreen && fullscreenElement() === root) void exitFullscreen();
   // MapFlyover removed its layers
   await nextTick();
   if (!map) return;
@@ -6004,7 +6083,7 @@ onMounted(() => {
   updateViewPlace();
   updateEditMapLink();
 
-  document.addEventListener('fullscreenchange', onFullscreenChange);
+  stopListenFullscreen = listenFullscreen(onFullscreenChange);
   document.addEventListener('click', onSheetOutsideClick);
   window.addEventListener('resize', placeSheet);
   // scrolling the page past the map does not zoom or pan it; nothing to scroll in full screen
@@ -6019,11 +6098,11 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
-  // the page left while the map covered the window (a peak of the panorama clicked)
-  lowerAncestors();
-  if (flyoverFrom?.fullscreen && document.fullscreenElement === rootElementEl.value) {
-    document.exitFullscreen().catch(() => undefined);
-  }
+  // the page left while the map was in full screen (a peak of the panorama clicked); not listened to: no map to fit
+  stopListenFullscreen?.();
+  const inFullscreen = fullscreenElement();
+  cancelFullscreen(rootElementEl.value!);
+  if (inFullscreen?.contains(rootElementEl.value!)) void exitFullscreen();
   flyoverFrom = null;
   DENSITY_TYPES.forEach(cancelDensityRequest);
   waypointsRequest?.abort();
@@ -6035,7 +6114,6 @@ onBeforeUnmount(() => {
   clearTimeout(sheetTimeout);
   document.removeEventListener('click', onSheetOutsideClick);
   window.removeEventListener('resize', placeSheet);
-  document.removeEventListener('fullscreenchange', onFullscreenChange);
   showLayerSwitcher.value = false;
   stopScrollPassthrough?.();
   stopScrollPassthrough = null;
@@ -6056,6 +6134,7 @@ defineExpose({
   fitMapToDocuments,
   isMovedByUser: () => userMoved,
   highlightOverlayTrack,
+  showProtectionAreas,
   // the sheet of a route, an outing or a waypoint of the page's lists
   openSheet: openDocumentSheet,
   closeSheet,
@@ -6701,15 +6780,6 @@ button.ol-control-layer-switcher-close {
   display: none !important;
 }
 
-/* without the Fullscreen API: over the whole window */
-.c2c-map--flyover-window {
-  position: fixed !important;
-  inset: 0;
-  z-index: 2000;
-  width: 100vw !important;
-  height: 100dvh !important;
-}
-
 .ol-control-use-map-as-filter {
   top: calc(0.5em + var(--map-inset-top));
   left: calc(1em + var(--map-button-size));
@@ -6738,7 +6808,7 @@ button.ol-control-layer-switcher-close {
   }
 }
 
-/* on a phone, the switch sits in the filter row of the page (DocumentsView.vue): in the flow, plain, no card. Declared after
+/* on a phone, the filter is told under the filters of the page (DocumentsView.vue): in the flow, plain, no card. Declared after
    the base rule, with a higher specificity: the base one would keep its white background. The call keeps its card */
 .ol-control-use-map-as-filter.ol-control-use-map-as-filter--in-page {
   position: static;
@@ -6747,6 +6817,10 @@ button.ol-control-layer-switcher-close {
   height: auto;
   padding: 0;
   background: none;
+}
+
+.map-extent-label {
+  margin-top: 0.4rem;
 }
 
 /* the map moved while its filter was off: the switch asks for a click, in a bigger text on a plain card */
@@ -7026,7 +7100,7 @@ button.ol-control-layer-switcher-close {
   position: fixed;
   bottom: var(--c2c-bottom-bar-height);
   /* the tab bar of a phone has the safe area already */
-  --sheet-padding-bottom: calc(max(0px, env(safe-area-inset-bottom) - var(--c2c-bottom-bar-height)) + 0.9rem);
+  --sheet-padding-bottom: calc(max(0px, var(--c2c-safe-area-bottom) - var(--c2c-bottom-bar-height)) + 0.9rem);
 }
 
 /* the name of a highlighted document, on its right, as the labels of the map before (black with a 3px white halo),

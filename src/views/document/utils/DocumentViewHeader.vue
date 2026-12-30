@@ -40,7 +40,8 @@
             <fa-layers>
               <!-- the image glyph stops 1/16 em above the baseline of the other icons: down to it -->
               <fa-icon icon="image" transform="down-1" />
-              <fa-icon icon="circle" :style="{ color: 'white' }" transform="shrink-5 right-5 up-6" />
+              <!-- the plus is a hole in the green circle: white behind it, smaller than the circle not to show around -->
+              <fa-icon icon="circle" :style="{ color: 'white' }" transform="shrink-8 right-5 up-5" />
               <fa-icon icon="plus-circle" :style="{ color: 'green' }" transform="shrink-5 right-5 up-5" />
             </fa-layers>
           </span>
@@ -61,6 +62,8 @@
         </h1>
       </div>
 
+      <section-links v-if="isNormalView && $screen.isMobile" />
+
       <images-uploader ref="uploader" :lang="lang!" :parent-document="document" />
     </div>
   </div>
@@ -73,6 +76,7 @@ import DocumentVersionBanner from './DocumentVersionBanner.vue';
 import FavouriteButton from './FavouriteButton.vue';
 import FollowButton from './FollowButton.vue';
 import GotopButton from './GotopButton.vue';
+import SectionLinks from './SectionLinks.vue';
 import SocialNetworkSharing from './SocialNetworkSharing.vue';
 
 import ImagesUploader from '@/components/images-uploader/ImagesUploader.vue';

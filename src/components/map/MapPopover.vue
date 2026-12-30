@@ -29,6 +29,7 @@
 import { nextTick, onBeforeUnmount, onMounted, type PropType, ref, shallowRef, useTemplateRef } from 'vue';
 
 import CloseButton from '@/components/generics/buttons/CloseButton.vue';
+import { fullscreenElement, onFullscreenChange } from '@/js/fullscreen';
 import { useUid } from '@/js/uid';
 
 const props = defineProps({
@@ -43,7 +44,7 @@ const { uid } = useUid();
 const titleId = `map-popover-title-${uid}`;
 const popoverEl = useTemplateRef<HTMLElement>('popover');
 const position = ref({ left: 0, top: 0 });
-const fullscreen = shallowRef(document.fullscreenElement);
+const fullscreen = shallowRef(fullscreenElement());
 
 const MARGIN = 8;
 
@@ -68,8 +69,9 @@ function close() {
   emit('close');
 }
 
-async function onFullscreenChange() {
-  fullscreen.value = document.fullscreenElement;
+let stopListenFullscreen: (() => void) | null = null;
+async function updateFullscreen() {
+  fullscreen.value = fullscreenElement();
   await nextTick();
   place();
 }
@@ -95,7 +97,7 @@ let resizeObserver: ResizeObserver | undefined;
 onMounted(async () => {
   document.addEventListener('pointerdown', onPointerDown, true);
   document.addEventListener('keydown', onKeyDown, true);
-  document.addEventListener('fullscreenchange', onFullscreenChange);
+  stopListenFullscreen = onFullscreenChange(updateFullscreen);
   // scrolled: the gear moves with its panel
   window.addEventListener('scroll', place, true);
   window.addEventListener('resize', place);
@@ -112,7 +114,7 @@ onBeforeUnmount(() => {
   resizeObserver?.disconnect();
   document.removeEventListener('pointerdown', onPointerDown, true);
   document.removeEventListener('keydown', onKeyDown, true);
-  document.removeEventListener('fullscreenchange', onFullscreenChange);
+  stopListenFullscreen?.();
   window.removeEventListener('scroll', place, true);
   window.removeEventListener('resize', place);
 });
@@ -152,7 +154,7 @@ onBeforeUnmount(() => {
     width: auto;
     max-width: none;
     max-height: 70%;
-    padding-bottom: calc(0.75rem + env(safe-area-inset-bottom));
+    padding-bottom: calc(0.75rem + var(--c2c-safe-area-bottom));
     border-width: 1px 0 0;
     border-radius: var(--c2c-floating-radius) var(--c2c-floating-radius) 0 0;
   }

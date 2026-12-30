@@ -50,6 +50,7 @@ import { useGlobalProperties } from '@/js/composables/global-properties';
 import { useMapTrackCursor } from '@/js/composables/map-track-cursor';
 import debounce from '@/js/debounce';
 import bus from '@/js/event-bus';
+import { fullscreenElement } from '@/js/fullscreen';
 import { lineCoordinates } from '@/js/geo/geometry';
 import { toLonLat } from '@/js/geo/projection';
 import { linesWithSeconds } from '@/js/geo/track-time';
@@ -441,7 +442,7 @@ function showFocus(visible: boolean) {
 
 // in the OS full screen, or in the map box pinned to the whole window (MapBox.vue)
 function isFullView() {
-  return !!window.document.fullscreenElement || !!graph.value?.closest('.full-window');
+  return !!fullscreenElement() || !!graph.value?.closest('.full-window');
 }
 
 /** A tick label, the last one with the unit of the axis (the axis has no legend to cross the line) */
@@ -763,7 +764,7 @@ onBeforeUnmount(() => {
   }
 }
 
-:is(:fullscreen, .full-window) .elevation-profile-container {
+:is([data-fullscreen], .full-window) .elevation-profile-container {
   position: absolute;
   bottom: 0;
   height: 30%;

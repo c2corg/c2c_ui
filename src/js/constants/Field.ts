@@ -54,6 +54,8 @@ export type FieldProperties = {
   // the activities and waypoint types the field is shown for
   activities?: string[];
   waypoint_types?: string[];
+  // a filter shown in the list of waypoints while no waypoint type is chosen
+  visibleWithoutType?: boolean;
   associationEditorOrder?: number;
   name?: string;
 };
@@ -182,6 +184,7 @@ export default class Field {
   declare documentType?: string;
   declare activities?: string[];
   declare waypoint_types?: string[];
+  declare visibleWithoutType?: boolean;
   declare associationEditorOrder?: number;
   defaultUrlQuery?: string | number;
   extraIsVisibleFor: (document: FieldDocument) => boolean;
@@ -447,8 +450,9 @@ export default class Field {
       return true;
     }
 
-    if (!waypointTypes) {
-      return false;
+    // no type chosen: [''] from the URL
+    if (!waypointTypes?.some(Boolean)) {
+      return Boolean(this.visibleWithoutType);
     }
 
     return utils.intersectionIsNotNull(this.waypoint_types, waypointTypes);

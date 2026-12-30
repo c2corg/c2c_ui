@@ -220,6 +220,7 @@ import { type TerrainRenderer, terrainRenderer, type TerrainSheet } from './pano
 
 import { useEscapeLayer } from '@/js/composables/escape-layer';
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import { nativeFullscreenElement, onFullscreenChange } from '@/js/fullscreen';
 import { formatLength, formatNumber } from '@/js/length-format';
 import { useAppSettingsStore } from '@/stores/app-settings';
 
@@ -1869,11 +1870,12 @@ const message = computed<{ text: string; error?: boolean } | null>(() => {
 // are wrong. Where it cannot (no full screen, iOS, refused), the view turns itself (checkTurn)
 type LockableOrientation = ScreenOrientation & { lock?: (type: string) => Promise<void>; unlock?: () => void };
 let screenLocked = false;
+let stopListenFullscreen: (() => void) | null = null;
 function lockScreen() {
   const orientation = screen.orientation as LockableOrientation | undefined;
   // full screen left: unlocked with it
-  if (!document.fullscreenElement) screenLocked = false;
-  if (!document.fullscreenElement || !orientation?.lock || screenLocked) return;
+  if (!nativeFullscreenElement()) screenLocked = false;
+  if (!nativeFullscreenElement() || !orientation?.lock || screenLocked) return;
   orientation.lock('any').then(
     () => {
       screenLocked = true;
@@ -1964,7 +1966,7 @@ onMounted(() => {
   screen.orientation?.addEventListener('change', onScreenTurn);
   // the full screen asked for by the map, granted now or soon
   lockScreen();
-  document.addEventListener('fullscreenchange', lockScreen);
+  stopListenFullscreen = onFullscreenChange(lockScreen);
   document.addEventListener('visibilitychange', onVisibility);
   void startCamera();
   void startSensors();
@@ -1976,7 +1978,7 @@ onBeforeUnmount(() => {
   request++;
   observer?.disconnect();
   screen.orientation?.removeEventListener('change', onScreenTurn);
-  document.removeEventListener('fullscreenchange', lockScreen);
+  stopListenFullscreen?.();
   document.removeEventListener('visibilitychange', onVisibility);
   unlockScreen();
   clearTimeout(turnTimer);
@@ -2065,7 +2067,7 @@ onBeforeUnmount(() => {
 /* the hint of the telephoto lens: above the buttons of the zoom, and the small map with its badge */
 .camera-view-hint {
   position: absolute;
-  bottom: calc(env(safe-area-inset-bottom) + 58px + 92px + 6px + 8px);
+  bottom: calc(var(--c2c-safe-area-bottom) + 58px + 92px + 6px + 8px);
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -2085,7 +2087,7 @@ onBeforeUnmount(() => {
   cursor: pointer;
 
   @container (orientation: landscape) {
-    bottom: calc(env(safe-area-inset-bottom) + 52px + 76px + 6px + 8px);
+    bottom: calc(var(--c2c-safe-area-bottom) + 52px + 76px + 6px + 8px);
   }
 }
 
@@ -2176,16 +2178,16 @@ onBeforeUnmount(() => {
 }
 
 .camera-view-waypoints {
-  bottom: calc(env(safe-area-inset-bottom) + 58px);
+  bottom: calc(var(--c2c-safe-area-bottom) + 58px);
 
   @container (orientation: landscape) {
-    bottom: calc(env(safe-area-inset-bottom) + 52px);
+    bottom: calc(var(--c2c-safe-area-bottom) + 52px);
   }
 }
 
 .camera-view-zoom {
   position: absolute;
-  bottom: calc(env(safe-area-inset-bottom) + 58px);
+  bottom: calc(var(--c2c-safe-area-bottom) + 58px);
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -2196,7 +2198,7 @@ onBeforeUnmount(() => {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
 
   @container (orientation: landscape) {
-    bottom: calc(env(safe-area-inset-bottom) + 52px);
+    bottom: calc(var(--c2c-safe-area-bottom) + 52px);
   }
 }
 
@@ -2226,7 +2228,7 @@ onBeforeUnmount(() => {
 /* the small map: a round button above the strip of the directions, its badge says it goes back to the map */
 .camera-view-map {
   position: absolute;
-  bottom: calc(env(safe-area-inset-bottom) + 58px);
+  bottom: calc(var(--c2c-safe-area-bottom) + 58px);
   left: 12px;
   width: 92px;
   height: 92px;
@@ -2236,7 +2238,7 @@ onBeforeUnmount(() => {
   cursor: pointer;
 
   @container (orientation: landscape) {
-    bottom: calc(env(safe-area-inset-bottom) + 52px);
+    bottom: calc(var(--c2c-safe-area-bottom) + 52px);
     width: 76px;
     height: 76px;
   }

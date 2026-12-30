@@ -42,8 +42,8 @@
     }
   }
 
-  &.ol-touch:fullscreen,
-  :fullscreen &.ol-touch {
+  &.ol-touch[data-fullscreen],
+  [data-fullscreen] &.ol-touch {
     --map-inset-top: 1em;
     --map-inset-bottom: 1em;
   }

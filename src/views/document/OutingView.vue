@@ -8,11 +8,25 @@
     ></masked-document-version-info>
     <document-view-header v-if="document" :document="document" :version="version" />
 
+    <!-- one question at most on the route: its access, else a photo -->
+    <route-access-card
+      v-if="document && isNormalView"
+      :key="document.document_id"
+      :outing="document"
+      @asked="accessAsked = $event"
+    />
+    <route-photo-card
+      v-if="document && isNormalView && accessAsked === false"
+      :key="'photo-' + document.document_id"
+      :outing="document"
+    />
+
     <images-box v-if="document" :document="document" priority />
 
     <div v-if="document" class="columns is-multiline is-block-print">
       <div class="column is-3 no-print" :class="{ 'is-wide-map': hasWideMap(document.activities) }">
         <map-box
+          ref="mapBox"
           :document="document"
           @has-protection-area="hasProtectionArea = true"
           @protection-areas-crossed="crossedAreas = $event"
@@ -111,6 +125,9 @@
             :areas="crossedAreas"
             :activities="document.activities"
             :swiss="!crossedAreas.length"
+            :date-start="document.date_start"
+            :date-end="document.date_end"
+            @show-on-map="mapBox?.showProtectionAreas($event)"
           />
           <!-- an outing of paragliding: the airspaces of its flight -->
           <airspaces-notice :document="document" />
@@ -130,7 +147,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, useTemplateRef } from 'vue';
 
 import AirspacesNotice from './utils/AirspacesNotice.vue';
 import DocumentPrintLicense from './utils/DocumentPrintLicense.vue';
@@ -141,6 +158,8 @@ import AvalancheBox from './utils/boxes/AvalancheBox.vue';
 import CommentsBox from './utils/boxes/CommentsBox.vue';
 import ImagesBox from './utils/boxes/ImagesBox.vue';
 import MapBox from './utils/boxes/MapBox.vue';
+import RouteAccessCard from './utils/boxes/RouteAccessCard.vue';
+import RoutePhotoCard from './utils/boxes/RoutePhotoCard.vue';
 import ToolBox from './utils/boxes/ToolBox.vue';
 import { documentViewProps, useDocumentView } from './utils/document-view';
 import ActivitiesField from './utils/field-viewers/ActivitiesField.vue';
@@ -157,9 +176,14 @@ import { hasWideMap } from '@/js/wide-map-activities';
 
 const props = defineProps(documentViewProps);
 
-const { promise, documentType, fields, document, version, locale } = useDocumentView<Outing>(props);
+const { promise, documentType, fields, document, version, locale, isNormalView } = useDocumentView<Outing>(props);
+
+// whether the access of the route is asked; null while it is not known
+const accessAsked = ref<boolean | null>(null);
 
 // the sensitive areas the map found where the document is
 const hasProtectionArea = ref(false);
 const crossedAreas = ref<CrossedArea[]>([]);
+// its map, which shows an area of the notice
+const mapBox = useTemplateRef<InstanceType<typeof MapBox>>('mapBox');
 </script>

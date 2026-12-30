@@ -25,7 +25,7 @@
       <button
         ref="handleEl"
         type="button"
-        class="document-sheet-handle"
+        class="sheet-handle document-sheet-handle"
         :aria-label="$gettext('Resize the panel')"
         @click="toggle"
       />
@@ -177,43 +177,13 @@ function onLinkClick(event: MouseEvent) {
   touch-action: none;
 }
 
-/* the handle of a bottom sheet: the bar, and the room around it */
-.document-sheet-handle {
-  position: absolute;
-  top: 0;
-  right: 0;
-  left: 0;
-  width: 100%;
-  height: 1.1rem;
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: ns-resize;
-
-  &::before {
-    content: '';
-    position: absolute;
-    top: 0.4rem;
-    left: 50%;
-    width: 2.5rem;
-    height: 4px;
-    transform: translateX(-50%);
-    border-radius: 2px;
-    background: var(--c2c-grey-lighter);
-  }
-
-  &:hover::before {
-    background: var(--c2c-grey);
-  }
-}
-
 .document-sheet-body {
   display: flex;
   flex: 0 1 auto;
   flex-direction: column;
   gap: 0.75rem;
   min-height: 0;
-  padding: 0.35rem 1rem var(--sheet-padding-bottom, calc(env(safe-area-inset-bottom) + 0.9rem));
+  padding: 0.35rem 1rem var(--sheet-padding-bottom, calc(var(--c2c-safe-area-bottom) + 0.9rem));
   overflow-y: auto;
   overscroll-behavior: contain;
 }

@@ -4,7 +4,7 @@
     <!-- the Nivo page of the former metaskirando site -->
     <router-link :to="{ name: 'snow-stations' }" class="snow-link" data-test="link-snow-stations">
       <fa-icon icon="chart-line" class="snow-link-icon" />
-      <span>{{ $gettext('Automatic snow stations') }}</span>
+      <span>{{ $gettext('Weather stations') }}</span>
     </router-link>
     <!-- the avalanche danger and the snow of all the regions, as a table -->
     <router-link :to="{ name: 'conditions' }" class="snow-link" data-test="link-conditions">

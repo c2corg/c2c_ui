@@ -80,6 +80,21 @@ describe('WeatherStationReport', () => {
     });
   });
 
+  it('says the change over 24 hours and the precipitation, of a rain gauge too', () => {
+    const station = {
+      ...STATION,
+      sensors: ['snow_depth', 'precipitation'],
+      snow_depth_change_24h: 8,
+      precipitation_24h: 12,
+      latest: { ...STATION.latest, precipitation_24h: { value: 12, time: '2026-12-24T04:00:00Z' } },
+    };
+    answer(observations(station));
+    const wrapper = mountReport({ station });
+    expect(reading(wrapper, 'snow_change_24h').text()).toContain('+8\u00a0cm');
+    expect(reading(wrapper, 'precipitation').find('strong').text()).toBe('12\u00a0mm');
+    expect(reading(wrapper, 'precipitation').find('time').text()).toBe('24 Dec, 05:00');
+  });
+
   it('does not show an old value as current, nor a value never measured', async () => {
     const station = {
       ...STATION,

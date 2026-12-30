@@ -133,13 +133,6 @@
               : $gettext('No missing link found in this text.')
           }}
         </p>
-        <!-- one link by document for all the fields: where that of a name written here is -->
-        <template v-if="suggestionsStatus === 'ready' && elsewhere.length">
-          <p class="note">{{ $gettext('One link per document is enough:') }}</p>
-          <ul class="note elsewhere">
-            <li v-for="name of elsewhere" :key="`${name.field}-${name.name}`">{{ elsewhereText(name) }}</li>
-          </ul>
-        </template>
       </template>
       <ul v-else class="suggestion-list">
         <li v-for="suggestion of fieldSuggestions" :key="suggestionKey(suggestion)" class="suggestion">
@@ -165,15 +158,24 @@
               </span>
             </p>
             <div class="buttons are-small">
-              <button type="button" class="button is-primary" @click="linkSuggestion(suggestion)">
+              <button type="button" class="button is-primary" @click="linkSuggestion(suggestion, onTouchScreen())">
                 {{ $gettext('Link') }}
               </button>
-              <button type="button" class="button" @click="changeSuggestion(suggestion)">
+              <button type="button" class="button" @click="changeSuggestion(suggestion, onTouchScreen())">
                 {{ $gettext('Change…') }}
               </button>
               <button type="button" class="button" @click="showSuggestion(suggestion)">
                 {{ $gettext('Show') }}
               </button>
+              <router-link
+                :to="targetRoute(suggestion)"
+                target="_blank"
+                class="button"
+                :title="$gettext('Open in a new tab')"
+                :aria-label="$gettext('Open in a new tab')"
+              >
+                <fa-icon icon="external-link-alt" />
+              </router-link>
             </div>
           </div>
         </li>
@@ -225,7 +227,8 @@
         @paste="onPaste"
         @focus="onTextareaFocus"
         @blur="onTextareaBlur"
-        @pointerdown="onTextareaPointerdown"
+        @touchstart.passive="onTextareaTouchstart"
+        @touchend="onTextareaTouchend"
         @click="onTextareaClick"
         @keydown="onTextareaKeydown"
         @keyup="onTextareaKeyup"
@@ -250,7 +253,7 @@
         >{{ text.slice(listSelected.end) }}
       </div>
 
-      <!-- clicked or Alt+Enter on underlined words: what they would link to. On a phone, a bar above the keyboard -->
+      <!-- clicked or Alt+Enter on underlined words: what they would link to. On a phone, a bar at the bottom -->
       <div
         v-if="card"
         ref="cardElement"
@@ -284,6 +287,16 @@
             {{ $gettext('Link') }}
           </button>
           <button type="button" class="button" @click="changeFromCard">{{ $gettext('Change…') }}</button>
+          <!-- a new tab: the text being edited stays -->
+          <router-link
+            :to="targetRoute(card)"
+            target="_blank"
+            class="button"
+            :title="$gettext('Open in a new tab')"
+            :aria-label="$gettext('Open in a new tab')"
+          >
+            <fa-icon icon="external-link-alt" />
+          </router-link>
         </div>
         <p v-if="!isPhone" class="hint">{{ $gettext('Alt+Enter in the text, Esc to close') }}</p>
       </div>
@@ -348,7 +361,13 @@ import { activities, smileys, toCharacter } from './emojis';
 import type { PendingDocumentLink } from './link-helper';
 import Selection from './selection';
 import { mirrorStyle, overlayParts } from './underline-overlay';
-import { caretBox, titleMatches, useWikilinkAutocomplete, type SelectedWords } from './wikilink-autocomplete';
+import {
+  caretBox,
+  labelledLinkEnd,
+  titleMatches,
+  useWikilinkAutocomplete,
+  type SelectedWords,
+} from './wikilink-autocomplete';
 
 import c2c from '@/js/apis/c2c';
 import { useGlobalProperties } from '@/js/composables/global-properties';
@@ -356,14 +375,7 @@ import { LINK_SUGGESTIONS } from '@/js/composables/link-suggestions';
 import { readVisibleArea, useVisibleArea } from '@/js/composables/visible-area';
 import cooker from '@/js/cooker';
 import type { Image } from '@/js/image-urls';
-import {
-  excerptParts,
-  remap,
-  textareaText,
-  wikiLinkFor,
-  type EditorSuggestion,
-  type NameElsewhere,
-} from '@/js/link-suggestions';
+import { excerptParts, remap, textareaText, wikiLinkFor, type EditorSuggestion } from '@/js/link-suggestions';
 import { parseSiteDocumentAddress, wikilink, type SiteDocumentAddress } from '@/js/site-links';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
@@ -490,7 +502,6 @@ onBeforeUnmount(() => {
   closeList();
   clearTimeout(listAnnouncement);
   stopOutsideWatch();
-  lateChecks.forEach(clearTimeout);
   resizeObserver?.disconnect();
   window.visualViewport?.removeEventListener('resize', placeBar);
   window.visualViewport?.removeEventListener('scroll', placeBar);
@@ -633,16 +644,6 @@ const hasLinkSuggestions = computed(
 const fieldSuggestions = computed(() =>
   linkSuggestions && props.suggestionField ? linkSuggestions.forField(props.suggestionField) : []
 );
-const elsewhere = computed(() =>
-  linkSuggestions && props.suggestionField ? linkSuggestions.elsewhere(props.suggestionField) : []
-);
-function elsewhereText({ name, field, linked }: NameElsewhere): string {
-  // the label of the field in the form (FormField.vue)
-  const params = { name, field: $filters.uppercaseFirstLetter($gettext(field)) };
-  return linked
-    ? $gettext('“%{name}” is already linked in “%{field}”', params)
-    : $gettext('“%{name}” is suggested in “%{field}”', params);
-}
 const missingLinksLabel = computed(() =>
   suggestionsStatus.value === 'error'
     ? $gettext('Missing links: unavailable')
@@ -660,6 +661,10 @@ const targetTitle = (suggestion: EditorSuggestion) =>
     title: suggestion.target.title,
     title_prefix: suggestion.target.title_prefix,
   });
+const targetRoute = (suggestion: EditorSuggestion) => ({
+  name: $documentUtils.getDocumentType(suggestion.target.document_type ?? undefined),
+  params: { id: suggestion.target.document_id },
+});
 // a waypoint's elevation and range tell namesakes apart
 function targetDetails(suggestion: EditorSuggestion): string {
   const range = suggestion.target.areas.find((area) => area.area_type === 'range')?.title;
@@ -667,9 +672,17 @@ function targetDetails(suggestion: EditorSuggestion): string {
   return [elevation, range].filter(Boolean).join(' · ');
 }
 
-// the text from start to end becomes `written`, kept in the undo history of the browser where it can
-function replaceText(start: number, end: number, written: string) {
+// the text from start to end becomes `written`, kept in the undo history of the browser where it can; without the focus
+// when the keyboard of a phone has to stay closed
+function replaceText(start: number, end: number, written: string, withoutFocus = false) {
   const area = textarea.value!;
+  if (withoutFocus) {
+    const { scrollTop } = area;
+    area.setRangeText(written, start, end, 'end');
+    area.scrollTop = scrollTop;
+    onInput();
+    return;
+  }
   area.focus();
   area.setSelectionRange(start, end);
   let inserted = false;
@@ -705,13 +718,16 @@ function announceLinked(title: string) {
   );
 }
 
-function linkSuggestion(suggestion: EditorSuggestion) {
+// a phone or a tablet: linking from the panel does not focus the text, which would open the keyboard
+const onTouchScreen = () => typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+
+function linkSuggestion(suggestion: EditorSuggestion, withoutFocus = false) {
   if (!stillThere(suggestion)) {
     linkSuggestions!.drop(suggestion);
     return;
   }
   linkSuggestions!.drop(suggestion);
-  replaceText(suggestion.start, suggestion.end, wikiLinkFor(suggestion.target, suggestion.matched));
+  replaceText(suggestion.start, suggestion.end, wikiLinkFor(suggestion.target, suggestion.matched), withoutFocus);
   announceLinked(targetTitle(suggestion));
 }
 
@@ -726,6 +742,7 @@ function showSuggestion(suggestion: EditorSuggestion) {
 let changing: EditorSuggestion | null = null;
 let changingText = '';
 let changingSteps: string[] = [];
+let changingWithoutFocus = false;
 
 function followChanges(suggestion: EditorSuggestion): EditorSuggestion | undefined {
   const texts = [changingText, ...changingSteps, textarea.value!.value];
@@ -736,12 +753,13 @@ function followChanges(suggestion: EditorSuggestion): EditorSuggestion | undefin
   return moved;
 }
 
-function changeSuggestion(suggestion: EditorSuggestion) {
+function changeSuggestion(suggestion: EditorSuggestion, withoutFocus = false) {
   if (!stillThere(suggestion)) {
     linkSuggestions!.drop(suggestion);
     return;
   }
   changing = suggestion;
+  changingWithoutFocus = withoutFocus;
   changingText = textarea.value!.value;
   changingSteps = [];
   linkWindow.value!.showChange(changingText, suggestion);
@@ -773,7 +791,7 @@ const overlayTextParts = computed(() =>
 );
 const overlayStyle = ref<Record<string, string>>({});
 
-// a phone: a bar above the keyboard rather than a card the keyboard would hide
+// a phone: a bar at the bottom of the screen (above the keyboard, if open) rather than a card the keyboard would hide
 const isPhone = ref(false);
 // a narrow screen, or a touch one (a phone in landscape, a tablet): an on-screen keyboard
 const PHONE_QUERY = '(max-width: 599px), (pointer: coarse)';
@@ -801,15 +819,12 @@ function onUnderlinesSwitch(event: Event) {
   }
 }
 
-// the tap which focuses the text: a phone may put the caret where it was tapped after the click or the focus (its
-// keyboard opening), in either order: looked at again a little later, as long as no card is open
-let tappedAt = 0;
-let focusedAt = 0;
-const FRESH_MS = 800;
-let lateChecks: ReturnType<typeof setTimeout>[] = [];
-
 // the card of a suggestion: its place under its words
 const card = ref<EditorSuggestion | null>(null);
+// opened by a tap, the keyboard closed: linking its words does not open it
+let cardByTouch = false;
+// the text its position is in
+let cardText = '';
 const cardStyle = ref<Record<string, string>>({});
 const barStyle = ref<Record<string, string>>({});
 
@@ -879,11 +894,12 @@ function stopOutsideWatch() {
   document.removeEventListener('focusin', onOutside, true);
 }
 
-function openCard(suggestion: EditorSuggestion, byKeyboard: boolean) {
+function openCard(suggestion: EditorSuggestion, by: 'click' | 'touch' | 'keyboard') {
   closeList();
+  cardByTouch = by === 'touch';
   isPhone.value = typeof window.matchMedia === 'function' && window.matchMedia(PHONE_QUERY).matches;
   card.value = suggestion;
-  lateChecks.forEach(clearTimeout);
+  cardText = textarea.value!.value;
   stopOutsideWatch();
   document.addEventListener('pointerdown', onOutside, true);
   document.addEventListener('focusin', onOutside, true);
@@ -891,13 +907,13 @@ function openCard(suggestion: EditorSuggestion, byKeyboard: boolean) {
     placeCard();
     placeBar();
     followTheKeyboard();
-    if (byKeyboard) {
+    if (by === 'keyboard') {
       cardLink.value?.focus();
     }
   });
 }
 
-// the keyboard of a phone may still be opening (the tap which focused the text): the bar follows it at each frame for
+// the keyboard of a phone may still be opening (the list) or closing (the card): the bar follows it at each frame for
 // a while, the events of the visual viewport not always coming at its end
 function followTheKeyboard() {
   if (!isPhone.value || typeof requestAnimationFrame !== 'function') {
@@ -924,30 +940,74 @@ function closeCard(backToText: boolean) {
   }
 }
 
-// a click or a tap on underlined words opens their card; elsewhere, it closes
+// a click on underlined words opens their card; elsewhere, it closes. A tap which comes here is to edit the text
+// (onTextareaTouchend keeps the others)
 function onTextareaClick() {
   caretMoved();
-  if (!openCardAtCaret()) {
-    checkTheCaretLater();
+  if (Date.now() - touchedAt < AFTER_TOUCH_MS) {
+    closeCard(false);
+  } else {
+    openCardAtCaret();
   }
 }
 
-function checkTheCaretLater() {
-  if (Date.now() - tappedAt > FRESH_MS || Date.now() - focusedAt > FRESH_MS) {
+// the click of a tap comes right after its touchend
+const AFTER_TOUCH_MS = 800;
+let touchedAt = 0;
+// a tap: one finger, which does not move (a scroll) nor stay (a selection)
+const TAP_MAX_MOVE = 10;
+const TAP_MAX_MS = 500;
+let touchStart: { x: number; y: number; at: number } | null = null;
+
+function onTextareaTouchstart(event: TouchEvent) {
+  const touch = event.touches[0];
+  touchStart = touch && event.touches.length === 1 ? { x: touch.clientX, y: touch.clientY, at: Date.now() } : null;
+}
+
+// A tap on underlined words opens their card without focusing the text: no keyboard opens, and one already open closes.
+// A second tap on the same words, or a tap elsewhere, edits the text as usual.
+function onTextareaTouchend(event: TouchEvent) {
+  touchedAt = Date.now();
+  const start = touchStart;
+  const touch = event.changedTouches[0];
+  touchStart = null;
+  if (
+    !start ||
+    !touch ||
+    !event.cancelable ||
+    touchedAt - start.at > TAP_MAX_MS ||
+    Math.hypot(touch.clientX - start.x, touch.clientY - start.y) > TAP_MAX_MOVE
+  ) {
     return;
   }
-  lateChecks.forEach(clearTimeout);
-  lateChecks = [100, 350, 700].map((delay) =>
-    setTimeout(() => {
-      if (!card.value && document.activeElement === textarea.value) {
-        openCardAtCaret();
-      }
-    }, delay)
-  );
+  const suggestion = suggestionUnder(touch.clientX, touch.clientY);
+  if (!suggestion || suggestion.start === card.value?.start) {
+    return;
+  }
+  // neither the focus nor the click of the tap
+  event.preventDefault();
+  // the text, or another field
+  (document.activeElement as HTMLElement | null)?.blur();
+  openCard(suggestion, 'touch');
 }
 
-function onTextareaPointerdown() {
-  tappedAt = Date.now();
+// the underlined words at this point of the window, or the nearest ones in reach of a finger
+const FINGER_MARGIN = 4;
+
+function suggestionUnder(x: number, y: number): EditorSuggestion | null {
+  let nearest: HTMLElement | null = null;
+  let distance = FINGER_MARGIN;
+  for (const mark of overlay.value?.querySelectorAll<HTMLElement>('mark') ?? []) {
+    // a rectangle per line
+    for (const box of mark.getClientRects()) {
+      const away = Math.max(box.left - x, x - box.right, box.top - y, y - box.bottom, 0);
+      if (away < distance) {
+        nearest = mark;
+        distance = away;
+      }
+    }
+  }
+  return nearest ? suggestionAt(Number(nearest.dataset.start)) : null;
 }
 
 // the card of the words at the caret, if any; else no card
@@ -956,11 +1016,10 @@ function openCardAtCaret() {
   const suggestion =
     showUnderlines.value && area.selectionStart === area.selectionEnd ? suggestionAt(area.selectionStart) : null;
   if (suggestion) {
-    openCard(suggestion, false);
-    return true;
+    openCard(suggestion, 'click');
+  } else {
+    closeCard(false);
   }
-  closeCard(false);
-  return false;
 }
 
 function onTextareaFocus() {
@@ -969,8 +1028,6 @@ function onTextareaFocus() {
   if (listSelected.value) {
     closeList();
   }
-  focusedAt = Date.now();
-  checkTheCaretLater();
 }
 
 // a tap on the bar of a phone, out of its buttons, does not take the focus from the text: the keyboard stays, and the
@@ -983,14 +1040,14 @@ function keepTheKeyboard(event: MouseEvent) {
 
 // Alt+Enter in underlined words opens their card, its Link button focused; any other key closes it
 function onTextareaKeydown(event: KeyboardEvent) {
-  if (onListKeydown(event)) {
+  if (onListKeydown(event) || onLabelKeydown(event)) {
     return;
   }
   if (event.key === 'Enter' && event.altKey && showUnderlines.value) {
     const suggestion = suggestionAt(textarea.value!.selectionStart);
     if (suggestion) {
       event.preventDefault();
-      openCard(suggestion, true);
+      openCard(suggestion, 'keyboard');
     }
     return;
   }
@@ -1003,7 +1060,7 @@ function linkFromCard() {
   const suggestion = card.value;
   closeCard(false);
   if (suggestion) {
-    linkSuggestion(suggestion);
+    linkSuggestion(suggestion, cardByTouch);
   }
 }
 
@@ -1011,21 +1068,21 @@ function changeFromCard() {
   const suggestion = card.value;
   closeCard(false);
   if (suggestion) {
-    changeSuggestion(suggestion);
+    changeSuggestion(suggestion, cardByTouch);
   }
 }
 
-// the card follows the suggestions: the same words (their document may have changed with a new answer), the same
-// words and document moved, or no card
+// the card follows its mention, moved with the text (its document may have changed with a new answer), never another
+// mention of the same name; else no card
 watch(fieldSuggestions, (now) => {
   const shown = card.value;
   if (!shown) {
     return;
   }
-  card.value =
-    now.find((s) => s.start === shown.start && s.matched === shown.matched) ??
-    now.find((s) => s.matched === shown.matched && s.target.document_id === shown.target.document_id) ??
-    null;
+  const text = textarea.value?.value ?? '';
+  const moved = remap([shown], cardText, text)[0];
+  cardText = text;
+  card.value = (moved && now.find((s) => s.start === moved.start && s.matched === moved.matched)) ?? null;
   if (!card.value) {
     stopOutsideWatch();
   }
@@ -1047,7 +1104,7 @@ function replaceSuggestion(start: number, end: number, written: string) {
   // the text changed while the dialog was open (pasted addresses became links): the words chosen follow it, and
   // nothing is written if they were edited
   const now = textarea.value!.value;
-  const moved = followChanges({ ...suggestion, start, end, mentions: [] });
+  const moved = followChanges({ ...suggestion, start, end });
   // the suggestion, where it is now
   const primary = followChanges(suggestion);
   changingSteps = [];
@@ -1057,7 +1114,7 @@ function replaceSuggestion(start: number, end: number, written: string) {
   if (primary) {
     linkSuggestions!.drop(primary);
   }
-  replaceText(moved.start, moved.end, written);
+  replaceText(moved.start, moved.end, written, changingWithoutFocus);
   announce($gettext('Link written.'));
 }
 
@@ -1102,6 +1159,7 @@ const listStyle = ref<Record<string, string>>({});
 // typed: opens or follows the list; pasted, the caret only moved
 function onTextareaInput(event: Event) {
   onInput();
+  followLabel();
   const pasted = (event as InputEvent).inputType?.startsWith('insertFromPaste') ?? false;
   listFollows(pasted ? 'moved' : 'typed');
 }
@@ -1128,6 +1186,7 @@ function listFollows(how: 'typed' | 'moved' | 'forced') {
 
 // a click, an arrow: the list closes when the caret leaves the [[ being typed
 function caretMoved() {
+  followLabel();
   if (listSelected.value) {
     // the text changed, the focus in the search field: back to the text
     closeListToText();
@@ -1151,6 +1210,10 @@ function onTextareaBlur(event: FocusEvent) {
     return;
   }
   focus.value = false;
+  // another window keeps the text active: the label is still being corrected on the way back
+  if (document.activeElement !== textarea.value) {
+    labelOpening = null;
+  }
   // a press on the list keeps the focus in the text: this is leaving the text
   closeList();
 }
@@ -1249,7 +1312,41 @@ function pickedLabel(document: C2cDocument, query: string): string {
   return title && query.trim() && titleMatches(title, query) ? title : listTitle(document);
 }
 
-// the [[ and the words typed become [[type/id|title]] (a ]] already after them too), the caret after it
+// the label of the link just written from a [[, being corrected: what is before it in the text ([[type/id|), until the
+// caret leaves the label
+let labelOpening: string | null = null;
+
+function labelEnd(): number | null {
+  const area = textarea.value;
+  return area && labelOpening
+    ? labelledLinkEnd(area.value, labelOpening, area.selectionStart, area.selectionEnd)
+    : null;
+}
+
+function followLabel() {
+  if (labelEnd() === null) {
+    labelOpening = null;
+  }
+}
+
+// Tab in this label: the caret after the ]], once. True when handled
+function onLabelKeydown(event: KeyboardEvent): boolean {
+  const modified = event.shiftKey || event.ctrlKey || event.altKey || event.metaKey;
+  if (event.key !== 'Tab' || modified || event.isComposing || event.keyCode === 229) {
+    return false;
+  }
+  const end = labelEnd();
+  labelOpening = null;
+  if (end === null) {
+    return false;
+  }
+  event.preventDefault();
+  textarea.value!.setSelectionRange(end, end);
+  return true;
+}
+
+// the [[ and the words typed become [[type/id|title]] (a ]] already after them too), the title selected to correct it;
+// with an on-screen keyboard (no Tab), the caret after the link
 function pickFromList(document: C2cDocument) {
   const area = textarea.value;
   if (!area || !listOpen.value) {
@@ -1272,7 +1369,13 @@ function pickFromList(document: C2cDocument) {
   const title = listTitle(document);
   const label = pickedLabel(document, listQuery.value);
   closeList();
-  replaceText(start, end, wikiLinkFor({ document_id: document.document_id!, document_type: document.type }, label));
+  const written = wikiLinkFor({ document_id: document.document_id!, document_type: document.type }, label);
+  replaceText(start, end, written);
+  const labelAt = written.indexOf('|') + 1;
+  if (!isPhone.value && labelAt) {
+    labelOpening = written.slice(0, labelAt);
+    area.setSelectionRange(start + labelAt, start + written.length - 2);
+  }
   announce($gettext('Linked to %{title}.', { title }));
 }
 
@@ -1544,7 +1647,7 @@ function handleQuote() {
       gap: 0.25rem 0.75rem;
       align-items: center;
       justify-content: space-between;
-      padding: 0.5rem 0.75rem calc(0.5rem + env(safe-area-inset-bottom));
+      padding: 0.5rem 0.75rem calc(0.5rem + var(--c2c-safe-area-bottom));
       border-width: 1px 0 0;
       border-radius: 0;
       box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.18);
@@ -1620,12 +1723,6 @@ function handleQuote() {
   }
 
   .missing-links {
-    .elsewhere {
-      padding-left: 1.25rem;
-      list-style: disc;
-      overflow-wrap: anywhere;
-    }
-
     .suggestion-list {
       display: grid;
       gap: 0.375rem;

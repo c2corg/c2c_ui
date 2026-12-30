@@ -98,7 +98,6 @@ import ForumWidget from './utils/ForumWidget.vue';
 import UsefulLinks from './utils/UsefulLinks.vue';
 
 import FeedWidget from '@/components/feed-widget/FeedWidget.vue';
-import { useGlobalProperties } from '@/js/composables/global-properties';
 import { getPreferences } from '@/js/vue-plugins/local-storage';
 import { useAppSettingsStore } from '@/stores/app-settings';
 import { useSyncedPreferencesStore } from '@/stores/synced-preferences';
@@ -108,10 +107,9 @@ import { useSyncedPreferencesStore } from '@/stores/synced-preferences';
 const preferences = getPreferences('HomeView');
 const syncedPreferences = useSyncedPreferencesStore();
 
-const { $user } = useGlobalProperties();
 const appSettings = useAppSettingsStore();
 
-// the toggles of the page, stored when changed (the banner is shown to the visitors, hidden to the users)
+// the toggles of the page, stored when changed (the banner is shown until folded)
 const toggles = {
   isPersonal: computed<boolean>({
     get: () => syncedPreferences.get<boolean>('home.personal_feed') ?? false,
@@ -119,7 +117,7 @@ const toggles = {
   }),
   // in the phone layout of the app, the activity feed: what its Recent tab promises
   feed: ref<boolean>(preferences.get('feed', appSettings.isMobileShell)),
-  visible: ref(!$user.isLogged),
+  visible: ref<boolean>(preferences.get('visible', true)),
 };
 const { isPersonal, feed, visible } = toggles;
 

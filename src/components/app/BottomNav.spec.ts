@@ -11,12 +11,16 @@ import { useForumNotificationsStore } from '@/stores/forum-notifications';
 
 const page = { render: () => h('div') };
 
-const mountNav = async (user: { isLogged: boolean; forumUsername: string | null }) => {
+const mountNav = async (user: { isLogged: boolean; forumUsername: string | null }, path = '/home') => {
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: ['home', 'topoguide', 'offline'].map((name) => ({ path: `/${name}`, name, component: page })),
+    routes: ['home', 'topoguide', 'offline', 'outings', 'article', 'yeti'].map((name) => ({
+      path: `/${name}`,
+      name,
+      component: page,
+    })),
   });
-  await router.push('/home');
+  await router.push(path);
   const wrapper = mount(BottomNav, {
     global: {
       plugins: [router],
@@ -40,6 +44,17 @@ describe('BottomNav', () => {
 
     expect(forumTab(wrapper).attributes('href')).toBe(config.urls.forum);
     expect(forumTab(wrapper).find('.bottom-nav-badge').exists()).toBe(false);
+  });
+
+  it.each([
+    { path: '/home', active: ['Home'] },
+    { path: '/outings', active: ['Topoguide'] },
+    { path: '/article', active: ['Topoguide'] },
+    { path: '/yeti', active: [] },
+  ])('marks the tab of $path', async ({ path, active }) => {
+    const wrapper = await mountNav({ isLogged: false, forumUsername: null }, path);
+
+    expect(wrapper.findAll('.bottom-nav-link.is-active').map((link) => link.text())).toEqual(active);
   });
 
   it.each([

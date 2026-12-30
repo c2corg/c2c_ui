@@ -11,8 +11,6 @@ export type EditorSuggestion = {
   start: number;
   end: number;
   matched: string;
-  // the other places of the name in the same field, where the link may go instead
-  mentions: [number, number][];
   target: MatchedDocument;
 };
 
@@ -41,7 +39,7 @@ export function toUnits(text: string, points: number): number {
   return units;
 }
 
-/** The suggestions of the API, in the texts it was sent: positions in units, mentions of the same field only */
+/** The suggestions of the API, in the texts it was sent: each mention, positions in units */
 export function fromMatched(suggestions: MatchedSuggestion[], texts: Record<string, string>): EditorSuggestion[] {
   return suggestions
     .filter((s) => typeof texts[s.field] === 'string')
@@ -52,9 +50,6 @@ export function fromMatched(suggestions: MatchedSuggestion[], texts: Record<stri
         start: toUnits(text, s.start),
         end: toUnits(text, s.end),
         matched: s.matched,
-        mentions: s.mentions
-          .filter(([field]) => field === s.field)
-          .map(([, start, end]) => [toUnits(text, start), toUnits(text, end)] as [number, number]),
         target: s.target,
       };
     })
@@ -107,10 +102,7 @@ export function remap(suggestions: EditorSuggestion[], before: string, after: st
     if (!moved) {
       continue;
     }
-    const mentions = suggestion.mentions
-      .map(([start, end]) => shift(start, end))
-      .filter((mention): mention is [number, number] => mention !== null);
-    result.push({ ...suggestion, start: moved[0], end: moved[1], mentions });
+    result.push({ ...suggestion, start: moved[0], end: moved[1] });
   }
   return result;
 }
@@ -133,69 +125,6 @@ const LINK_PATHS: Record<string, string> = {
 export function wikiLinkFor(target: { document_id: number; document_type?: string | null }, words: string): string {
   const path = LINK_PATHS[target.document_type ?? ''] ?? 'waypoints';
   return wikilink(`${path}/${target.document_id}`, null, words);
-}
-
-/** A name of a field which gets no suggestion there: a link of another field is enough, or is suggested there */
-export type NameElsewhere = { name: string; field: string; linked: boolean };
-
-// a document linked by its address, which the API counts as linked too: [label](https://www.camptocamp.org/routes/1)
-const ADDRESS_LINK_RE = /\[([^[\]]+)\]\([^()\s]*camptocamp\.org\/(?:waypoints|routes)\/(\d+)[^()]*\)/gi;
-const ADDRESS_RE = /camptocamp\.org\/(?:waypoints|routes)\/(\d+)/gi;
-
-const linksTo = (text: string): [id: number, label: string][] => [
-  ...[...text.matchAll(TARGET_LINK_RE)].map((m): [number, string] => [Number(m[1]), m[2]!]),
-  ...[...text.matchAll(ADDRESS_LINK_RE)].map((m): [number, string] => [Number(m[2]), m[1]!]),
-];
-
-const MAX_ELSEWHERE = 5;
-// the documents suggested: waypoints and routes
-const TARGET_LINK_RE = /\[\[(?:waypoints|routes)\/(\d+)[^|[\]]*\|([^[\]]+)\]\]/g;
-
-// accents and case ignored, the words separated by one space
-const wordsOf = (text: string) =>
-  (
-    text
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase()
-      .match(/[\p{L}\p{N}]+/gu) ?? []
-  ).join(' ');
-
-/**
- * Why names written in a field are not suggested: a document is linked once for all the fields, so they are linked, or
- * suggested, in another one. A single word in lower case (parking) is left out: it may mean another place there.
- */
-export function namesElsewhere(
-  field: string,
-  texts: Record<string, string>,
-  suggestions: EditorSuggestion[]
-): NameElsewhere[] {
-  const text = texts[field] ?? '';
-  const here = new Set([...text.matchAll(TARGET_LINK_RE), ...text.matchAll(ADDRESS_RE)].map((m) => Number(m[1])));
-  // the words of a link do not touch those around it
-  const words = ` ${text.split(LINK_RE).map(wordsOf).join(' | ')} `;
-  const found = new Map<number, NameElsewhere>();
-  const add = (id: number, name: string, other: string, linked: boolean) => {
-    const key = wordsOf(name);
-    const common = !key.includes(' ') && name === name.toLowerCase();
-    if (key && !common && !here.has(id) && !found.has(id) && words.includes(` ${key} `)) {
-      found.set(id, { name, field: other, linked });
-    }
-  };
-  for (const [other, otherText] of Object.entries(texts)) {
-    if (other !== field) {
-      // in code too: the API counts them as links, and does not suggest their names
-      for (const [id, label] of linksTo(otherText)) {
-        add(id, label.trim(), other, true);
-      }
-    }
-  }
-  for (const suggestion of suggestions) {
-    if (suggestion.field !== field) {
-      add(suggestion.target.document_id, suggestion.matched, suggestion.field, false);
-    }
-  }
-  return [...found.values()].slice(0, MAX_ELSEWHERE);
 }
 
 /** The text around some words, cut between words, "…" where it is cut */

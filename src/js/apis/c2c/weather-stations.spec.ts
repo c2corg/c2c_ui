@@ -55,6 +55,18 @@ describe('the weather stations of the API', () => {
     );
   });
 
+  it('accept the changes over 24 hours, the precipitation and a rain gauge alone', () => {
+    const gauge = {
+      ...properties,
+      sensors: ['precipitation'],
+      latest: { precipitation_24h: { value: 12.4, time: '2026-12-24T03:00:00Z' } },
+      snow_depth_change_24h: null,
+      precipitation_24h: 12.4,
+    };
+    const parsed = weatherStations.safeParse({ ...list, features: [{ ...list.features[0], properties: gauge }] });
+    expect(parsed.data?.features[0].properties).toMatchObject({ precipitation_24h: 12.4, snow_depth_change_24h: null });
+  });
+
   it('asks for the stations', async () => {
     const all = answer(list);
     const { data } = await c2c.getWeatherStations();

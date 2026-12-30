@@ -61,7 +61,7 @@ const PINCH_HAND =
   --help-inside: #3c434a;
 
   position: absolute;
-  inset: calc(env(safe-area-inset-top) + 60px) 0 calc(env(safe-area-inset-bottom) + 150px);
+  inset: calc(env(safe-area-inset-top) + 60px) 0 calc(var(--c2c-safe-area-bottom) + 150px);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -69,7 +69,7 @@ const PINCH_HAND =
   pointer-events: none;
 
   @container (orientation: landscape) {
-    inset: calc(env(safe-area-inset-top) + 8px) 64px calc(env(safe-area-inset-bottom) + 48px);
+    inset: calc(env(safe-area-inset-top) + 8px) 64px calc(var(--c2c-safe-area-bottom) + 48px);
     flex-direction: row;
   }
 }

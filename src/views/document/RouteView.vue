@@ -10,11 +10,26 @@
     <div v-if="document" class="columns is-block-print">
       <div class="column is-3 no-print" :class="{ 'is-wide-map': hasWideMap(document.activities) }">
         <map-box
+          ref="mapBox"
           :document="document"
           @has-protection-area="hasProtectionArea = true"
           @protection-areas-crossed="crossedAreas = $event"
         />
         <avalanche-box :document="document" v-if="!$screen.isMobile" />
+        <!-- on a phone the box is far down, above the last outings: its danger in one line, that leads to it -->
+        <button
+          v-else-if="avalancheSummary"
+          type="button"
+          class="box avalanche-summary"
+          @click="avalancheBox?.$el.scrollIntoView({ behavior: scrollBehavior() })"
+        >
+          <icon-bra :size="40" :level="avalancheSummary.level" />
+          <span class="avalanche-summary-text">
+            <strong>{{ $gettext('Avalanche risk') }} {{ avalancheSummary.level }}/5</strong>
+            <span class="avalanche-summary-regions">{{ avalancheSummary.regions }}</span>
+          </span>
+          <fa-icon icon="angle-down" />
+        </button>
         <is-reachable-by-public-transports-box v-if="!isPrintingView" :document="document" />
 
         <tool-box :document="document" v-if="!$screen.isMobile" />
@@ -111,6 +126,7 @@
                 :areas="crossedAreas"
                 :activities="document.activities"
                 :swiss="!crossedAreas.length"
+                @show-on-map="mapBox?.showProtectionAreas($event)"
               />
             </template>
           </markdown-section>
@@ -182,9 +198,15 @@
         <routes-box :document="document" hide-buttons disable-activity-split />
         <images-box :document="document" />
 
-        <recent-outings-box :document="document" />
+        <avalanche-box
+          v-if="$screen.isMobile"
+          ref="avalancheBox"
+          class="avalanche-box-target"
+          :document="document"
+          @summary="avalancheSummary = $event"
+        />
 
-        <avalanche-box :document="document" v-if="$screen.isMobile" />
+        <recent-outings-box :document="document" />
 
         <tool-box :document="document" v-if="$screen.isMobile" />
 
@@ -196,7 +218,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, useTemplateRef, watch } from 'vue';
 
 import AirspacesNotice from './utils/AirspacesNotice.vue';
 import DocumentPrintLicense from './utils/DocumentPrintLicense.vue';
@@ -205,7 +227,7 @@ import FundraiserBanner from './utils/FundraiserBanner.vue';
 import LowDocumentQualityBanner from './utils/LowDocumentQualityBanner.vue';
 import MaskedDocumentVersionInfo from './utils/MaskedDocumentVersionInfo.vue';
 import ProtectionAreasNotice from './utils/ProtectionAreasNotice.vue';
-import AvalancheBox from './utils/boxes/AvalancheBox.vue';
+import AvalancheBox, { type AvalancheSummary } from './utils/boxes/AvalancheBox.vue';
 import CommentsBox from './utils/boxes/CommentsBox.vue';
 import ImagesBox from './utils/boxes/ImagesBox.vue';
 import IsReachableByPublicTransportsBox from './utils/boxes/IsReachableByPublicTransportsBox.vue';
@@ -223,9 +245,11 @@ import LabelValue from './utils/field-viewers/LabelValue.vue';
 import MarkdownSection from './utils/field-viewers/MarkdownSection.vue';
 import { getGearArticles } from './utils/gear-articles';
 
+import IconBra from '@/components/generics/icons/IconBra.vue';
 import type { CrossedArea } from '@/components/map/protection-crossing';
 import type { Route } from '@/js/apis/c2c/schemas';
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import { scrollBehavior } from '@/js/reduced-motion';
 import { hasWideMap } from '@/js/wide-map-activities';
 import { useSimilarTopos } from '@/views/portals/metaskirando/use-other-sites';
 
@@ -246,9 +270,16 @@ const { isPrintingView, promise, documentType, fields, document, version, locale
 
 const similarTopos = useSimilarTopos(document);
 
+const avalancheBox = useTemplateRef<InstanceType<typeof AvalancheBox>>('avalancheBox');
+const avalancheSummary = ref<AvalancheSummary>();
+// another route on the same page, or the box gone with the phone layout: not the danger it had told
+watch([() => document.value?.document_id, avalancheBox], () => (avalancheSummary.value = undefined));
+
 const hasProtectionArea = ref(false);
 // the Biodiv'Sports areas that the route crosses, as its map tells them
 const crossedAreas = ref<CrossedArea[]>([]);
+// its map, which shows an area of the notice
+const mapBox = useTemplateRef<InstanceType<typeof MapBox>>('mapBox');
 
 // '1, 2 days', '10+ days': the plural form is the one of the last number
 const durationsText = computed(() => {
@@ -285,6 +316,30 @@ const showMissingHistoryBanner = computed(() => {
 </script>
 
 <style scoped>
+.avalanche-summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.4rem 1rem 0.4rem 0;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.avalanche-summary-text {
+  flex: 1;
+  min-width: 0;
+}
+.avalanche-summary-regions {
+  margin-left: 0.5rem;
+  color: var(--app-text-muted);
+}
+/* not under the top bar of the page */
+.avalanche-box-target {
+  scroll-margin-top: calc(var(--c2c-header-height) + 0.5rem);
+}
 .missing-history-banner {
   overflow: hidden;
 }

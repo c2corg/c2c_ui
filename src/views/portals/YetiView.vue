@@ -75,6 +75,11 @@
 
             <panel v-if="selectedBulletin" :index="bulletinTabIndex">
               <bulletin-detail :selected="selectedBulletin" @close="closeBulletin" />
+              <region-stations class="yeti-subpanel" :region-id="selectedBulletin.regionId" :now="openedAt">
+                <template #title>
+                  <sub-panel-title>{{ $gettext('Weather stations') }}</sub-panel-title>
+                </template>
+              </region-stations>
               <p class="yeti-conditions-link">
                 <router-link :to="{ name: 'conditions' }">
                   <fa-icon icon="table" />
@@ -120,6 +125,7 @@ import {
   defineAsyncComponent,
   onBeforeUnmount,
   onMounted,
+  provide,
   ref,
   shallowRef,
   useTemplateRef,
@@ -127,6 +133,8 @@ import {
 } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
+import RegionStations from '@/components/weather-stations/RegionStations.vue';
+import { useWeatherStations, weatherStationList } from '@/components/weather-stations/use-weather-stations';
 import YetiArticle from '@/components/yeti/Article.vue';
 import BulletinDetail from '@/components/yeti/BulletinDetail.vue';
 import Panel from '@/components/yeti/Panel.vue';
@@ -134,6 +142,7 @@ import SubPanelBra from '@/components/yeti/SubPanelBra.vue';
 import SubPanelCourse from '@/components/yeti/SubPanelCourse.vue';
 import SubPanelMeteo from '@/components/yeti/SubPanelMeteo.vue';
 import SubPanelMethods from '@/components/yeti/SubPanelMethods.vue';
+import SubPanelTitle from '@/components/yeti/SubPanelTitle.vue';
 import Tabs from '@/components/yeti/Tabs.vue';
 import ValidationButton from '@/components/yeti/ValidationButton.vue';
 import { YETI_LAYER_PANEL_ID } from '@/components/yeti/yeti-map-settings';
@@ -170,6 +179,11 @@ if (formerPreferences.get('yeti-disclaimer')) {
 type FormError = 'area' | 'zoom' | 'bra' | 'altitude' | 'method' | 'method_bra';
 
 const { $gettext } = useGlobalProperties();
+
+// the weather stations of the massif of the bulletin: the list is asked for when a bulletin is first opened
+provide(weatherStationList, useWeatherStations());
+// their values are old or not as of when the page was opened
+const openedAt = Date.now();
 
 // the shared map (C2cMap), in its own chunk
 const YetiMap = defineAsyncComponent(() => import('@/components/yeti/YetiMap.vue'));

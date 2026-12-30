@@ -78,6 +78,9 @@
     "%{n} not saved": [
       "%{n} 项未保存"
     ],
+    "%{n} of the %{total} latest tracks starts or ends nearby": [
+      "最近%{total}条航迹中有%{n}条在附近开始或结束"
+    ],
     "%{n} offline topo to check.": [
       "%{n}个离线路书需要检查。"
     ],
@@ -220,9 +223,6 @@
     "All handled": "已全部处理",
     "Allow all": "允许所有",
     "Already in a link": "已在链接中",
-    "Also mentioned %{n} more time: link it there instead": [
-      "还提到了 %{n} 次：改为链接其中一处"
-    ],
     "Alt+Enter in the text, Esc to close": "在文本中按 Alt+Enter，按 Esc 关闭",
     "Altitude": "海拔",
     "Altitude is mandatory when danger high and low are different. Please set altitude as specified on avalanche bulletin for the specific area.": "当危险等级不同时，海拔是必需的。请按照对应区域的雪崩公告设置海拔高度。",
@@ -232,7 +232,6 @@
     "An error occurred, couldn't save images": "发生错误，无法保存图像",
     "Anonymity and confidentiality": "匿名与保密",
     "Another document": "其他文档",
-    "Another mention": "其他提及",
     "Applications": "应用",
     "Applied": "已应用",
     "Apply": "应用",
@@ -299,9 +298,6 @@
     "Choose %{addToHome}, then Add.": "选择%{addToHome}，然后点击“添加”。",
     "Choose %{install} or %{addToHome}.": "选择%{install}或%{addToHome}。",
     "Choose file": "选择文件",
-    "Choose the high suggestion": [
-      "选择 %{n} 条可靠建议"
-    ],
     "Clear": "清除所有",
     "Click a word to extend the link to it, its first or last word to take it out.": "点击一个词将链接扩展到该词，点击链接的第一个或最后一个词将其移出。",
     "Click a word to extend the link to it; click its first or last word to take it out.": "点击一个词将链接扩展到该词；点击链接的第一个或最后一个词将其移出。",
@@ -433,7 +429,6 @@
     "Drag to move the white line in any direction, pinch to widen or narrow it": "拖动可向任意方向移动白线，双指捏合或张开可使其变窄或变宽",
     "Draw": "绘制",
     "Drop images here or click to upload": "拖拽图片到这里或者点击来上传",
-    "Duplicate links": "重复链接",
     "Duration": "时长",
     "ESRI World Imagery": {
       "Map layer": "ESRI世界影像"
@@ -598,13 +593,9 @@
     "Line up the white line with the ridges": "将白线与山脊对齐",
     "Lines chunks": "线条块",
     "Link": "链接",
-    "Link here instead": "改为在此链接",
-    "Link removed when saved": "保存时删除链接",
     "Link to": "链接到",
     "Link written.": "链接已写入。",
-    "Linked again:": "再次链接：",
     "Linked by contributors": "贡献者添加的链接",
-    "Linked there when saved": "保存时在该处链接",
     "Linked to %{title} when saved": "保存时链接到 %{title}",
     "Linked to %{title}.": "已链接到 %{title}。",
     "Linked to %{title}. %{count} left.": "已链接到 %{title}。还剩 %{count} 个。",
@@ -648,7 +639,6 @@
     "Merging a source document with a target document transfers all associations of the source document to the target document, and sets up a redirection from the source to the target document.": "合并源文档与目标文档，将会把源文档所有相关资料转移到目标文档，并建立一个从源文档到目标文档的重定向。",
     "Methods": "方法",
     "Misc data about the waypoint": "关于路点的其他数据",
-    "Miscs": "杂项",
     "Missing altitude": "缺少海拔",
     "Missing captcha": {
       "API message": "缺少验证码"
@@ -721,7 +711,6 @@
     "Note that comments have to be transferred manually in Discourse before merging.": "请注意，合并评论之前，请将它们在Discourse里手动转移。",
     "Number of documents": "文档数量",
     "Numbers": "数据",
-    "One link per document: choose where it goes.": "每个文档一个链接：请选择放在哪里。",
     "Ooops": "哎呀",
     "Open fields to deeply explain the event circumstances.": "展开以深入解释事件情况。",
     "Open fields to detail the picture's context": "展开以详细说明图片背景",
@@ -733,7 +722,6 @@
     "Orientations": "朝向",
     "Other options": "其他选项",
     "Other words": "其他文字",
-    "Other words or another document, linked here": "其他文字或其他文档，在此链接",
     "Oups! Something went wrong with forum. Here is the message :": "哎呀！论坛出现错误。这是信息：",
     "Oups! something went wrong...": "哎呀！出现错误...",
     "Our website uses cookies provided by ourselves and third parties. Some cookies are necessary for the website, while you can adjust others at any time, in particular those that allow us to understand the performance of our website and to tailor the advertising you see. You can accept or reject all, or": "我们的网站使用我们自己和第三方提供的 cookie。 有些 cookie 是网站所必需的，而您可以随时调整其他 cookie，尤其是那些能让我们了解网站性能和为您定制所见广告的 cookie。 你可以接受或拒绝所有，或",
@@ -772,7 +760,6 @@
     "Personal feed on": "个人订阅设置开启",
     "Personal informations": "个人信息",
     "Pitch description tag": "攀爬段描述标签",
-    "Place": "位置",
     "Play": {
       "Map controls": "播放"
     },
@@ -832,7 +819,6 @@
     "Refresh": "刷新",
     "Register": "注册",
     "Remove": "移除",
-    "Remove this link": "删除此链接",
     "Replaced": "已替换",
     "Replay": {
       "Map controls": "重播"
@@ -954,12 +940,10 @@
     "The hazard potential is calculated from the danger level of the avalanche bulletin. It can be fine-tuned by selecting a potential within the danger level’s corresponding range. For example: the avalanche bulletin evokes a danger 3 just after a period in danger 4. We can then indicate a hazard potential of 12 instead of 8.": "潜在危险是根据雪崩公告的危险等级计算出来的。可以通过选择危险等级对应范围内的危险高低进行微调。例如：雪崩公告在危险等级4后立即变为危险等级3。然后我们可以表明潜在危险为12而不是8。",
     "The list is loaded again once the changes being saved are answered.": "正在保存的修改得到响应后，将重新加载列表。",
     "The measures could not be loaded.": "无法加载统计数据。",
-    "The name is written several times: one link per document, choose where.": "该名称出现了多次：每个文档一个链接，请选择位置。",
     "The name of a climbing site: often the name of the village or the place near it too, which the text may mean.": "攀岩场的名称：通常也是附近村庄或地点的名称，文本可能指的是后者。",
     "The name without its generic words (&quot;Galise&quot; for &quot;Pointe de la Galise&quot;) of a document associated with the text.": "与文本关联的文档去掉通用词后的名称（&quot;Pointe de la Galise&quot; 写作 &quot;Galise&quot;）。",
     "The names changed since this list was loaded.": "自此列表加载以来名称已更改。",
     "The names of the summits could not be loaded": "无法加载山峰名称",
-    "The names of waypoints and routes written in the texts of the collaborative documents without a link, the documents linked twice and the links whose words name another document. Applying a suggestion writes a new version of the text, commented with the counts of the links.": "协作文档文本中未加链接的路点和路线名称、被链接两次的文档，以及文字指向另一文档的链接。应用一条建议会写入文本的新版本，并以链接数量作为注释。",
     "The names the moderators dismissed, the most dismissed first. The job suggests a name often dismissed as &quot;to check&quot;, then sets it aside. A choice here replaces the decisions; set aside removes its suggestions at once.": "版主忽略的名称，按被忽略次数从多到少排列。后台任务会将经常被忽略的名称建议为&quot;待检查&quot;，之后将其搁置。此处的选择会取代原有决定；选择“搁置”会立即删除其建议。",
     "The page you are looking for does not exist or is broken.": "您查找的页面不存在或已损坏。",
     "The panorama could not be computed": "无法计算全景",
@@ -2172,7 +2156,6 @@
       "weather_station_types": "温度"
     },
     "text to display": "显示的文字",
-    "the first link is kept": "保留第一个链接",
     "the only one of that name within 30 km": "30 公里内唯一同名",
     "this message": "此消息",
     "through #%{id}": "通过 #%{id}",

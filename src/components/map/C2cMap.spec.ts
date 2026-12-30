@@ -182,6 +182,53 @@ describe('C2cMap', () => {
     wrapper.unmount();
   });
 
+  describe('fits an outing', () => {
+    // about 7.8 km of track, on a route whose summit is about 78 km away
+    const outing = (figures: Record<string, unknown>) => ({
+      document_id: 2,
+      type: 'o',
+      geometry: { geom: point(6.8, 45.9), geom_detail: line([6.8, 45.9], [6.9, 45.91]) },
+      associations: { route_waypoints: [waypoint(3, 'summit', 7.8)] },
+      ...figures,
+    });
+    // of the last extent the map was fitted to
+    const east = (map: FakeMap) => (map.cameras.findLast(({ bounds }) => bounds)!.bounds as number[])[2];
+    const open3d = async (wrapper: Awaited<ReturnType<typeof mountMap>>['wrapper']) => {
+      await wrapper.find('.ol-control-3d button').trigger('click');
+      await flushPromises();
+    };
+
+    it('on its track when it covers the outing, in 2D and in 3D, the waypoints of its routes still drawn', async () => {
+      const { wrapper, map } = await mountMap({ documents: [outing({ length_total: 8000 })], show3d: true });
+      expect(east(map)).toBeCloseTo(6.9, 6);
+      expect(drawnKeys(map)).toContain('waypoints:w:3:point');
+
+      await open3d(wrapper);
+      expect(east(map)).toBeCloseTo(6.9, 6);
+      wrapper.unmount();
+    });
+
+    it('with the waypoints of its routes when the track is a part of it, or when nothing tells', async () => {
+      for (const figures of [{ length_total: 20000 }, {}]) {
+        const { wrapper, map } = await mountMap({ documents: [outing(figures)], show3d: true });
+        expect(east(map)).toBeCloseTo(7.8, 6);
+
+        await open3d(wrapper);
+        expect(east(map)).toBeCloseTo(7.8, 6);
+        wrapper.unmount();
+      }
+    });
+
+    it('with the waypoints of its routes in the editor', async () => {
+      const { wrapper, map } = await mountMap({
+        documents: [outing({ length_total: 8000 })],
+        edit: { geometry: { point: null, lines: [] }, pointEditable: false, linesEditable: true, key: 'new' },
+      });
+      expect(east(map)).toBeCloseTo(7.8, 6);
+      wrapper.unmount();
+    });
+  });
+
   it('draws the two versions of the diff: the old one in red under the new one in green', async () => {
     const version = (lon: number) => ({
       ...route,
@@ -2238,7 +2285,7 @@ describe('C2cMap', () => {
   });
 
   describe('the filter control, where the map is hidden', () => {
-    it('is shown in the place the page gives it, with the state of the filter', async () => {
+    it('is told in the place the page gives it while the map filters, and removed there', async () => {
       const slot = document.createElement('div');
       slot.id = 'map-filter-slot';
       document.body.appendChild(slot);
@@ -2249,19 +2296,24 @@ describe('C2cMap', () => {
       map.fire('moveend');
       await flushPromises();
 
-      const checkbox = slot.querySelector('#filter-documents-with-map') as HTMLInputElement;
-      expect(checkbox).not.toBeNull();
+      const label = () => slot.querySelector<HTMLElement>('.map-extent-label');
+      expect(label()).toBeNull();
       expect(wrapper.find('#filter-documents-with-map').exists()).toBe(false);
+      // the map alone, then its results
       await wrapper.setProps({ forceFilter: true });
+      await wrapper.setProps({ forceFilter: false });
       await flushPromises();
-      expect(checkbox.checked).toBe(true);
+      expect(label()).not.toBeNull();
+      label()!.click();
+      await flushPromises();
+      expect(label()).toBeNull();
       wrapper.unmount();
       slot.remove();
     });
 
     it('is shown in a place of the same page, rendered with the map (a client-side navigation to a list)', async () => {
       // the page renders its place and the map in one pass: the map mounts before the place is in the document, which
-      // the teleport must wait for (else the switch is lost, and the page stays on its loading state)
+      // the teleport must wait for (else the control is lost, and the page stays on its loading state)
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       const Page = defineComponent({
         setup: () => () =>
@@ -2276,7 +2328,7 @@ describe('C2cMap', () => {
         map.fire('moveend');
         await flushPromises();
 
-        expect(document.querySelector('#map-filter-slot #filter-documents-with-map')).not.toBeNull();
+        expect(document.querySelector('#map-filter-slot .ol-control-use-map-as-filter')).not.toBeNull();
         expect(warn.mock.calls.flat().join(' ')).not.toContain('Failed to locate Teleport target');
         wrapper.unmount();
       } finally {
@@ -3054,6 +3106,79 @@ describe('C2cMap', () => {
       wrapper.unmount();
     });
 
+    it('are shown one by one for the notice of the page: the outline and the card, gone with the card, the view kept if it can', async () => {
+      fetchData.mockResolvedValue({ data: { results: [area(1), area(2)] } } as never);
+      const { wrapper, map } = await mountMap({ checkProtectionAreas: true, documents: [route] });
+      await moveTo(map, viewAround(6.8, 45.9, 3000));
+      const shown = () => (map.data['protection-shown'] as FeatureCollection | undefined)?.features ?? [];
+      const vm = wrapper.vm as unknown as { showProtectionAreas: (ids: number[]) => void };
+      vm.showProtectionAreas([99]);
+      expect(shown()).toHaveLength(0);
+
+      const moves = map.cameras.length;
+      vm.showProtectionAreas([2]);
+      await flushPromises();
+      // the layer was hidden
+      expect(map.layout['protection-fill'].visibility).toBe('visible');
+      // the document meets the area in the view: nothing moves
+      expect(map.cameras).toHaveLength(moves);
+      expect(shown()).toHaveLength(1);
+      expect(wrapper.find('.protection-sheet').text()).toContain('area 2');
+
+      // the user looks elsewhere: back to where the document meets the area, at the same zoom
+      await moveTo(map, viewAround(7.5, 45.9, 3000));
+      vm.showProtectionAreas([1]);
+      await flushPromises();
+      const camera = map.cameras.at(-1) as { center: number[]; zoom?: number };
+      expect(camera.zoom).toBeUndefined();
+      expect(camera.center[0]).toBeCloseTo(6.8);
+      expect(shown()).toHaveLength(1);
+
+      // too small to be seen: closer, until it takes a third of the view
+      map.setZoom(8);
+      vm.showProtectionAreas([1]);
+      expect((map.cameras.at(-1) as { zoom: number }).zoom).toBeCloseTo(12 - Math.log2(3));
+      // a tiny one: not that close, and never farther
+      const fit = vi.spyOn(map, 'cameraForBounds').mockReturnValue({ center: [6.8, 45.9], zoom: 20 });
+      vm.showProtectionAreas([1]);
+      expect((map.cameras.at(-1) as { zoom: number }).zoom).toBe(15);
+      // as the map is turned
+      expect(fit).toHaveBeenCalledWith(expect.anything(), { bearing: map.getBearing() });
+      await moveTo(map, viewAround(6.8, 45.9, 3000));
+      map.setZoom(16);
+      const closest = map.cameras.length;
+      vm.showProtectionAreas([1]);
+      expect(map.cameras).toHaveLength(closest);
+      fit.mockRestore();
+
+      vi.mocked(respecterCestProtegerService.identify).mockResolvedValue({ data: { results: [] } } as never);
+      map.rendered = [];
+      map.fire('click', { point: { x: 10, y: 10 }, lngLat: { lng: 7, lat: 46 }, originalEvent: {} });
+      await flushPromises();
+      expect(wrapper.find('.protection-sheet').exists()).toBe(false);
+      expect(shown()).toHaveLength(0);
+      wrapper.unmount();
+    });
+
+    it('are brought on the screen in 3D, where the extent holds places beside it', async () => {
+      fetchData.mockResolvedValue({ data: { results: [area(1)] } } as never);
+      const { wrapper, map } = await mountMap({ checkProtectionAreas: true, documents: [route], show3d: true });
+      await moveTo(map, viewAround(6.8, 45.9, 3000));
+      await wrapper.find('.ol-control-3d button').trigger('click');
+      await flushPromises();
+      Object.defineProperties(map.getContainer(), { clientWidth: { value: 600 }, clientHeight: { value: 400 } });
+      const vm = wrapper.vm as unknown as { showProtectionAreas: (ids: number[]) => void };
+      const place = vi.spyOn(map, 'project').mockReturnValue({ x: 300, y: 200 });
+      const moves = map.cameras.length;
+      vm.showProtectionAreas([1]);
+      expect(map.cameras).toHaveLength(moves);
+      place.mockReturnValue({ x: -50, y: 200 });
+      vm.showProtectionAreas([1]);
+      expect(map.cameras).toHaveLength(moves + 1);
+      expect((map.cameras.at(-1) as { center: number[] }).center[0]).toBeCloseTo(6.8);
+      wrapper.unmount();
+    });
+
     it('hidden, are loaded once to tell the page about those of its view', async () => {
       fetchData.mockResolvedValue({ data: { results: [area(1)] } } as never);
       const { wrapper, map } = await mountMap({ checkProtectionAreas: true });
@@ -3742,7 +3867,8 @@ describe('C2cMap', () => {
 
         expect(map.terrain).toMatchObject({ source: 'terrain' });
         // no Fullscreen API in jsdom
-        expect(wrapper.classes()).toEqual(expect.arrayContaining(['c2c-map--flyover', 'c2c-map--flyover-window']));
+        expect(wrapper.classes()).toContain('c2c-map--flyover');
+        expect(wrapper.attributes('data-fullscreen')).toBe('window');
         expect(map.getLayer('flyover-played')).toBeTruthy();
         // the end of the played line, sent again at each frame (playedSplit)
         expect(map.getLayer('flyover-tip')).toBeTruthy();
@@ -3828,6 +3954,25 @@ describe('C2cMap', () => {
         wrapper.unmount();
       });
 
+      it('has its full screen button over the window without the Fullscreen API (iPhone)', async () => {
+        const { wrapper } = await mountMap({ documents: [outing] });
+        const button = wrapper.find('.ol-full-screen button');
+        await button.trigger('click');
+        await flushPromises();
+        expect(wrapper.attributes('data-fullscreen')).toBe('window');
+        expect(wrapper.find('.ol-full-screen fa-icon-stub').attributes('icon')).toBe('xmark');
+
+        await button.trigger('click');
+        await flushPromises();
+        expect(wrapper.attributes('data-fullscreen')).toBeUndefined();
+        expect(wrapper.find('.ol-full-screen fa-icon-stub').attributes('icon')).toBe('expand');
+
+        // the page left while in it
+        await button.trigger('click');
+        wrapper.unmount();
+        expect(document.documentElement.hasAttribute('data-fullscreen-lock')).toBe(false);
+      });
+
       it('plays in the full screen the map was already in, and leaves it so', async () => {
         const { wrapper } = await mountMap({ documents: [outing], show3d: true });
         const root = wrapper.element as HTMLElement;
@@ -3841,7 +3986,7 @@ describe('C2cMap', () => {
         try {
           await play(wrapper);
           expect(requestFullscreen).not.toHaveBeenCalled();
-          expect(wrapper.classes()).not.toContain('c2c-map--flyover-window');
+          expect(wrapper.attributes('data-fullscreen')).not.toBe('window');
           await wrapper.find('.map-flyover-close button').trigger('click');
           await flushPromises();
           expect(exitFullscreen).not.toHaveBeenCalled();
@@ -4928,7 +5073,7 @@ describe('C2cMap', () => {
         expect(start[0]).toBeCloseTo(6.8, 6);
         expect(end[1]).toBeCloseTo(45.91, 6);
         // over the whole window (no Fullscreen API in jsdom)
-        expect(wrapper.classes()).toContain('c2c-map--flyover-window');
+        expect(wrapper.attributes('data-fullscreen')).toBe('window');
 
         fix({ longitude: 6.86, latitude: 45.91 });
         await flushPromises();
@@ -4937,7 +5082,7 @@ describe('C2cMap', () => {
         wrapper.findComponent({ name: 'CameraView' }).vm.$emit('close');
         await flushPromises();
         expect(view().exists()).toBe(false);
-        expect(wrapper.classes()).not.toContain('c2c-map--flyover-window');
+        expect(wrapper.attributes('data-fullscreen')).not.toBe('window');
         wrapper.unmount();
       });
 
@@ -4981,7 +5126,7 @@ describe('C2cMap', () => {
         fail(1);
         await flushPromises();
         expect(view().exists()).toBe(false);
-        expect(wrapper.classes()).not.toContain('c2c-map--flyover-window');
+        expect(wrapper.attributes('data-fullscreen')).not.toBe('window');
         wrapper.unmount();
       });
 
@@ -4996,6 +5141,26 @@ describe('C2cMap', () => {
         await flushPromises();
         expect(wrapper.find('.camera-view-stub').exists()).toBe(false);
         wrapper.unmount();
+      });
+
+      it.each(['close', 'show'])('leaves the window on %s with the sheet of a summit open (iPhone)', async (event) => {
+        const { wrapper } = await mountCamera();
+        await follow(wrapper);
+        await cameraButton(wrapper).trigger('click');
+        await flushPromises();
+        expect(wrapper.attributes('data-fullscreen')).toBe('window');
+
+        stepBack.mockReturnValue(true);
+        try {
+          wrapper.findComponent({ name: 'CameraView' }).vm.$emit(event, [6.9, 46]);
+          await flushPromises();
+          expect(wrapper.find('.camera-view-stub').exists()).toBe(false);
+          expect(wrapper.attributes('data-fullscreen')).toBeUndefined();
+          expect(document.documentElement.hasAttribute('data-fullscreen-lock')).toBe(false);
+        } finally {
+          stepBack.mockReturnValue(false);
+          wrapper.unmount();
+        }
       });
 
       it('shows a peak on the map once the full screen of the camera view is left, not the documents', async () => {
@@ -5022,7 +5187,7 @@ describe('C2cMap', () => {
           await change(null);
           await flushPromises();
           expect(wrapper.find('.camera-view-stub').exists()).toBe(true);
-          expect(wrapper.classes()).toContain('c2c-map--flyover-window');
+          expect(wrapper.attributes('data-fullscreen')).toBe('window');
 
           wrapper.findComponent({ name: 'CameraView' }).vm.$emit('show', [6.9, 46]);
           await flushPromises();

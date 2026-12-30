@@ -17,7 +17,6 @@
     <div v-if="topAd && !largeTopAd" class="top-ad-band">
       <dfm-ad-small />
     </div>
-    <site-notice class="no-print site-notice" />
     <image-viewer v-if="imageViewerRequested" />
     <link-preview v-if="linkPreviewRequested" />
     <helper-window />
@@ -29,6 +28,7 @@
 
     <!-- keep router view in last -->
     <div class="page-content is-block-print">
+      <site-notice class="no-print site-notice" />
       <!-- without a network: what still opens. Not over the ski game, reached from there -->
       <div
         v-if="!offline.online && !offlineBannerClosed && route.name !== 'schuss'"
@@ -196,6 +196,7 @@ html {
 .site-notice {
   position: absolute;
   top: var(--c2c-header-height);
+  left: 0; /* of the window, not of the page, moved by the side menu */
   width: 100%;
   z-index: 20;
   box-shadow: 0 5px 10px 0px rgba(10, 10, 10, 0.5);
@@ -371,6 +372,13 @@ button.dropdown-item {
       padding-left: var(--c2c-sidemenu-width);
     }
   }
+
+  /* on a phone, above the page and not over it: it hid its title and the pages of the lists */
+  html[data-shell='mobile'] .site-notice {
+    position: relative;
+    top: 0;
+    box-shadow: none;
+  }
 }
 
 /* the narrow content of the phones (a width, not the navigation) */
@@ -394,7 +402,7 @@ button.dropdown-item {
 :root {
   --app-top-bar-height: calc(52px + env(safe-area-inset-top));
   /* 66 px: a lower bar kept the beta testers tapping Safari's address bar instead of the tabs */
-  --app-bottom-bar-height: calc(66px + env(safe-area-inset-bottom));
+  --app-bottom-bar-height: calc(66px + var(--c2c-safe-area-bottom));
 
   /* the colors of the app the design tokens (tokens.css) have no token for, prefixed --app- to stay out of their list:
      the roles of the components of the app (a surface, the bars, a border...), which the dark theme redefines below,

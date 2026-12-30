@@ -32,8 +32,34 @@ export type AccessSuggestions = {
   linked: Ref<Access[]>;
   link(access: Access | C2cDocument): void;
   unlink(access: Access): void;
+  /** Whether the form of a new access is open: the panel stays, whatever the document becomes */
+  creating: Ref<boolean>;
+  /** Whether that access is being created: the document is saved after it, not to miss its link */
+  savingCreation: Ref<boolean>;
   retry(): void;
 };
+
+/** A waypoint of a document or of the search, as an access of the panel */
+export const accessOf = (waypoint: C2cDocument, title: string): Access => ({
+  document_id: waypoint.document_id!,
+  title: title || null,
+  elevation: waypoint.elevation ?? null,
+  public_transportation_rating: waypoint.public_transportation_rating ?? null,
+  geometry: waypoint.geometry?.geom ? { geom: waypoint.geometry.geom } : null,
+  distance_km: null,
+  access_of: null,
+});
+
+/** Whether the API refused a link, or its removal, because it is done already (its answer was lost, or by someone else) */
+export function isDoneAlready(error: unknown) {
+  const { response } = (error ?? {}) as {
+    response?: { status?: number; data?: { errors?: { description?: unknown }[] } };
+  };
+  const description = response?.status === 400 ? response.data?.errors?.[0]?.description : null;
+  return (
+    description === 'association (or its back-link) exists already' || description === 'association does not exist'
+  );
+}
 
 type Gettext = (msgid: string, context?: string | MessageParams, params?: MessageParams) => string;
 
@@ -50,6 +76,29 @@ export function describeAccess(access: Access, $gettext: Gettext): string {
     details.push($gettext(access.public_transportation_rating, 'public_transportation_ratings'));
   }
   return details.join(' · ');
+}
+
+type Ngettext = (msgid: string, plural: string, n: number, params?: MessageParams) => string;
+
+/** How many of the tracks of the outings start or end near an access */
+export function describeTracks(access: Access, $ngettext: Ngettext): string {
+  const n = access.outings ?? 0;
+  const total = access.outings_with_track;
+  if (!total) {
+    // an older API does not tell among how many
+    return $ngettext(
+      'The track of %{n} outing starts or ends nearby',
+      'The tracks of %{n} outings start or end nearby',
+      n
+    );
+  }
+  // the API reads the last ones only
+  return $ngettext(
+    '%{n} of the %{total} latest tracks starts or ends nearby',
+    '%{n} of the %{total} latest tracks start or end nearby',
+    n,
+    { total }
+  );
 }
 
 const CLIMBING_SITES = ['climbing_outdoor', 'climbing_indoor', 'waterfall'];
@@ -94,7 +143,7 @@ function siteNeedsAccess({ waypoint_type, associations }: C2cDocument) {
 
 // the slacklines have no access most often, and the routes of a climbing site are reached through it (a waterfall is one
 // for the ice climbing only)
-function routeNeedsAccess(document: C2cDocument) {
+export function routeNeedsAccess(document: C2cDocument) {
   const activities = (document.activities ?? []) as string[];
   if (activities.length === 1 && activities[0] === 'slacklining') {
     return false;
@@ -106,13 +155,21 @@ function routeNeedsAccess(document: C2cDocument) {
   );
 }
 
-// where the document starts, in longitude and latitude: the first point of its track, or its point
+/** The first point of the track of a document, in longitude and latitude */
+export function trackStart(document: C2cDocument): [number, number] | null {
+  const detail = document.geometry?.geom_detail;
+  return lonLat(() => detail && lineCoordinates(JSON.parse(detail)).find((line) => line.length)?.[0]);
+}
+
+// where the document starts: the first point of its track, or its point
 function positionOf(document: C2cDocument): [number, number] | null {
-  const { geom_detail: detail, geom } = document.geometry ?? {};
+  const geom = document.geometry?.geom;
+  return trackStart(document) ?? lonLat(() => geom && (JSON.parse(geom) as { coordinates: number[] }).coordinates);
+}
+
+function lonLat(read: () => number[] | '' | null | undefined): [number, number] | null {
   try {
-    const start =
-      (detail && lineCoordinates(JSON.parse(detail)).find((line) => line.length)?.[0]) ||
-      (geom && (JSON.parse(geom) as { coordinates: number[] }).coordinates);
+    const start = read();
     if (start) {
       const [lon, lat] = toLonLat(start);
       return [lon, lat];
@@ -123,7 +180,7 @@ function positionOf(document: C2cDocument): [number, number] | null {
   return null;
 }
 
-const isAccess = (waypoint: C2cDocument) => waypoint.waypoint_type === 'access';
+export const isAccess = (waypoint: C2cDocument) => waypoint.waypoint_type === 'access';
 
 export function useAccessSuggestions(document: Ref<C2cDocument | undefined>): AccessSuggestions {
   const { $documentUtils, $language } = useGlobalProperties();
@@ -135,15 +192,7 @@ export function useAccessSuggestions(document: Ref<C2cDocument | undefined>): Ac
     ...((document.value?.type === 'w' && document.value.associations?.waypoint_children) || []),
   ]);
 
-  const toAccess = (waypoint: C2cDocument): Access => ({
-    document_id: waypoint.document_id!,
-    title: $documentUtils.getDocumentTitle(waypoint) || null,
-    elevation: waypoint.elevation ?? null,
-    public_transportation_rating: waypoint.public_transportation_rating ?? null,
-    geometry: waypoint.geometry?.geom ? { geom: waypoint.geometry.geom } : null,
-    distance_km: null,
-    access_of: null,
-  });
+  const toAccess = (waypoint: C2cDocument) => accessOf(waypoint, $documentUtils.getDocumentTitle(waypoint));
   const linked = computed(() => neighbours.value.filter(isAccess).map(toAccess));
 
   // once without access, the panel stays with the accesses linked since, to undo them or to add the other end
@@ -160,7 +209,11 @@ export function useAccessSuggestions(document: Ref<C2cDocument | undefined>): Ac
     },
     { immediate: true }
   );
-  const shown = computed(() => !!document.value && wasMissing.value && needsAccess(document.value));
+  const creating = ref(false);
+  const savingCreation = ref(false);
+  const shown = computed(
+    () => !!document.value && (creating.value || (wasMissing.value && needsAccess(document.value)))
+  );
 
   // without the accesses: linking one does not change the list under the pointer
   const request = computed<AccessSuggestionsRequest | null>(() => {
@@ -251,6 +304,8 @@ export function useAccessSuggestions(document: Ref<C2cDocument | undefined>): Ac
     status,
     suggestions,
     linked,
+    creating,
+    savingCreation,
     link: (access) =>
       $documentUtils.addAssociation(document.value!, 'type' in access ? access : toWaypoint(access as Access)),
     unlink: (access) => {
