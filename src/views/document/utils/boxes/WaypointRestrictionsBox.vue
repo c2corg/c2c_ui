@@ -5,7 +5,7 @@
     <section v-for="restriction of shown" :key="restriction.source" class="restriction">
       <div class="restriction-header">
         <h2 class="title is-5 mb-0">{{ $gettext('FFVL information') }}</h2>
-        <span v-if="restriction.status" class="tag" :class="statusClass(restriction.status)">
+        <span v-if="restriction.status" class="tag" :class="statusClass(restriction)">
           {{ statusLabel(restriction.status) }}
         </span>
       </div>
@@ -81,9 +81,12 @@ const statusLabel = (status: string) => {
   const known = STATUSES.get(status);
   return known ? $gettext(known.label) : status;
 };
-const statusClass = (status: string) => {
-  const known = STATUSES.get(status);
-  return known ? `is-${known.level}` : 'is-light';
+// an open site with restrictions is open, but one reads them before flying: orange, as an authorisation to ask
+const statusClass = (restriction: WaypointRestriction) => {
+  const known = STATUSES.get(restriction.status as string);
+  if (!known) return 'is-light';
+  if (known.level === 'success' && hasText(restriction.restrictions)) return 'is-warning';
+  return `is-${known.level}`;
 };
 
 // a text made only of spaces or line breaks is no text
