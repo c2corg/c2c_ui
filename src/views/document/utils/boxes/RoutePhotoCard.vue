@@ -99,7 +99,7 @@
 
 <script setup lang="ts">
 // The photo its route lacks, asked to the author of a new outing (route-photo-question.ts)
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
 
 import RouteQuestionCard from './RouteQuestionCard.vue';
 
@@ -110,11 +110,14 @@ import { nextUid } from '@/js/uid';
 
 // one outing: the page gives a key
 const props = defineProps<{ outing: Outing }>();
+// whether the question is asked, answered or not; null while it is not known
+const emit = defineEmits<{ asked: [asked: boolean | null] }>();
 
 const { $documentUtils, $gettext } = useGlobalProperties();
 
 const {
   shown,
+  asked,
   route,
   photos,
   chosen,
@@ -129,6 +132,7 @@ const {
   notNow,
   neverAgain,
 } = useRoutePhotoQuestion(props.outing);
+watch(asked, (now) => emit('asked', now), { immediate: true });
 
 const questionId = `route-photo-${nextUid()}`;
 const licenceName = `${questionId}-licence`;

@@ -8,7 +8,7 @@
     ></masked-document-version-info>
     <document-view-header v-if="document" :document="document" :version="version" />
 
-    <!-- one question at most on the route: its access, else a photo -->
+    <!-- one question at most on the route: its access, else a photo, else its history -->
     <route-access-card
       v-if="document && isNormalView"
       :key="document.document_id"
@@ -18,6 +18,12 @@
     <route-photo-card
       v-if="document && isNormalView && accessAsked === false"
       :key="'photo-' + document.document_id"
+      :outing="document"
+      @asked="photoAsked = $event"
+    />
+    <route-history-card
+      v-if="document && isNormalView && accessAsked === false && photoAsked === false"
+      :key="'history-' + document.document_id"
       :outing="document"
     />
 
@@ -156,6 +162,7 @@ import CommentsBox from './utils/boxes/CommentsBox.vue';
 import ImagesBox from './utils/boxes/ImagesBox.vue';
 import MapBox from './utils/boxes/MapBox.vue';
 import RouteAccessCard from './utils/boxes/RouteAccessCard.vue';
+import RouteHistoryCard from './utils/boxes/RouteHistoryCard.vue';
 import RoutePhotoCard from './utils/boxes/RoutePhotoCard.vue';
 import ToolBox from './utils/boxes/ToolBox.vue';
 import { documentViewProps, useDocumentView } from './utils/document-view';
@@ -175,8 +182,9 @@ const props = defineProps(documentViewProps);
 
 const { promise, documentType, fields, document, version, locale, isNormalView } = useDocumentView<Outing>(props);
 
-// whether the access of the route is asked; null while it is not known
+// whether the access of the route, and a photo of it, are asked; null while it is not known
 const accessAsked = ref<boolean | null>(null);
+const photoAsked = ref<boolean | null>(null);
 
 // the sensitive areas the map found where the document is
 const hasProtectionArea = ref(false);

@@ -29,7 +29,7 @@ type Failure = 'not_yours' | 'photo' | 'licence';
 
 export function useRoutePhotoQuestion(outing: Outing) {
   const question = useRouteQuestion(outing, 'photo');
-  const { routeId, isAuthor, isSameRoute, allowed, wasAskedHere, rememberAsked, rememberAnswered } = question;
+  const { routeId, isAuthor, isSameRoute, allowed, wasAsked, rememberAsked, rememberAnswered } = question;
 
   const listed = computed(() =>
     ((outing.associations?.images ?? []) as Photo[])
@@ -45,7 +45,7 @@ export function useRoutePhotoQuestion(outing: Outing) {
   const theirs = reactive(new Map<number, boolean>());
   const isKnown = (one: Photo) => isAlone.value && one.image_type === 'personal';
   const photos = computed(() => listed.value.filter((one) => theirs.get(one.document_id) ?? isKnown(one)));
-  const asks = computed(() => allowed.value && listed.value.length > 0 && !wasAskedHere('access'));
+  const asks = computed(() => allowed.value && listed.value.length > 0);
 
   const route = shallowRef<C2cDocument | null>(null);
   const chosen = ref<number | null>(null);
@@ -63,6 +63,17 @@ export function useRoutePhotoQuestion(outing: Outing) {
       (route.value !== null &&
         (placed.value ? isAuthor() : photos.value.length > 0 && (asks.value || (saving.value && isAuthor()))))
   );
+
+  // reading the route
+  const loading = ref(false);
+  /** Whether the question is asked on this page, answered or not; null while it is not known */
+  const asked = computed(() => {
+    if (wasAsked() || shown.value) {
+      return true;
+    }
+    const isReading = route.value && listed.value.some((one) => !isKnown(one) && !theirs.has(one.document_id));
+    return asks.value && (loading.value || isReading) ? null : false;
+  });
 
   let left = false;
   onScopeDispose(() => {
@@ -130,7 +141,12 @@ export function useRoutePhotoQuestion(outing: Outing) {
     (now) => {
       if (now && !loaded) {
         loaded = true;
-        load().catch(() => undefined);
+        loading.value = true;
+        load()
+          .catch(() => undefined)
+          .finally(() => {
+            loading.value = false;
+          });
       }
     },
     { immediate: true }
@@ -195,6 +211,7 @@ export function useRoutePhotoQuestion(outing: Outing) {
 
   return {
     shown,
+    asked,
     route,
     photos,
     chosen,
