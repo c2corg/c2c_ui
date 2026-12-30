@@ -374,14 +374,15 @@ function onRotateImage(image: UploadedImage, angle: number) {
   computeReadyForSaving();
 }
 
-// the images of an outing without a location of their own (they got the outing's): located on its GPS track (#4259)
-function locateOnTrack(saved: C2cDocument[]) {
+// the images of an outing without a location of their own (they got the outing's): located on its GPS track (#4259).
+// The located ones are copies: the images of the uploader stay as they are, to be located again if the save fails
+function locateOnTrack(uploaded: C2cDocument[]) {
   const parent = props.parentDocument as C2cDocument & { date_start?: string | null; date_end?: string | null };
   const track = parent.type === 'o' ? readTrack(parent.geometry?.geom_detail) : [];
   if (track.length < 2) {
-    return 0;
+    return { documents: uploaded, located: 0 };
   }
-  const images = saved as (C2cDocument & { date_time?: string; camera_name?: string; elevation?: number })[];
+  const images = uploaded as (C2cDocument & { date_time?: string; camera_name?: string; elevation?: number })[];
   const defaults = [parent.geometry?.geom, ...(parent.associations?.routes ?? []).map((route) => route.geometry?.geom)];
   const locations = locateImages(
     images.map((image) => ({ ...image, geom: image.geometry?.geom })),
@@ -390,14 +391,19 @@ function locateOnTrack(saved: C2cDocument[]) {
     parent,
     { minFit: CONFIDENT_FIT }
   );
-  images.forEach((image, i) => {
-    const location = locations[i];
-    if (location) {
-      image.geometry = { ...image.geometry, geom: location.geom };
-      image.elevation ??= location.elevation;
-    }
-  });
-  return locations.filter(Boolean).length;
+  return {
+    documents: images.map((image, i) => {
+      const location = locations[i];
+      return location
+        ? {
+            ...image,
+            geometry: { ...image.geometry, geom: location.geom },
+            elevation: image.elevation ?? location.elevation,
+          }
+        : image;
+    }),
+    located: locations.filter(Boolean).length,
+  };
 }
 
 // the photos the document had, with the titles the user gave them in the uploader; the page shows the new titles
@@ -428,12 +434,14 @@ async function saveTitles() {
 }
 
 function save() {
-  const saved = documents.value;
-  const located = locateOnTrack(saved);
+  const { documents: saved, located } = locateOnTrack(documents.value);
   promise.value = { loading: true };
+  // once the images are created, a later error must not offer to save them again
+  let created = false;
   saveTitles()
     .then(async () => (saved.length ? (await c2c.createImages(saved)).data : { images: [] }))
     .then((data: { images: { document_id: number }[] }) => {
+      created = true;
       const response = { data };
       // add result to parent, it will update page
       // we fake a valid img document with enough info to work
@@ -490,15 +498,19 @@ function save() {
         .catch(() => undefined);
     })
     .catch((error: unknown) => {
-      if (error instanceof TitleNotSaved) {
-        promise.value = {};
-        toast({ message: $gettext(`An error occurred, couldn't save the title`), type: 'is-danger' });
+      if (created) {
+        clean();
+        hide();
+        toast({ message: $gettext('An unknown error occurred.'), type: 'is-danger' });
         return;
       }
-      clean();
-      hide();
+      // the API creates all the images or none: the uploader keeps the photos and titles, and Save tries again
+      promise.value = {};
       toast({
-        message: $gettext(`An error occurred, couldn't save images`),
+        message:
+          error instanceof TitleNotSaved
+            ? $gettext(`An error occurred, couldn't save the title`)
+            : $gettext(`An error occurred, couldn't save images`),
         type: 'is-danger',
       });
     });

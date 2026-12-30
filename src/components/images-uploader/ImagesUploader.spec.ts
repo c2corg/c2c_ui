@@ -68,7 +68,7 @@ const mountUploader = async (
         ModalCard: defineComponent({
           setup: (_, { expose, slots }) => {
             expose({ show() {}, hide() {} });
-            return () => h('div', slots.default?.());
+            return () => h('div', [slots.default?.(), slots.footer?.()]);
           },
         }),
         ImageUploader: defineComponent({
@@ -179,10 +179,13 @@ describe('ImagesUploader', () => {
     ]);
   });
 
-  it('locates the images without GPS position on the timed track of the outing', async () => {
-    const createImages = vi.spyOn(c2c, 'createImages').mockResolvedValue({
-      data: { images: [{ document_id: 123 }, { document_id: 124 }] },
-    } as never);
+  it('locates the images without GPS position on the timed track of the outing, also after a failed save', async () => {
+    const createImages = vi
+      .spyOn(c2c, 'createImages')
+      .mockRejectedValueOnce(new Error('500'))
+      .mockResolvedValue({ data: { images: [{ document_id: 123 }, { document_id: 124 }] } } as never);
+    createImages.mockClear();
+    vi.mocked(notify).mockClear();
     const t0 = Date.UTC(2026, 10, 21, 9) / 1000;
     const geom = (x: number) => JSON.stringify({ type: 'Point', coordinates: [x, 5600000] });
     const parentDocument = {
@@ -210,22 +213,64 @@ describe('ImagesUploader', () => {
 
     uploader.save();
     await flushPromises();
+    expect(notify).not.toHaveBeenCalled();
+    uploader.save();
+    await flushPromises();
 
-    expect(createImages.mock.calls[0][0]).toEqual([
+    const sent = [
       expect.objectContaining({ geometry: { geom: geom(50) }, elevation: 1005 }),
       expect.objectContaining({ geometry: { geom: geom(42) } }),
-    ]);
-    expect(notify).toHaveBeenCalledWith(expect.stringContaining('1'), 'is-success');
+    ];
+    expect(createImages.mock.calls.map(([images]) => images)).toEqual([sent, sent]);
+    expect(parentDocument.associations.images).toEqual(sent);
+    expect(notify).toHaveBeenCalledExactlyOnceWith('1 image located on the GPS track of the outing', 'is-success');
   });
 
-  it('tells the user when the images could not be saved', async () => {
-    vi.spyOn(c2c, 'createImages').mockRejectedValue(new Error('500'));
-    const { uploader } = await mountUploader();
+  it('keeps the photos and their titles when the images could not be saved, to save them again', async () => {
+    const createImages = vi
+      .spyOn(c2c, 'createImages')
+      .mockRejectedValueOnce(new Error('500'))
+      .mockResolvedValue({ data: { images: [{ document_id: 123 }] } } as never);
+    vi.mocked(toast).mockClear();
+    const parentDocument = { type: 'o', document_id: 1, activities: [], associations: { images: [] } };
+    const { wrapper, uploader } = await mountUploader(router(), parentDocument);
+    uploader.onFilesChange({ target: { files: [file('a.jpg')], value: 'x' } });
+    upload.mock.calls[0][4]({ filename: 'a.jpg' });
+    Object.values(uploader.images)[0].document.locales[0].title = 'Summit';
 
     uploader.save();
     await flushPromises();
 
-    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ type: 'is-danger' }));
+    expect(toast).toHaveBeenCalledWith({ message: "An error occurred, couldn't save images", type: 'is-danger' });
+    expect(wrapper.findAll('.image-uploader')).toHaveLength(1);
+    expect(Object.values(uploader.images)[0].document.locales[0].title).toBe('Summit');
+    const saveButton = wrapper.find<HTMLButtonElement>('button.is-primary');
+    expect(saveButton.element.disabled).toBe(false);
+    expect(saveButton.classes()).not.toContain('is-loading');
+
+    await saveButton.trigger('click');
+    await flushPromises();
+
+    expect(createImages).toHaveBeenCalledTimes(2);
+    expect(upload).toHaveBeenCalledTimes(1);
+    expect(parentDocument.associations.images).toEqual([expect.objectContaining({ document_id: 123 })]);
+    expect(wrapper.findAll('.image-uploader')).toHaveLength(0);
+  });
+
+  it('does not offer to save the images again after an error once they are created', async () => {
+    // an answer without the ids of the images: the document of the page cannot be updated
+    vi.spyOn(c2c, 'createImages').mockResolvedValue({ data: {} } as never);
+    vi.mocked(toast).mockClear();
+    const parentDocument = { type: 'o', document_id: 1, activities: [], associations: { images: [] } };
+    const { wrapper, uploader } = await mountUploader(router(), parentDocument);
+    uploader.onFilesChange({ target: { files: [file('a.jpg')], value: 'x' } });
+    upload.mock.calls[0][4]({ filename: 'a.jpg' });
+
+    uploader.save();
+    await flushPromises();
+
+    expect(wrapper.findAll('.image-uploader')).toHaveLength(0);
+    expect(toast).toHaveBeenCalledWith({ message: 'An unknown error occurred.', type: 'is-danger' });
   });
 
   it('forgets the unsaved images when the page changes', async () => {
