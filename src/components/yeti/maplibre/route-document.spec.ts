@@ -11,7 +11,7 @@ const answer = (geometry: Record<string, string | null>) =>
   vi
     .spyOn(c2c.route as DocumentService, 'getCooked')
     .mockResolvedValue({ data: { document_id: 1, geometry } } as never);
-const map = () => ({ fitBounds: vi.fn(), setZoom: vi.fn() });
+const map = () => ({ fitBounds: vi.fn(), setZoom: vi.fn(), getBearing: () => 20 });
 const title = (document: C2cDocument) => `Route ${document.document_id}`;
 
 afterEach(() => vi.restoreAllMocks());
@@ -61,13 +61,18 @@ describe('frameRouteDocument', () => {
   it('fits the route, with a margin', () => {
     const fake = map();
     frameRouteDocument(fake as never, { lines: [[[6, 45, 0]]], title: '', bounds: [6, 45, 6.2, 45.1] }, 12);
-    expect(fake.fitBounds).toHaveBeenCalledWith([6, 45, 6.2, 45.1], { padding: 50, maxZoom: 17, animate: false });
+    expect(fake.fitBounds).toHaveBeenCalledWith([6, 45, 6.2, 45.1], {
+      padding: 50,
+      maxZoom: 17,
+      animate: false,
+      bearing: 20,
+    });
     expect(fake.setZoom).not.toHaveBeenCalled();
   });
   it('shows the place of a route without detail from far enough for the form to be usable', () => {
     const fake = map();
     frameRouteDocument(fake as never, { lines: [], title: '', bounds: [6, 45, 6, 45] }, 12);
-    expect(fake.fitBounds).toHaveBeenCalledWith([6, 45, 6, 45], { animate: false });
+    expect(fake.fitBounds).toHaveBeenCalledWith([6, 45, 6, 45], { animate: false, bearing: 20 });
     expect(fake.setZoom).toHaveBeenCalledWith(12);
   });
   it('leaves the map alone without bounds', () => {

@@ -5424,7 +5424,7 @@ describe('C2cMap edition of a geometry', () => {
       map.cameras.length = 0;
 
       await open3d(wrapper);
-      expect(map.cameras).toEqual([{ bearing: 0, pitch: 60 }]);
+      expect(map.cameras).toEqual([{ pitch: 60 }]);
 
       await wrapper.find('.ol-control-3d button').trigger('click');
       expect(map.cameras.at(-1)).toEqual({ bearing: 0, pitch: 0 });

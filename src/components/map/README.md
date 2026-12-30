@@ -93,6 +93,17 @@ anchors.lines)`) and the sheet of the map (`OverlaySheet`: the cards of the over
   100 m, if any, and offers a signed-in user to create one: the form of a new waypoint, filled from its URL
   (`prefill-from-query.ts`: type, name, elevation, `lon` and `lat`).
 
+- The map turns in 3D, and in 2D while CampTopo is drawn (`updateRotation()`): its names are upright however it is
+  turned, those of the raster maps are in their images. It never tilts in 2D (`maxPitch` 0). Another base layer in 2D
+  turns it back north up. On a trackpad (`trackpad-rotation.ts`), a two-finger twist in Safari, which has gesture
+  events, else a slide sideways; up, down and pinch zoom. A `fitBounds` passes the bearing, or MapLibre turns the map
+  north up.
+- On a tilted map, and on a turned one beside a list (`showFilterControl`), the documents are filtered with a box within
+  the view (`filterExtent()`), shown by an outline. The `?bbox=` of a turned list holds that box, so its link opens a
+  little closer. A turned 2D map that filters without a list (`/map`) writes its whole bounds, so that nothing on the
+  screen is missing: such a link opens wider.
+- The rest a turned 2D map tells of its view is that view north up (`?bbox=` with `syncView`, `move`), so that it opens
+  at the same zoom. While a geometry is edited, `move` is the box within the view instead: where the page searches.
 - Shift+click: MapLibre's box zoom takes Shift+press and suppresses the click after it, so the map makes the click itself
   when the pointer did not move (`onShiftClick`); a drag zooms to the box as before.
 - Specs: `maplibre-mock.ts` stands for MapLibre (no WebGL in jsdom), `test-utils.ts` mounts the map.

@@ -76,9 +76,19 @@
         </button>
       </div>
 
-      <div v-if="is3d" class="ol-control c2c-map-compass" :title="$gettext('North up', 'Map controls')">
+      <!-- in 2D, once the map is turned (CampTopo) -->
+      <div v-if="is3d || bearing" class="ol-control c2c-map-compass" :title="$gettext('North up', 'Map controls')">
         <button type="button" :aria-label="$gettext('North up', 'Map controls')" @click="resetNorth">
-          <span class="c2c-map-compass-needle" :style="{ transform: `rotate(${-bearing}deg)` }">▲</span>
+          <!-- its north half red, its south half white: a needle that tells north however it is turned -->
+          <svg
+            class="c2c-map-compass-needle"
+            viewBox="0 0 10 20"
+            aria-hidden="true"
+            :style="{ transform: `rotate(${-bearing}deg)` }"
+          >
+            <path class="c2c-map-compass-north" d="M5 1 8 10H2z" />
+            <path class="c2c-map-compass-south" d="M5 19 2 10h6z" />
+          </svg>
         </button>
       </div>
 
@@ -726,6 +736,7 @@ import type { Feature, FeatureCollection, Geometry, Point, Position } from 'geoj
 import {
   type CameraOptions,
   type ExpressionSpecification,
+  type FitBoundsOptions,
   type GeoJSONSource,
   type LayerSpecification,
   Map as MapLibreMap,
@@ -938,6 +949,7 @@ import { dockedSheetHeight, sheetPlacement } from './sheet-placement';
 import { barHeight, followSheet, revealMap } from './sheet-scroll';
 import { TrackEditor, type TrackEditorState } from './track-editor';
 import { trackTimeElement, trackTimePoints } from './track-times';
+import { trackpadRotation } from './trackpad-rotation';
 import {
   defaultWaypointsOverlay,
   isResultsScope,
@@ -1022,6 +1034,9 @@ const EXAGGERATION = 1.2;
 const FIT_OPTIONS_3D = { padding: 50, maxZoom: 14 };
 const FIT_OPTIONS_2D = { padding: 50, maxZoom: 15 };
 const PITCH_3D = 60;
+const MAX_PITCH_3D = 85;
+// metres of EPSG:3857 per pixel at zoom 0 (tiles of 512 px)
+const ZOOM_0_RESOLUTION = (2 * Math.PI * 6378137) / 512;
 
 // how far from a line or an icon a pointer still hits it, in pixels: the tracks are thin, a finger is not
 const HIT_TOLERANCE = 6;
@@ -1940,16 +1955,23 @@ function getExtent(projection = 'EPSG:3857'): Extent {
   return projection === 'EPSG:4326' ? lonLat : extentFromLonLat(lonLat);
 }
 
+// every fit keeps the map turned and tilted as it is (the default of MapLibre turns it north up)
+function fitBounds(bounds: Extent, options: FitBoundsOptions) {
+  map!.fitBounds(bounds, { ...options, bearing: map!.getBearing(), pitch: map!.getPitch() });
+}
+
 // the one fit of the map, in 2D and in 3D: the center and the zoom go to the extent (EPSG:3857), the pitch and the bearing
-// are kept, as only the 2D<->3D toggle sets them. The 3D view frames its documents with more margin, and not as close
-function fit(extent: number[]) {
+// are kept, as only the 2D<->3D toggle sets them. The 3D view frames its documents with more margin, and not as close.
+// `northUp`: the extent is a view taken north up, its zoom is found so, else a turned map would zoom out
+function fit(extent: number[], northUp = false) {
   const framing = is3d.value ? FIT_OPTIONS_3D : FIT_OPTIONS_2D;
-  map!.fitBounds(extentToLonLat(extent) as Extent, {
-    ...framing,
-    bearing: map!.getBearing(),
-    pitch: map!.getPitch(),
-    duration: 0,
-  });
+  const bounds = extentToLonLat(extent) as Extent;
+  if (northUp) {
+    const camera = map!.cameraForBounds(bounds, { ...framing, bearing: 0 });
+    if (camera) map!.jumpTo({ center: camera.center, zoom: camera.zoom });
+  } else {
+    fitBounds(bounds, { ...framing, duration: 0 });
+  }
   return rounded(getExtent());
 }
 
@@ -2032,7 +2054,7 @@ async function fitMapToDocuments(force?: boolean) {
   // draws, unless the page asks (a track imported, a route associated): then on what there is now
   if (is3d.value) {
     if (!editor) {
-      if (bounds3d) fit(extentFromLonLat(bounds3d));
+      if (frame3d) fit(extentFromLonLat(frame3d.bounds), frame3d.northUp);
     } else if (force) {
       const shown = shownExtent();
       if (isFiniteExtent(shown)) fit(shown);
@@ -2089,7 +2111,7 @@ function recenterOnDocuments() {
     .flatMap((line) => (line as { coordinates: Position[] }).coordinates.map(toMercator))
     .reduce<Extent>((acc, [x, y]) => extend(acc, [x, y, x, y]), EMPTY);
   if (!isFiniteExtent(extent)) {
-    map.fitBounds(extentToLonLat(DEFAULT_EXTENT), { duration: 0 });
+    fitBounds(extentToLonLat(DEFAULT_EXTENT), { duration: 0 });
     return;
   }
   const canvas = map.getContainer();
@@ -2101,13 +2123,15 @@ function recenterOnDocuments() {
     extent[2] + width * ratio,
     extent[3] + height * ratio,
   ];
-  map.fitBounds(extentToLonLat(padded), { duration: 1000, maxZoom: MAX_ZOOM - 1, padding: 0 });
+  fitBounds(extentToLonLat(padded), { duration: 1000, maxZoom: MAX_ZOOM - 1, padding: 0 });
 }
 
-// the extent after a move, and whether the user made it (dragged, zoomed): not the map placing itself on the documents
+// the extent after a move, and whether the user made it (dragged, zoomed): not the map placing itself on the documents.
+// It is the view, for the page to give it back (initialExtent); while a geometry is edited, where the page searches (the
+// routes of a new outing): what is seen, the box within a turned or tilted map
 let movedByUser = false;
 function emitMoveEvent() {
-  emit('move', rounded(getExtent()), movedByUser);
+  emit('move', rounded(editor ? filterExtent() : northUpExtent()), movedByUser);
 }
 
 // in 3D, the top of the box lowered with the tilt: from the top of the screen at the first, to its middle at the second
@@ -2124,11 +2148,24 @@ function rayToSegment([ox, oy]: number[], [dx, dy]: number[], [ax, ay]: number[]
   return det && t > 0 && u >= 0 && u <= 1 ? t : Infinity;
 }
 
-// the extent the documents are filtered with. The ground seen in 3D is a trapezoid, rotated with the map: its box holds
-// much that is not seen. In 3D, the box within it: of the middles of its sides, and of how far it goes north, south,
-// east and west of its center. Measured on outings, 90 to 100 % of the results are seen, instead of 30 to 90 %.
+// the extent this view has north up (EPSG:3857): the bounds of a turned map hold more than it shows, and fitting them
+// again would zoom out
+function northUpExtent(): Extent {
+  const { clientWidth, clientHeight } = map!.getContainer();
+  if (!map!.getBearing() || !clientWidth || !clientHeight) return getExtent();
+  const { lng, lat } = map!.getCenter();
+  const [x, y] = fromLonLat([lng, lat]);
+  const resolution = ZOOM_0_RESOLUTION / 2 ** map!.getZoom();
+  const [dx, dy] = [(clientWidth / 2) * resolution, (clientHeight / 2) * resolution];
+  return [x - dx, y - dy, x + dx, y + dy];
+}
+
+// the extent the documents are filtered with. The ground seen on a turned or tilted map is a trapezoid (a rectangle
+// without tilt) rotated with the map: its box holds much that is not seen. The box within it instead: of the middles of
+// its sides, and of how far it goes north, south, east and west of its center. Measured on outings in 3D, 90 to 100 % of
+// the results are seen, instead of 30 to 90 %.
 function filterExtent(): Extent {
-  if (!is3d.value) return getExtent();
+  if (!map!.getPitch() && !map!.getBearing()) return getExtent();
   const { clientWidth: w, clientHeight: h } = map!.getContainer();
   const focal = h / 2 / Math.tan((map!.getVerticalFieldOfView() * Math.PI) / 360);
   const pitch = map!.getPitch();
@@ -2156,7 +2193,7 @@ function filterExtent(): Extent {
   ];
 }
 
-// in 3D, the outline of the extent the documents are filtered with
+// in 3D, and on a turned map beside a list, the outline of the extent the documents are filtered with
 function showFilterOutline(extent: number[] | null) {
   const source = map?.getSource('filter-outline') as GeoJSONSource | undefined;
   if (!extent) return source?.setData(EMPTY_COLLECTION);
@@ -2174,7 +2211,8 @@ function showFilterOutline(extent: number[] | null) {
 // the view of the map in the URL, when its page asks (syncView): the same page, the history is not filled with moves
 function writeViewToUrl() {
   if (!map || String(route.name).endsWith('-print') || route.name !== mapView) return;
-  const bbox = rounded(getExtent()).join(',');
+  // tilted, the bounds of the view; turned in 2D, those of the same view north up, as the link opens it
+  const bbox = rounded(is3d.value ? getExtent() : northUpExtent()).join(',');
   if (bbox !== route.query.bbox)
     void replaceRoute(router, { query: { ...route.query, bbox }, hash: route.hash }, writeViewToUrl);
 }
@@ -2190,11 +2228,14 @@ function sendBoundsToUrl() {
     // read live too: a resize of the map (nextTick) can emit its moveend before the observer has set mapCollapsed, and
     // then the 300 px fallback of MapLibre would be taken for the extent of the results
     const collapsed = mapCollapsed.value || (mapObserved && map!.getContainer().clientHeight === 0);
-    if (!collapsed && !(framedByLink && !mapObserved && !movedByUser)) lastFramedExtent = rounded(filterExtent());
+    // the box within a turned map is for the results listed beside it. Without a list, a turned 2D map filters what it
+    // draws: with its whole bounds, or parts of the screen would miss it (the link opens a little wider)
+    const framed = is3d.value || props.showFilterControl ? filterExtent : getExtent;
+    if (!collapsed && !(framedByLink && !mapObserved && !movedByUser)) lastFramedExtent = rounded(framed());
     if (!lastFramedExtent) return;
     extent = lastFramedExtent;
   }
-  showFilterOutline(is3d.value ? extent : null);
+  showFilterOutline(is3d.value || (props.showFilterControl && map!.getBearing()) ? extent : null);
   // on without a bbox in the link: the map is placed on the first results before it filters them
   if (extent && fitOnFirstDocuments) return;
   query.bbox = extent?.join(',');
@@ -2293,6 +2334,7 @@ function showLayers() {
   set('flight-shadows', is3d.value && !flyover.value);
   map.setPaintProperty('background', 'background-color', backgroundColor.value);
   arrangeRelief();
+  updateRotation();
 }
 
 // offline, the slopes downloaded only
@@ -3323,7 +3365,8 @@ function onDocumentsClick(event: MapMouseEvent) {
 // the Swiss federal map is asked for the areas under a click; a click since then (the state is the click it is for) has
 // it drop the answer
 function identifySwissProtection(event: MapMouseEvent, state: { click: number }) {
-  const extent = getExtent();
+  // the extent and the size give the scale of the click
+  const extent = northUpExtent();
   if (!intersects(extent, swissExtent)) return;
   const canvas = map!.getContainer();
   respecterCestProtegerService
@@ -4064,7 +4107,7 @@ function highlightOverlayTrack(type: string | null, documentId: number | null) {
 /** The view fits this extent, in degrees ([west, south, east, north]) */
 function fitLonLat(extent: number[]) {
   if (!map || !isFiniteExtent(extent)) return;
-  map.fitBounds(extent as Extent, { padding: 40, maxZoom: 15 });
+  fitBounds(extent as Extent, { padding: 40, maxZoom: 15 });
 }
 // what each overlay shows (as a heatmap or as its tracks), its request, and the request that runs
 const shownDensity: Partial<Record<DensityType, string>> = {};
@@ -4293,11 +4336,19 @@ function listRecentTracks(event: MapMouseEvent, touch: boolean) {
 
   const radius = touch ? RECENT_TOUCH_CLICK_RADIUS : RECENT_CLICK_RADIUS;
   const { x, y } = event.point;
-  const corners = [map!.unproject([x - radius, y + radius]), map!.unproject([x + radius, y - radius])];
-  const bbox = corners
-    .flatMap(({ lng, lat }) => fromLonLat([lng, lat]))
-    .map(Math.round)
-    .join(',');
+  // the four corners of the square around the click: the map may be turned
+  const corners = [
+    [x - radius, y - radius],
+    [x + radius, y - radius],
+    [x + radius, y + radius],
+    [x - radius, y + radius],
+  ].map(([cx, cy]) => {
+    const { lng, lat } = map!.unproject([cx!, cy!]);
+    return fromLonLat([lng, lat]);
+  });
+  const xs = corners.map(([cx]) => cx!);
+  const ys = corners.map(([, cy]) => cy!);
+  const bbox = rounded([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]).join(',');
 
   recentRequest?.abort();
   const { signal } = (recentRequest = new AbortController());
@@ -4593,7 +4644,7 @@ function recenterOn(item: PhotonFeature) {
   if (extent) {
     // from W N E S to W S E N
     const bounds: Extent = [extent[0], Math.min(extent[1], extent[3]), extent[2], Math.max(extent[1], extent[3])];
-    map!.fitBounds(bounds, { maxZoom: MIN_ZOOM_LEVEL, padding: 0, duration: 0 });
+    fitBounds(bounds, { maxZoom: MIN_ZOOM_LEVEL, padding: 0, duration: 0 });
   } else {
     map!.jumpTo({ center: item.geometry.coordinates as [number, number], zoom: 15 });
   }
@@ -4812,12 +4863,12 @@ watch(protectionSheet, (shown) => {
   (map?.getSource('protection-shown') as GeoJSONSource | undefined)?.setData(EMPTY_COLLECTION);
 });
 
-// is a place (longitude, latitude) on the screen? The extent alone holds, in 3D, places beside it; the screen alone, the
-// ones behind the camera
+// is a place (longitude, latitude) on the screen? The extent alone holds, on a tilted or turned map, places beside it;
+// the screen alone, the ones behind the camera
 function isInView([lon, lat]: [number, number]): boolean {
   const [west, south, east, north] = getExtent('EPSG:4326');
   if (lon < west || lon > east || lat < south || lat > north) return false;
-  if (!is3d.value) return true;
+  if (!is3d.value && !map!.getBearing()) return true;
   const { x, y } = map!.project([lon, lat]);
   const { clientWidth, clientHeight } = map!.getContainer();
   return x >= 0 && x <= clientWidth && y >= 0 && y <= clientHeight;
@@ -4947,7 +4998,7 @@ async function onElevationProfile(event: unknown) {
     } else {
       (map.getSource('profile') as GeoJSONSource).setData({ type: 'Point', coordinates: lngLat });
     }
-    if (!map.getBounds().contains(lngLat)) map.easeTo({ center: lngLat, duration: 300 });
+    if (!isInView(lngLat)) map.easeTo({ center: lngLat, duration: 300 });
   }
 }
 
@@ -4957,12 +5008,14 @@ let shownMarkers: Marker[] = [];
 let flightLayers: FlightLayers | null = null;
 // changes with the documents of the 3D view: what is still being read for the previous ones is dropped
 let documents3dVersion = 0;
-// where the 3D view opened (the documents it fits), and the 2D view to go back to, with whether the user had moved it:
-// the 3D camera is the map's own, so the 2D one is kept here. The rest (center, zoom, pitch) is MapLibre's
-let bounds3d: Extent | null = null;
+// where the 3D view opened (what it fits), and the 2D view to go back to, with whether the user had moved it: the 3D
+// camera is the map's own, so the 2D one is kept here. The rest (center, zoom, pitch) is MapLibre's.
+// The frame is in longitude, latitude; `northUp` when it is a view, taken north up (see fit)
+type Frame3d = { bounds: Extent; northUp?: boolean };
+let frame3d: Frame3d | null = null;
 // the flights of the 3D view found (or given up): the flyover of a paragliding track waits for them
 let flightsReady: Promise<void> = Promise.resolve();
-let view2d: { center: [number, number]; zoom: number; moved: boolean } | null = null;
+let view2d: { center: [number, number]; zoom: number; bearing: number; moved: boolean } | null = null;
 
 // the country of the documents, by their areas: that of the first one in a country (or a region) we have layers for
 function documentsCountry(): string | undefined {
@@ -5123,14 +5176,20 @@ async function showFlights(created: MapLibreMap, lines: FeatureCollection) {
   (created.getSource('flight-shadows') as GeoJSONSource).setData(flights.shadows);
 }
 
+// the view, for the 3D view to open on. That of a turned 2D map is taken north up: its bounds hold more than it shows
+const viewFrame = (): Frame3d =>
+  is3d.value
+    ? { bounds: getExtent('EPSG:4326') }
+    : { bounds: extentToLonLat(northUpExtent()) as Extent, northUp: true };
+
 // the extent of the documents (or of the view), so that the 3D view opens close to them
-function bounds3dOf(markers: Marker3d[], lines: FeatureCollection): Extent {
+function frame3dOf(markers: Marker3d[], lines: FeatureCollection): Frame3d {
   let extent = [...lines.features.map((feature) => geometryExtent(feature.geometry))].reduce(extend, EMPTY);
   markers.forEach(({ lonLat: [x, y] }) => (extent = extend(extent, [x, y, x, y])));
-  if (!isFiniteExtent(extent)) return getExtent('EPSG:4326');
+  if (!isFiniteExtent(extent)) return viewFrame();
   // a single point: about 2 km around it
   const margin = extent[0] === extent[2] && extent[1] === extent[3] ? 0.02 : 0;
-  return [extent[0] - margin, extent[1] - margin, extent[2] + margin, extent[3] + margin];
+  return { bounds: [extent[0] - margin, extent[1] - margin, extent[2] + margin, extent[3] + margin] };
 }
 
 // the box of the scale and of the legend of the slopes grows and shrinks (the legend comes and goes), and so does that of
@@ -5150,16 +5209,34 @@ function keepClearOfCorner(created: MapLibreMap) {
   created.once('remove', () => observer.disconnect());
 }
 
-function setRotation(enabled: boolean) {
+// The map turns in 3D, and in 2D while CampTopo is drawn: its names are upright however the map is turned, those of the
+// raster maps are in their images. It tilts in 3D only
+const canRotate = () => is3d.value || campTopoDrawn();
+
+// what was last applied: showLayers asks at each change of the layers, and disabling a handler stops its gesture
+let rotationApplied = '';
+function updateRotation() {
   if (!map) return;
-  for (const handler of [map.dragRotate, map.touchPitch, map.keyboard]) {
-    if (enabled) handler.enable();
-    else if (handler === map.keyboard) map.keyboard.disableRotation();
-    else handler.disable();
+  // back north when CampTopo leaves the 2D map, not while its style is only on its way
+  if (!is3d.value && shownBase.value !== CAMPTOPO_TITLE && map.getBearing()) map.setBearing(0);
+  const enabled = canRotate();
+  const applied = `${enabled} ${is3d.value}`;
+  if (applied === rotationApplied) return;
+  rotationApplied = applied;
+  // no tilt in 2D, whatever the gesture or the key
+  map.setMaxPitch(is3d.value ? MAX_PITCH_3D : 0);
+  if (is3d.value) map.touchPitch.enable();
+  else map.touchPitch.disable();
+  if (enabled) {
+    map.dragRotate.enable();
+    map.touchZoomRotate.enableRotation();
+    map.keyboard.enable();
+    map.keyboard.enableRotation();
+  } else {
+    map.dragRotate.disable();
+    map.touchZoomRotate.disableRotation();
+    map.keyboard.disableRotation();
   }
-  if (enabled) map.touchZoomRotate.enableRotation();
-  else map.touchZoomRotate.disableRotation();
-  if (enabled) map.keyboard.enableRotation();
 }
 
 // the documents of a list that changed (another page of the results), while the 3D view is open
@@ -5186,18 +5263,19 @@ function open3d() {
   if (!map) return;
   const created = map;
   const { lng, lat } = map.getCenter();
-  view2d = { center: [lng, lat], zoom: map.getZoom(), moved: userMoved };
+  view2d = { center: [lng, lat], zoom: map.getZoom(), bearing: map.getBearing(), moved: userMoved };
   const { lines, markers } = documents3d();
   documents3dVersion++;
   // a list of documents (search results) can be anywhere: the 3D view tilts the view of the map, it does not fit them.
   // Nor while editing
-  bounds3d = isList.value || editor ? getExtent('EPSG:4326') : bounds3dOf(fitsTrackOnly.value ? [] : markers, lines);
+  frame3d = isList.value || editor ? viewFrame() : frame3dOf(fitsTrackOnly.value ? [] : markers, lines);
+  const [west, south, east, north] = frame3d.bounds;
   const country = baseLayers.find((layer) => layer.title === base.value)?.country ?? documentsCountry();
   // the same layer in 3D when it has one there, else the orthophoto of its country
   base3d.value = (
     baseLayers3d.find((layer) => layer.title === base.value) ??
     nationalOrthoLayers.find((layer) => layer.country === country) ??
-    orthoLayerAt((bounds3d[0] + bounds3d[2]) / 2, (bounds3d[1] + bounds3d[3]) / 2) ??
+    orthoLayerAt((west + east) / 2, (south + north) / 2) ??
     worldLayer
   ).title;
   closeSheet();
@@ -5208,14 +5286,14 @@ function open3d() {
   hideProfileCursor();
   map.setTerrain({ source: 'terrain', exaggeration: EXAGGERATION });
   map.setSky({ 'sky-color': '#9cc9f0', 'horizon-color': '#e6eef5', 'horizon-fog-blend': 0.6 });
-  setRotation(true);
+  // allows the tilt and the rotation
   showLayers();
   scaleMarkers3d();
   created.on('zoom', scaleMarkers3d);
   addMarkers(created, markers);
   flightsReady = showFlights(created, lines);
-  // the tilt of the 3D view, then its documents, whatever the 2D view was
-  created.jumpTo({ bearing: 0, pitch: PITCH_3D });
+  // the tilt of the 3D view, then its documents, whatever the 2D view was; turned as the 2D map
+  created.jumpTo({ pitch: PITCH_3D });
   if (!editor) void fitMapToDocuments(true);
 }
 
@@ -5238,16 +5316,17 @@ function close3d() {
   (map.getSource('documents-3d') as GeoJSONSource).setData(EMPTY_COLLECTION);
   (map.getSource('flight-shadows') as GeoJSONSource).setData(EMPTY_COLLECTION);
   map.setTerrain(null);
-  setRotation(false);
-  showLayers();
   // the 2D<->3D toggle sets the tilt: a list stays where it is (its box filters the results), as a map being edited,
-  // where the user draws; a document goes back to its 2D view, as the user left it
+  // where the user draws; a document goes back to its 2D view, as the user left it. Turned only over CampTopo
   const { moved, ...view } = view2d!;
   const stay = isList.value || !!editor;
-  map.jumpTo({ ...(stay ? {} : view), bearing: 0, pitch: 0 });
+  const turned = shownBase.value === CAMPTOPO_TITLE ? (stay ? map.getBearing() : view.bearing) : 0;
+  map.jumpTo({ ...(stay ? {} : view), bearing: turned, pitch: 0 });
+  // after the jump: it takes the tilt away
+  showLayers();
   // an edited map stays there after a resize too
   userMoved = editor ? true : moved;
-  bounds3d = null;
+  frame3d = null;
   // a feature still highlighted gets its 2D label back, which its 3D marker replaced
   renderDocuments();
   updateDensityOverlays();
@@ -5604,13 +5683,14 @@ function restoreView(from: NonNullable<typeof flyoverFrom>) {
 }
 
 function resetNorth() {
-  map?.easeTo({ bearing: 0, pitch: PITCH_3D });
+  map?.easeTo({ bearing: 0, pitch: is3d.value ? PITCH_3D : 0 });
 }
 
 // after the map changed size (window, full screen, map pinned to a side or unpinned), it fits its documents again, unless
 // the user moved it (see fitMapToDocuments)
 let resizeTimer: ReturnType<typeof setTimeout> | undefined;
 let stopScrollPassthrough: (() => void) | null = null;
+let stopTrackpadRotation: (() => void) | null = null;
 let lastSize = '';
 const resizeObserver = new ResizeObserver(([entry]) => {
   const size = `${Math.round(entry.contentRect.width)}x${Math.round(entry.contentRect.height)}`;
@@ -5716,7 +5796,7 @@ watch(
       if (is3d.value) {
         // the 3D view opened while the search was loading: on the results, not on the view it opened on
         const { lines, markers } = documents3d();
-        bounds3d = bounds3dOf(markers, lines);
+        frame3d = frame3dOf(markers, lines);
       }
       // results that come while the user edits in 3D do not move the view
       if (!(is3d.value && editor)) fitMapToDocuments(true);
@@ -5732,7 +5812,7 @@ watch(
       userMoved = false;
       if (is3d.value) {
         const { lines, markers } = documents3d();
-        bounds3d = bounds3dOf(markers, lines);
+        frame3d = frame3dOf(markers, lines);
       }
       if (mapIsHidden()) refitWhenShown = true;
       else if (map) void fitMapToDocuments(true).then(() => (mapMovedAway.value = false));
@@ -5975,12 +6055,11 @@ onMounted(() => {
       style: style(),
       minZoom: -1,
       maxZoom: MAX_ZOOM,
-      maxPitch: 85,
       // the markers are shown at once, as the rest
       fadeDuration: 0,
       attributionControl: false,
-      // no rotation in 2D (setRotation); in 3D, the right button or Ctrl + drag also tilts the view, as the 3D view did
-      // before it moved into this map
+      // see updateRotation; in 3D, the right button or Ctrl + drag also tilts the view, as the 3D view did before it moved
+      // into this map
       dragRotate: false,
       touchPitch: false,
       clickTolerance: CLICK_TOLERANCE,
@@ -5993,7 +6072,7 @@ onMounted(() => {
   map = created;
   vectorShown = null;
   loaded = new Promise((resolve) => created.once('load', () => resolve()));
-  setRotation(false);
+  updateRotation();
   // a CampTopo asked for by the URL or kept on this device: its style fetched while the map loads
   showVectorMap();
 
@@ -6016,15 +6095,17 @@ onMounted(() => {
     emit('zoom', created.getZoom());
     notifyLoaded(created);
   });
-  created.on('moveend', () => {
+  created.on('moveend', (event) => {
+    // a turn of the trackpad during a zoom, which ends the move itself (trackpad-rotation.ts)
+    if ((event as { duringZoom?: boolean }).duringZoom) return;
     updateViewPlace();
     // in 3D, the box of what is seen, not too far from the center; not that of the flyover, which moves at each frame
     if (!flyoverFrom) sendBoundsToUrl();
     mapZoom.value = created.getZoom();
     emit('zoom', created.getZoom());
     if (is3d.value) {
-      // the page that edits the geometry follows the view (the routes around a new outing)
-      if (editor) emit('move', rounded(filterExtent()), movedByUser);
+      // the page that edits the geometry follows the view
+      if (editor) emitMoveEvent();
       return;
     }
     updateEditMapLink();
@@ -6092,6 +6173,8 @@ onMounted(() => {
     rootElementEl.value!,
     () => !isFullscreen.value && !flyover.value
   );
+  // the flyover has its own camera
+  stopTrackpadRotation = trackpadRotation(created, () => canRotate() && !flyover.value);
   bus.on('elevation_profile', onElevationProfile);
   if (props.followPosition && props.showCenterOnGeolocation) void watchPositionPermission();
   resizeObserver.observe(rootElementEl.value!);
@@ -6117,6 +6200,8 @@ onBeforeUnmount(() => {
   showLayerSwitcher.value = false;
   stopScrollPassthrough?.();
   stopScrollPassthrough = null;
+  stopTrackpadRotation?.();
+  stopTrackpadRotation = null;
   bus.off('elevation_profile', onElevationProfile);
   removeTrackTimes();
   stopFollowingPosition();
@@ -6222,9 +6307,24 @@ defineExpose({
 }
 
 .c2c-map-compass-needle {
-  display: inline-block;
-  font-size: 0.8em;
-  line-height: 1;
+  display: block;
+  width: 0.55em;
+  height: 1.1em;
+  margin: auto;
+  /* the tips of a turned needle are not cut */
+  overflow: visible;
+}
+
+.c2c-map-compass-north {
+  fill: var(--c2c-red);
+  /* a white edge: red alone hardly shows on the blue of the button */
+  stroke: var(--ol-subtle-foreground-color);
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+
+.c2c-map-compass-south {
+  fill: var(--ol-subtle-foreground-color);
 }
 
 /* following the position: a white border, dashed once the map was moved by hand; no focus outline after a tap, which
