@@ -220,7 +220,7 @@ function onEdit(geometry: EditGeometry) {
 
 /**
  * A track given (a GPS file, the text of one, the GeoJSON of a tracker activity): its lines become the track of the
- * document, its waypoint the point of a document without lines. A whole new track: the page hears of it (its times, the
+ * document. A route keeps its point or gets the middle of its track. The page hears of the new track (its times, the
  * tracker activity)
  */
 async function setGeometry(input: GpsInput) {
@@ -230,13 +230,12 @@ async function setGeometry(input: GpsInput) {
   const file = await readGpsInput(input).catch(() => null);
   if (props.document !== target) return;
   const lines = file?.tracks.flatMap(trackLines);
-  const waypoint = file?.waypoints[0]?.coordinates.slice(0, 2) ?? null;
+  // A waypoint in the file need not be the georef of the route.
+  const waypoint = target.type === 'r' ? null : (file?.waypoints[0]?.coordinates.slice(0, 2) ?? null);
   if (!file || (!lines?.length && !(waypoint && parts.value.pointEditable))) {
     toast({ message: $gettext('No data could be extracted from GPS file'), type: 'is-danger' });
     return;
   }
-  // the waypoint of the file is the point of the document, as before (an outing's georef is the middle of its track
-  // when there is one, below)
   const point = waypoint && parts.value.pointEditable ? waypoint : editGeometry.value.point;
   if (!lines?.length || !parts.value.linesEditable) {
     onEdit({ ...editGeometry.value, point });

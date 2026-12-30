@@ -268,6 +268,48 @@ describe('MapInputRow', () => {
       expect(wrapper.emitted('track')).toBeUndefined();
     });
 
+    const waypoint = '<wpt lat="48" lon="9"/>';
+    const trackWithWaypoint = gpx(
+      trkpt(45, 6, 1000, '2024-05-01T08:00:00Z'),
+      trkpt(45, 6.02, 1100, '2024-05-01T09:00:00Z')
+    ).replace('<trk>', waypoint + '<trk>');
+
+    it.each([
+      { state: 'new', expected: [6.01, 45] },
+      { state: 'existing', expected: [7, 46] },
+      { state: 'moved', expected: [8, 47] },
+    ])('ignores the waypoint when importing a track into a route ($state)', async ({ state, expected }) => {
+      const geom = state === 'new' ? null : JSON.stringify({ type: 'Point', coordinates: fromLonLat([7, 46]) });
+      const document = { type: 'r', geometry: { geom, geom_detail: null } };
+      const wrapper = await mountEdited(document);
+      if (state === 'moved') {
+        wrapper.findComponent({ name: 'C2cMap' }).vm.$emit('edit', { point: [8, 47], lines: [] });
+      }
+
+      await (wrapper.vm as unknown as { setGeometry(input: { text: string }): Promise<void> }).setGeometry({
+        text: trackWithWaypoint,
+      });
+
+      expect(JSON.parse(document.geometry.geom_detail!).coordinates).toHaveLength(2);
+      const [x, y] = JSON.parse(document.geometry.geom!).coordinates;
+      const [east, north] = fromLonLat(expected);
+      expect(x).toBeCloseTo(east);
+      expect(y).toBeCloseTo(north);
+    });
+
+    it.each(['r', 'w'])('handles a waypoint without a track according to the document type (%s)', async (type) => {
+      const document = { type, geometry: { geom: null, geom_detail: null } };
+      const wrapper = await mountEdited(document);
+      await (wrapper.vm as unknown as { setGeometry(input: { text: string }): Promise<void> }).setGeometry({
+        text: '<gpx version="1.1" creator="t">' + waypoint + '</gpx>',
+      });
+
+      expect(document.geometry.geom).toBe(
+        type === 'r' ? null : JSON.stringify({ type: 'Point', coordinates: fromLonLat([9, 48]) })
+      );
+      expect(wrapper.emitted('track')).toBeUndefined();
+    });
+
     it('reads a GPS file as the track of the document, and tells of the new track and its times', async () => {
       const document = { type: 'r', geometry: { geom: null, geom_detail: null } as Record<string, string | null> };
       const wrapper = await mountEdited(document);
