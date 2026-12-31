@@ -39,8 +39,8 @@ li {
   padding-left: 30px;
 }
 
-/* behind the gear of its chip, in the layer panel (C2cMap.vue): small, in the colour of the panel, without the heading
-   that the chip already says */
+/* behind the gear of its chip, in the layer panel (MapLayerPanel.vue): small, in the colour of the panel, without the
+   heading that the chip already says */
 .overlay-chip-settings {
   .legend-heading {
     display: none;

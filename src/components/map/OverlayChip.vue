@@ -62,10 +62,10 @@
 </template>
 
 <script setup lang="ts">
-// An overlay of the layer panel of the map (C2cMap.vue), in the compact form: its icon and its name on one line, the
-// settings under it, behind a gear, when it has some: the slider of its opacity (v-model:opacity, from 0 to 1) and what the
-// page puts in the slot `settings`: under the chip, or in a popover next to it (`settingsTitle`), for settings that do
-// not fit its width. The same props as LayerButton
+// An overlay of the layer panel of the map (MapLayerPanel.vue), in the compact form: its icon and its name on one line,
+// the settings under it, behind a gear, when it has some: the slider of its opacity (v-model:opacity, from 0 to 1) and
+// what the page puts in the slot `settings`: under the chip, or in a popover next to it (`settingsTitle`), for settings
+// that do not fit its width. The same props as LayerButton
 import { computed, type PropType, ref, useSlots, useTemplateRef, watch } from 'vue';
 
 import MapPopover from './MapPopover.vue';

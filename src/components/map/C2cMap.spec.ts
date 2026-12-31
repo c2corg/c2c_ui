@@ -581,6 +581,40 @@ describe('C2cMap', () => {
       expect(wrapper.emitted('user-track-clicked')).toEqual([['a']]);
       wrapper.unmount();
     });
+
+    const swissArea = {
+      featureId: 1,
+      layerBodId: 'ch.bafu.wrz-wildruhezonen_portal',
+      attributes: {},
+      properties: {},
+      geometry: { type: 'MultiPolygon' },
+    };
+    const biodivArea = {
+      layer: { id: 'protection-fill' },
+      geometry: { type: 'Polygon' },
+      properties: { biodivData: JSON.stringify({ title: 'Réserve', kind: 'nature-reserve', period: [] }) },
+    };
+    it.each([
+      ['a Swiss area', [userHit]],
+      ['a sensitive area', [biodivArea, userHit]],
+    ])('has the click over %s: no card', async (_, rendered) => {
+      vi.mocked(biodivSportsService.fetchData).mockResolvedValue({ data: { results: [] } } as never);
+      vi.mocked(respecterCestProtegerService.hasArea).mockResolvedValue(false);
+      vi.mocked(respecterCestProtegerService.identify).mockResolvedValue({
+        data: { results: [swissArea] },
+      } as never);
+      const { wrapper, map } = await mountMap({ userTracks: [userTrack], protectionAreasByDefault: true });
+      vi.spyOn(map, 'queryRenderedFeatures').mockImplementation((_box, { layers }) =>
+        rendered.filter((feature) => layers.includes(feature.layer.id))
+      );
+
+      map.fire('click', { point: { x: 10, y: 10 }, lngLat: { lng: 6.8, lat: 45.9 }, originalEvent: {} });
+      await flushPromises();
+
+      expect(wrapper.emitted('user-track-clicked')).toEqual([['a']]);
+      expect(wrapper.find('.map-document-sheet').exists()).toBe(false);
+      wrapper.unmount();
+    });
   });
 
   it('highlights a stop with its name, then not', async () => {
@@ -669,6 +703,14 @@ describe('C2cMap', () => {
 
     beforeEach(() => window.localStorage.clear());
     afterEach(() => window.localStorage.clear());
+
+    // LayerRow itself, not the stub of the other specs: a name of MapLayerPanel must not take its place
+    it('has the tiles of the base layers in their row', async () => {
+      const { wrapper } = await mount({}, C2cMap, '/', { LayerRow: false });
+      await flushPromises();
+      expect(wrapper.findAll('.layer-row .layer-button').length).toBeGreaterThan(1);
+      wrapper.unmount();
+    });
 
     it('has its toggle in the base layer section, shown with no slopes, and unticked', async () => {
       const { wrapper, map } = await mountMap();
@@ -1340,6 +1382,17 @@ describe('C2cMap', () => {
       wrapper.unmount();
     });
 
+    it('lists nothing when the only recent document is the one of the page', async () => {
+      mockLookups(() => Promise.resolve({ data: { documents: [recentOuting('This one')], truncated: false } }));
+      const { wrapper, map } = await showDensity({ documents: [{ ...recentOuting('This one'), geometry: null }] });
+
+      clickAt(map);
+      await flushPromises();
+
+      expect(wrapper.find('.ol-track-panel').exists()).toBe(false);
+      wrapper.unmount();
+    });
+
     it('says that there are more when the count is capped, and nothing when the API does not know', async () => {
       mockLookups((call) =>
         Promise.resolve({
@@ -1486,6 +1539,69 @@ describe('C2cMap', () => {
       });
       await flushPromises();
       expect(wrapper.find('.protection-sheet').exists()).toBe(false);
+      wrapper.unmount();
+    });
+
+    it('drops the Swiss answer of a click once its sheet is closed, or a document opened from the page', async () => {
+      mockLookups(() => Promise.resolve({ data: { documents: [recentOuting('Recent hike')], truncated: true } }));
+      vi.mocked(biodivSportsService.fetchData).mockResolvedValue({ data: { results: [] } } as never);
+      const answers: ((value: unknown) => void)[] = [];
+      vi.mocked(respecterCestProtegerService.identify).mockImplementation(
+        () => new Promise((resolve) => answers.push(resolve)) as never
+      );
+      const area = {
+        featureId: 1,
+        layerBodId: 'ch.bafu.wrz-wildruhezonen_portal',
+        attributes: {},
+        properties: {},
+        geometry: { type: 'MultiPolygon' },
+      };
+      const answer = async () => {
+        answers.shift()!({ data: { results: [area] } });
+        await flushPromises();
+      };
+      const { wrapper, map } = await showDensity({ protectionAreasByDefault: true });
+
+      clickAt(map);
+      await flushPromises();
+      await wrapper.find('.ol-track-panel button[aria-label="Close"]').trigger('click');
+      await answer();
+      expect(wrapper.find('.map-document-sheet').exists()).toBe(false);
+
+      clickAt(map);
+      await flushPromises();
+      (wrapper.vm as unknown as { openSheet: (document: unknown) => void }).openSheet(route);
+      await answer();
+      expect(wrapper.find('.protection-sheet').exists()).toBe(false);
+      expect(wrapper.findAll('.map-document-sheet')).toHaveLength(1);
+      wrapper.unmount();
+    });
+
+    it('hides the airspaces of the list waiting behind the sheet of one of its tracks', async () => {
+      mockLookups(() => Promise.resolve({ data: { documents: [recentOuting('Recent hike')], truncated: true } }));
+      const { wrapper, map } = await showDensity({ documents: [], airspacesOverlay: true });
+      useYetixStore().setShowAirspaces(true, false);
+      const airspace = {
+        layer: { id: 'airspaces-fill' },
+        geometry: { type: 'Polygon' },
+        properties: { openaip_id: 'ctr', name: 'CTR Annecy', type: 4 },
+      };
+      vi.spyOn(map, 'queryRenderedFeatures').mockImplementation((_box, { layers }) =>
+        layers.includes('airspaces-fill') ? [airspace] : []
+      );
+      await flushPromises();
+      clickAt(map);
+      await flushPromises();
+      await wrapper.find('.ol-track-panel li a').trigger('click');
+      await flushPromises();
+
+      useYetixStore().setShowAirspaces(false, false);
+      await flushPromises();
+      const back = wrapper.findAll('.map-document-sheet button').find((b) => b.text().startsWith('Tracks here'))!;
+      await back.trigger('click');
+
+      expect(wrapper.find('.ol-track-panel').text()).toContain('Recent hike');
+      expect(wrapper.find('.ol-track-panel').text()).not.toContain('CTR Annecy');
       wrapper.unmount();
     });
   });
@@ -5383,6 +5499,43 @@ describe('C2cMap edition of a geometry', () => {
     expect(push).not.toHaveBeenCalled();
     expect(open).not.toHaveBeenCalled();
     expect(map.queried).toEqual([]);
+    wrapper.unmount();
+  });
+
+  it('opens the documents once the drawing is over, where the edition is a tool of the page', async () => {
+    const { wrapper, map } = await mountMap({
+      documents: [route, { ...route, document_id: 2 }],
+      edit: emptyEdit,
+      editClosable: true,
+    });
+    map.rendered = [
+      { layer: { id: 'documents-icon' }, geometry: { type: 'Point' }, properties: { key: 'documents:r:1:point' } },
+    ];
+    click(map, 6.8, 45.9);
+    click(map, 6.9, 45.9);
+    await flushPromises();
+    expect(wrapper.find('.document-sheet').exists()).toBe(false);
+
+    const draw = wrapper.find('.map-edit-toolbar button[aria-label^="Draw"]');
+    await draw.trigger('click');
+    // a position of the track is still the editor's
+    click(map, 6.8, 45.9);
+    await flushPromises();
+    expect(wrapper.find('.document-sheet').exists()).toBe(false);
+    // this one unselects it
+    click(map, 6.85, 45.95);
+    await flushPromises();
+    expect(wrapper.find('.document-sheet').exists()).toBe(false);
+
+    click(map, 6.85, 45.95);
+    await flushPromises();
+    expect(wrapper.find('.document-sheet').exists()).toBe(true);
+    expect(wrapper.emitted('edit')).toHaveLength(2);
+
+    // drawing again: the sheet goes
+    await draw.trigger('click');
+    await flushPromises();
+    expect(wrapper.find('.document-sheet').exists()).toBe(false);
     wrapper.unmount();
   });
 
