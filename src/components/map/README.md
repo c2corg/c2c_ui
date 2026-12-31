@@ -10,6 +10,16 @@ The Yeti portal is on it too (`YetiMap.vue`): OpenLayers is no longer used.
   (`/map`, the statistics of an outing) and the edition forms (`MapInputRow.vue`, whose views call the map as soon as
   they load). Type a ref with `InstanceType<typeof C2cMap>`, with a type-only import where the map is lazy, which keeps
   the chunk apart.
+- `C2cMap.vue` creates the map and joins its parts. **A new map feature goes in a composable, a component or an overlay
+  module, not in `C2cMap.vue`.** Its parts:
+  - `map-layers-state.ts` (`useMapLayers`): what one map shows and how (base layer, slopes, grey, shading, protection
+    areas, overlays, without a network), kept on the device; one per map, given as one object to `MapLayerPanel.vue`,
+    the layers button and its panel;
+  - `map-sheet.ts` (`useMapSheet`): the sheet of the map (below), with the "Tracks here" list in `TracksHereSheet.vue`;
+  - `follow-position.ts` (`useFollowPosition`, `MapPositionLine.vue`): the position of the device;
+  - `protection-areas.ts`: the Biodiv'Sports areas of the view and those the document crosses;
+  - `track-time-markers.ts`: the times labelled on the track of an outing; `MapPlaceSearch.vue`: "Recenter on...";
+  - `map-style.ts`: the sources and layers the map has from the start; `map-extent.ts`: extents.
 - Data and engines without Vue, next to the component: the layers (`map-layers.ts`, `map-slopes.ts`, `map-3d-*.ts`), the
   documents (`map-documents.ts`), the overlays (`density-overlays.ts`), the editor (`track-editor.ts`, its operations in
   `src/js/geo/track-edit/`), the times of a track (`track-times.ts`), the settings in the URL (`map-url-state.ts`).
@@ -107,11 +117,14 @@ anchors.lines)`) and the sheet of the map (`OverlaySheet`: the cards of the over
 - Shift+click: MapLibre's box zoom takes Shift+press and suppresses the click after it, so the map makes the click itself
   when the pointer did not move (`onShiftClick`); a drag zooms to the box as before.
 - Specs: `maplibre-mock.ts` stands for MapLibre (no WebGL in jsdom), `test-utils.ts` mounts the map.
-- What a click opens is a `DocumentSheet`, one at a time: opening one closes the others, but
-  for the tracks of a density over airspaces: listed under them, in the same sheet. Escape closes it, or goes back
-  one step (from a sheet to the "Tracks here" list it was opened from, from a summit to the panorama). On a low map, the
-  sheet hangs below the map, where the page scrolls to it; on a page that fills the window (`.fills-window`), it is docked
-  at the bottom of the window, above the tab bar of a phone.
+- What a click opens is a `DocumentSheet`, one at a time. `map-sheet.ts` holds it as one value: a document (with the
+  "Tracks here" list it was opened from), the card of an overlay, or that list; the ski routes selected (Yetix store)
+  take its place. The tracks of a density over airspaces are listed under them, in the same sheet. What a click asks
+  and is answered later is dropped after another click, or once something else is opened or closed (`signal()`, and
+  `resetCount` for the ski routes). Escape closes it, or goes back one step (from a sheet to the "Tracks here" list it
+  was opened from, from a summit to the panorama). On a low map, the sheet hangs below the map, where the page scrolls
+  to it; on a page that fills the window (`.fills-window`), it is docked at the bottom of the window, above the tab
+  bar of a phone.
 - The top of a `DocumentSheet` stays in sight, and sizes it (`sheet-drag.ts`): dragged up, the sheet takes the height of
   its content; dragged down, it shrinks to its title, then closes. A finger drags the bar or the title, a mouse the bar;
   a click on the bar does it too.

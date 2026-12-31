@@ -32,7 +32,7 @@
 </template>
 
 <script setup lang="ts">
-// The tile of CampTopo in the layer panel (C2cMap.vue): the width of two tiles, its thumbnail and the four icons of its
+// The tile of CampTopo in the layer panel (MapLayerPanel.vue): the width of two tiles, its thumbnail and the four icons of its
 // setting (map-camptopo.ts). An icon chooses the setting, and the map too when another one is shown
 import { computed, type PropType, useId } from 'vue';
 
