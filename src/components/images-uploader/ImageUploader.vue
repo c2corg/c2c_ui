@@ -385,7 +385,7 @@ function applyRotation(angle: number) {
     }
 
     label {
-      padding: 0.6rem 0.5rem;
+      padding: 0.54rem 0.45rem;
       display: inherit;
       cursor: pointer;
       user-select: none;
@@ -399,7 +399,13 @@ function applyRotation(angle: number) {
     }
 
     .licence-name {
-      font-size: 0.85em;
+      font-size: 0.714em; /* 10px at the normal text size */
+      color: var(--app-text-muted);
+    }
+
+    /* grey on the green of the chosen licence is hard to read */
+    .has-background-success .licence-name {
+      color: inherit;
     }
   }
 }
