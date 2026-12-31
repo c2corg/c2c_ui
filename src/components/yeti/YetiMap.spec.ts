@@ -130,10 +130,9 @@ describe('YetiMap', () => {
     const grey = () => panel().querySelector<HTMLInputElement>('.grey-map-toggle input')!;
     grey().click();
     await flushPromises();
-    const shared = first.wrapper.findComponent(C2cMap).vm as unknown as {
-      toggleDensityOverlay(type: string): void;
-    };
-    shared.toggleDensityOverlay('route');
+    [...group('Overlays').querySelectorAll<HTMLElement>('.overlay-chip')]
+      .find((chip) => chip.textContent?.includes('Routes'))!
+      .click();
     await flushPromises();
     first.wrapper.unmount();
     document.getElementById(YETI_LAYER_PANEL_ID)?.remove();
