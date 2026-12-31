@@ -50,6 +50,8 @@ The Vue.js frontend of camptocamp.org: Vue 3, Vue Router, Pinia, Bulma (CSS), Ty
 
 ## Pull requests
 
+- Release: merge a pull request that only bumps the version (`npm version <level> --no-git-tag-version`, title
+  `chore: release X.Y.Z`): the CI of `master` tags it, publishes the image and creates the GitHub release.
 - Branch from `master`. Title `<type>(<scope>): ...`, types: feat, fix, docs, style, refactor, perf, test, chore,
   revert, i18n (`semantic-pull-request.yml`). Releases follow SemVer (`package.json` version = tag).
 - Name branches after the change, `<type>/<short-description>` (e.g. `fix/mobile-more-menu-alignment`), never the

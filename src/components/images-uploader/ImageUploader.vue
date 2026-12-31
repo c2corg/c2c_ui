@@ -3,6 +3,16 @@
     <div class="card-image img-container" :style="dataUrl ? 'background-image: url(' + dataUrl + ')' : ''">
       <!-- a format the browser cannot show (HEIC in Chrome and Firefox): the server converts it -->
       <fa-icon v-if="!dataUrl && !isInitial" icon="image" size="3x" class="no-preview" />
+      <!-- not sent yet: without it, a photo waiting its turn looks like a sent one -->
+      <span
+        v-if="isInitial"
+        class="waiting-badge"
+        role="img"
+        :aria-label="$gettext('Waiting to be sent')"
+        :title="$gettext('Waiting to be sent')"
+      >
+        <fa-icon :icon="['far', 'clock']" />
+      </span>
       <div class="action-buttons">
         <delete-button @click="$emit('delete-image')" :title="$gettext('Delete image')" />
         <rotate-button
@@ -36,7 +46,11 @@
 
     <div
       class="card-content"
-      :class="{ 'is-categories': categoriesEdition && !isFailed, 'is-same-photo': samePhoto && !isFailed }"
+      :class="{
+        'is-categories': categoriesEdition && !isFailed,
+        'is-same-photo': samePhoto && !isFailed,
+        'is-failed': isFailed,
+      }"
     >
       <!-- a photo the page already has: often sent again to give it another title -->
       <div v-if="!isFailed && samePhoto && samePhoto.choice === null" class="same-photo">
@@ -288,6 +302,19 @@ function applyRotation(angle: number) {
   color: #9a9a9a;
 }
 
+.waiting-badge {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  display: flex;
+  padding: 0.35rem;
+  border-radius: 50%;
+  font-size: 1.25rem;
+  background: var(--app-surface);
+  color: var(--c2c-text);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 40%);
+}
+
 .img-container {
   width: 100%;
   height: 200px;
@@ -310,14 +337,13 @@ function applyRotation(angle: number) {
 }
 
 .card-content {
-  height: 115px;
   overflow-y: hidden;
   padding: 0;
 
-  /* the 17 categories need more than the height of the title and licence rows */
+  /* the title and licence rows set the height of the card: these states have their own content, never shorter */
   &.is-categories,
-  &.is-same-photo {
-    height: auto;
+  &.is-same-photo,
+  &.is-failed {
     min-height: 115px;
   }
 
@@ -385,7 +411,7 @@ function applyRotation(angle: number) {
     }
 
     label {
-      padding: 0.6rem 0.5rem;
+      padding: 0.4rem;
       display: inherit;
       cursor: pointer;
       user-select: none;
@@ -399,7 +425,13 @@ function applyRotation(angle: number) {
     }
 
     .licence-name {
-      font-size: 0.85em;
+      font-size: 0.714em; /* 10px at the normal text size */
+      color: var(--app-text-muted);
+    }
+
+    /* grey on the green of the chosen licence is hard to read */
+    .has-background-success .licence-name {
+      color: inherit;
     }
   }
 }

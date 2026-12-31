@@ -370,7 +370,7 @@ const hint = computed(() => {
 
 .map-edit-selection {
   top: calc(0.5em + var(--map-inset-top, 0px));
-  /* centred on the right of the search of a place (C2cMap.vue), never over it */
+  /* centred on the right of the search of a place (MapPlaceSearch.vue), never over it */
   left: calc(1.5em + var(--map-button-size) + var(--map-search-width));
   right: 0.5em;
   width: fit-content;

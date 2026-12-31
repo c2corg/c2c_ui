@@ -8,6 +8,25 @@
     ></masked-document-version-info>
     <document-view-header v-if="document" :document="document" :version="version" />
 
+    <!-- one question at most on the route: its access, else a photo, else its history -->
+    <route-access-card
+      v-if="document && isNormalView"
+      :key="document.document_id"
+      :outing="document"
+      @asked="accessAsked = $event"
+    />
+    <route-photo-card
+      v-if="document && isNormalView && accessAsked === false"
+      :key="'photo-' + document.document_id"
+      :outing="document"
+      @asked="photoAsked = $event"
+    />
+    <route-history-card
+      v-if="document && isNormalView && accessAsked === false && photoAsked === false"
+      :key="'history-' + document.document_id"
+      :outing="document"
+    />
+
     <images-box v-if="document" :document="document" priority />
 
     <div v-if="document" class="columns is-multiline is-block-print">
@@ -142,6 +161,9 @@ import AvalancheBox from './utils/boxes/AvalancheBox.vue';
 import CommentsBox from './utils/boxes/CommentsBox.vue';
 import ImagesBox from './utils/boxes/ImagesBox.vue';
 import MapBox from './utils/boxes/MapBox.vue';
+import RouteAccessCard from './utils/boxes/RouteAccessCard.vue';
+import RouteHistoryCard from './utils/boxes/RouteHistoryCard.vue';
+import RoutePhotoCard from './utils/boxes/RoutePhotoCard.vue';
 import ToolBox from './utils/boxes/ToolBox.vue';
 import { documentViewProps, useDocumentView } from './utils/document-view';
 import ActivitiesField from './utils/field-viewers/ActivitiesField.vue';
@@ -158,7 +180,11 @@ import { hasWideMap } from '@/js/wide-map-activities';
 
 const props = defineProps(documentViewProps);
 
-const { promise, documentType, fields, document, version, locale } = useDocumentView<Outing>(props);
+const { promise, documentType, fields, document, version, locale, isNormalView } = useDocumentView<Outing>(props);
+
+// whether the access of the route, and a photo of it, are asked; null while it is not known
+const accessAsked = ref<boolean | null>(null);
+const photoAsked = ref<boolean | null>(null);
 
 // the sensitive areas the map found where the document is
 const hasProtectionArea = ref(false);

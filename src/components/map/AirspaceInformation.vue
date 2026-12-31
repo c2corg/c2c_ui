@@ -33,7 +33,7 @@
       </p>
       <p class="airspace-warning">{{ warning }}</p>
     </div>
-    <!-- what else is under the click: the list of the tracks (C2cMap.vue) -->
+    <!-- what else is under the click: the list of the tracks (TracksHereSheet.vue) -->
     <slot />
   </document-sheet>
 </template>

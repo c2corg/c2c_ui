@@ -1,9 +1,9 @@
 <template>
   <div>
     <p class="mb-4" v-translate>
-      The names of waypoints and routes written in the texts of the collaborative documents without a link, the
-      documents linked twice and the links whose words name another document. Applying a suggestion writes a new version
-      of the text, commented with the counts of the links.
+      The names of waypoints and routes written in the texts of the collaborative documents without a link, each
+      mention, and the links whose words name another document. Applying a suggestion writes a new version of the text,
+      commented with the counts of the links.
     </p>
 
     <!-- not while a box saves: the list loaded again would take its box, and the Undo of what it saved, away -->
@@ -25,7 +25,6 @@
             <select id="link-suggestions-action" v-model="filters.action">
               <option value="">{{ $gettext('All') }}</option>
               <option value="add">{{ $gettext('Links to add') }}</option>
-              <option value="remove">{{ $gettext('Duplicate links') }}</option>
               <option value="retarget">{{ $gettext('Links to another document') }}</option>
             </select>
           </div>
@@ -185,7 +184,7 @@ const { letterToDocumentType, langs } = constants;
 const { $gettext } = useGlobalProperties();
 
 const LEVELS: LinkSuggestionLevel[] = ['high', 'check'];
-const ACTIONS: LinkSuggestionAction[] = ['add', 'remove', 'retarget'];
+const ACTIONS: LinkSuggestionAction[] = ['add', 'retarget'];
 
 // the filters are in the address (as the searches of the documents): a page loaded again keeps them
 const route = useRoute();

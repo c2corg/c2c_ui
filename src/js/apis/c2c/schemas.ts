@@ -800,7 +800,11 @@ export const missingAccessesPage = z.object({
 });
 
 // GET /documents/access-suggestions: the accesses suggested for a document being edited (signed-in users)
-export const accessSuggestions = z.object({ accesses: z.array(suggestedAccess) });
+export const accessSuggestions = z.object({
+  accesses: z.array(suggestedAccess),
+  // a moderator told that the route needs no access (missing from an older API)
+  dismissed: z.optional(z.boolean()),
+});
 
 // GET /images/orphans: the images linked to no document, the last created first (moderators)
 export const ORPHAN_IMAGE_TYPES = ['collaborative', 'personal', 'copyright'] as const;
@@ -908,10 +912,10 @@ export const brokenLinksPage = z.object({
   links: z.array(brokenLink),
 });
 
-// GET /documents/link-suggestions: the names of waypoints and routes written in texts without a link, the documents
-// linked twice and the links whose words name another document, suggested to the moderators
+// GET /documents/link-suggestions: the names of waypoints and routes written in texts without a link (each mention)
+// and the links whose words name another document, suggested to the moderators
 export const LINK_SUGGESTION_LEVELS = ['high', 'check'] as const;
-export const LINK_SUGGESTION_ACTIONS = ['add', 'remove', 'retarget'] as const;
+export const LINK_SUGGESTION_ACTIONS = ['add', 'retarget'] as const;
 export const LINK_SUGGESTION_DISMISS_REASONS = ['wrong_target', 'not_a_name', 'not_useful'] as const;
 
 export type LinkSuggestionLevel = (typeof LINK_SUGGESTION_LEVELS)[number];
@@ -940,8 +944,9 @@ export type SuggestedDocument = z.input<typeof suggestedDocument>;
 
 const linkSuggestion = z.object({
   id: z.number(),
-  // add: a name without a link; remove: a document linked again; retarget: a link whose words name another document
-  action: z.enum(LINK_SUGGESTION_ACTIONS),
+  // add: a mention without a link; retarget: a link whose words name another document
+  // remove: a duplicate link, from an older API only, left out of the lists
+  action: z.enum([...LINK_SUGGESTION_ACTIONS, 'remove']),
   field: z.string(),
   // the offsets of the name, or of the link ([[...]])
   start: z.number(),
@@ -955,8 +960,10 @@ const linkSuggestion = z.object({
   associated: z.boolean(),
   distance_km: z.nullish(z.number()),
   capitalized: z.boolean(),
-  // add: the other mentions of the name; remove: all the links to remove. [field, start, end]
-  mentions: z.array(z.tuple([z.string(), z.number(), z.number()])),
+  // the mention to link if its document is linked only once (missing from an older API)
+  main: z.optional(z.boolean()),
+  // where its document is linked already in the text: [field, start, end] (missing from an older API)
+  links: z.optional(z.array(z.tuple([z.string(), z.number(), z.number()]))),
   target: suggestedDocument,
   // retarget: the document linked now
   current_target: z.nullable(suggestedDocument),
@@ -1186,8 +1193,6 @@ export const linkSuggestionsMatched = z.object({
       start: z.number(),
       end: z.number(),
       matched: z.string(),
-      // the other places of the name: [field, start, end]
-      mentions: z.array(z.tuple([z.string(), z.number(), z.number()])),
       target: matchedDocument,
     })
   ),

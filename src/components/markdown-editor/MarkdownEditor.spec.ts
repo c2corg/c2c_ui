@@ -1,4 +1,4 @@
-import { flushPromises, mount } from '@vue/test-utils';
+import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, isProxy, nextTick, ref } from 'vue';
 
@@ -7,7 +7,6 @@ import MarkdownEditor from './MarkdownEditor.vue';
 import { ApiData } from '@/js/apis/BaseApi';
 import { LINK_SUGGESTIONS } from '@/js/composables/link-suggestions';
 import cooker from '@/js/cooker';
-import type { NameElsewhere } from '@/js/link-suggestions';
 
 const api = vi.hoisted(() => ({ getDocumentLink: vi.fn(), search: vi.fn(), outing: { getAll: vi.fn() } }));
 vi.mock('@/js/apis/c2c', () => ({ default: api }));
@@ -266,7 +265,6 @@ describe('MarkdownEditor, Missing links', () => {
     start: 10,
     end: 27,
     matched: 'refuge des Écrins',
-    mentions: [],
     target: hut,
   };
 
@@ -286,7 +284,6 @@ describe('MarkdownEditor, Missing links', () => {
       field?: string | null;
       provided?: boolean;
       underlines?: boolean;
-      elsewhere?: NameElsewhere[];
       text?: string | null;
     } = {}
   ) {
@@ -294,7 +291,6 @@ describe('MarkdownEditor, Missing links', () => {
     const provided = {
       status: ref(options.status ?? 'ready'),
       forField: (field: string) => list.value.filter((s) => s.field === field),
-      elsewhere: vi.fn(() => options.elsewhere ?? []),
       drop: vi.fn((s: typeof suggestion) => (list.value = list.value.filter((x) => x !== s))),
       retry: vi.fn(),
       underlines: ref(options.underlines ?? true),
@@ -330,6 +326,7 @@ describe('MarkdownEditor, Missing links', () => {
           IconWaypointType: true,
           IconDocument: true,
           FaIcon: true,
+          RouterLink: RouterLinkStub,
         },
         directives: { translate: {} },
       },
@@ -376,25 +373,21 @@ describe('MarkdownEditor, Missing links', () => {
     wrapper.unmount();
   });
 
-  it('tells where the names of the field are linked or suggested, when it has no suggestion', async () => {
-    const elsewhere = [
-      { name: 'Taoudeni', field: 'description', linked: true },
-      { name: 'singes en hiver', field: 'remarks', linked: false },
-    ];
-    const { wrapper } = mountWithSuggestions({ list: [], field: 'summary', elsewhere });
+  it('lists each mention of a document, and leaves the others once one is linked', async () => {
+    const text = 'Depuis le refuge des Écrins, revenir au refuge des Écrins.';
+    const start = text.lastIndexOf('refuge');
+    const again = { ...suggestion, start, end: start + suggestion.matched.length };
+    const { wrapper, provided } = mountWithSuggestions({ text, list: [suggestion, again] });
     await button(wrapper).trigger('click');
-    expect(wrapper.findAll('.elsewhere li').map((li) => li.text())).toEqual([
-      '“Taoudeni” is already linked in “description”',
-      '“singes en hiver” is suggested in “remarks”',
-    ]);
-    wrapper.unmount();
+    expect(wrapper.findAll('.suggestion')).toHaveLength(2);
 
-    for (const options of [{ elsewhere }, { list: [], elsewhere, status: 'loading' }, { list: [] }]) {
-      const other = mountWithSuggestions(options).wrapper;
-      await button(other).trigger('click');
-      expect(other.find('.elsewhere').exists()).toBe(false);
-      other.unmount();
-    }
+    await wrapper.findAll('.suggestion')[1]!.findAll('button')[0]!.trigger('click');
+    expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual([
+      'Depuis le refuge des Écrins, revenir au [[waypoints/104115|refuge des Écrins]].',
+    ]);
+    expect(provided.drop).toHaveBeenCalledWith(again);
+    expect(wrapper.findAll('.suggestion')).toHaveLength(1);
+    wrapper.unmount();
   });
 
   it('shows the words in the text', async () => {
@@ -404,6 +397,16 @@ describe('MarkdownEditor, Missing links', () => {
     const textarea = wrapper.get('textarea').element as HTMLTextAreaElement;
     expect([textarea.selectionStart, textarea.selectionEnd]).toEqual([10, 27]);
     expect(document.activeElement).toBe(textarea);
+    wrapper.unmount();
+  });
+
+  it('opens the proposed document of a row in a new tab', async () => {
+    const { wrapper } = mountWithSuggestions();
+    await button(wrapper).trigger('click');
+    const link = wrapper.get('.suggestion').getComponent(RouterLinkStub);
+    expect(link.props('to')).toEqual({ name: 'waypoint', params: { id: 104115 } });
+    expect(link.attributes('target')).toBe('_blank');
+    expect(link.attributes('aria-label')).toBe('Open in a new tab');
     wrapper.unmount();
   });
 
@@ -555,6 +558,55 @@ describe('MarkdownEditor, Missing links', () => {
       'Depuis le [[waypoints/104115|refuge des Écrins]], rejoindre le glacier.',
     ]);
     expect(provided.drop).toHaveBeenCalledWith(suggestion);
+    expect(wrapper.find('.link-card').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('opens the proposed document in a new tab, the card and the text staying as they are', async () => {
+    const { wrapper } = mountWithSuggestions();
+    await clickAt(wrapper, 15);
+    const link = wrapper.get('.link-card').getComponent(RouterLinkStub);
+    expect(link.props('to')).toEqual({ name: 'waypoint', params: { id: 104115 } });
+    expect(link.attributes('target')).toBe('_blank');
+    expect(link.attributes('aria-label')).toBe('Open in a new tab');
+
+    await link.trigger('click');
+    expect(wrapper.find('.link-card').exists()).toBe(true);
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+    wrapper.unmount();
+  });
+
+  it('keeps the card on its mention when the text moves, not on another one of the same name', async () => {
+    // a second mention, 30 characters after the first
+    const second = { ...suggestion, start: suggestion.start + 30, end: suggestion.end + 30 };
+    const { wrapper, list } = mountWithSuggestions();
+    const textarea = wrapper.get('textarea').element as HTMLTextAreaElement;
+    const type = (value: string) => {
+      textarea.value = value;
+      textarea.dispatchEvent(new Event('input'));
+    };
+    const text = textarea.value.slice(0, suggestion.end) + ', ensuite le ' + suggestion.matched + '.';
+    type(text);
+    list.value = [suggestion, second];
+    await nextTick();
+    expect(text.slice(second.start, second.end)).toBe(suggestion.matched);
+    await clickAt(wrapper, second.start + 2);
+
+    // 25 characters before (an address pasted becomes a link): the first mention is now nearer to where the second was
+    const added = 'x'.repeat(25);
+    const shift = (s: typeof suggestion) => ({ ...s, start: s.start + added.length, end: s.end + added.length });
+    type(added + text);
+    list.value = [shift(suggestion), shift(second)];
+    await nextTick();
+    expect(wrapper.findAll('.link-underlines mark').map((mark) => mark.classes().includes('is-current'))).toEqual([
+      false,
+      true,
+    ]);
+
+    // its mention gone: no card, though the other one is still there
+    type(added + text.slice(0, second.start) + 'refuge.');
+    list.value = [shift(suggestion)];
+    await nextTick();
     expect(wrapper.find('.link-card').exists()).toBe(false);
     wrapper.unmount();
   });
@@ -886,7 +938,6 @@ describe('MarkdownEditor, [[ autocomplete', () => {
     const provided = {
       status: ref('skipped'),
       forField: () => [],
-      elsewhere: () => [],
       drop: vi.fn(),
       retry: vi.fn(),
       underlines: ref(true),

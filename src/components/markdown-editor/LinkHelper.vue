@@ -78,7 +78,7 @@
       </p>
     </div>
 
-    <!-- changing a suggestion: other words, another place of the name -->
+    <!-- changing a suggestion: other words -->
     <template v-if="change">
       <div class="field">
         <span class="label">{{ $gettext('Words') }}</span>
@@ -100,17 +100,6 @@
           </template>
         </p>
       </div>
-      <fieldset v-if="change.places.length > 1" class="field">
-        <legend class="label">{{ $gettext('Place') }}</legend>
-        <p class="help">{{ $gettext('The name is written several times: one link per document, choose where.') }}</p>
-        <label v-for="(parts, i) of placeExcerpts" :key="i" class="radio place">
-          <input type="radio" :name="`${uid}-place`" :checked="i === change.place" @change="movePlace(i)" />
-          <span class="excerpt"
-            >{{ parts.before }}<strong>{{ parts.words }}</strong
-            >{{ parts.after }}</span
-          >
-        </label>
-      </fieldset>
     </template>
 
     <div v-else class="field">
@@ -146,14 +135,7 @@ import { linkMarkup, parseInsertedLink, type PendingDocumentLink } from './link-
 import c2c from '@/js/apis/c2c';
 import type { MatchedDocument } from '@/js/apis/c2c/schemas';
 import { useGlobalProperties } from '@/js/composables/global-properties';
-import {
-  excerptParts,
-  lineTokens,
-  pickWord,
-  wikiLinkFor,
-  type EditorSuggestion,
-  type Token,
-} from '@/js/link-suggestions';
+import { lineTokens, pickWord, wikiLinkFor, type EditorSuggestion, type Token } from '@/js/link-suggestions';
 import { parseSiteDocumentAddress } from '@/js/site-links';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
@@ -263,12 +245,10 @@ const link = computed(() =>
   })
 );
 
-// changing a suggestion of the Missing links panel: its text, the places of its name, the one chosen, the words
+// changing a suggestion of the Missing links panel: its text, the words chosen
 type Change = {
   text: string;
   suggestion: EditorSuggestion;
-  places: [number, number][];
-  place: number;
   words: [number, number];
   tokens: Token[];
 };
@@ -301,17 +281,6 @@ function pickToken(token: Token) {
   }
 }
 
-function movePlace(i: number) {
-  const current = change.value!;
-  current.place = i;
-  current.words = [...current.places[i]!];
-  current.tokens = lineTokens(current.text, current.words[0], current.words[1]);
-}
-
-const placeExcerpts = computed(() =>
-  (change.value?.places ?? []).map(([start, end]) => excerptParts(change.value!.text, start, end, 40))
-);
-
 const written = computed(() => {
   if (change.value) {
     const document = target.value;
@@ -342,13 +311,11 @@ function show(selected?: string | null) {
   nextTick(() => (tab.value === 'document' ? search.value?.focus?.() : urlInput.value?.focus()));
 }
 
-/** Open the dialog on a suggestion of the Missing links panel: another document, other words, another place */
+/** Open the dialog on a suggestion of the Missing links panel: another document, other words */
 function showChange(text: string, suggestion: EditorSuggestion) {
   change.value = {
     text,
     suggestion,
-    places: [[suggestion.start, suggestion.end], ...suggestion.mentions],
-    place: 0,
     words: [suggestion.start, suggestion.end],
     tokens: lineTokens(text, suggestion.start, suggestion.end),
   };
@@ -358,7 +325,7 @@ function showChange(text: string, suggestion: EditorSuggestion) {
   target.value = asDocument(suggestion.target);
   shown.value = true;
   modal.value!.show();
-  // the words, not the search: on a phone, the search would open full screen over the words and the places
+  // the words, not the search: on a phone, the search would open full screen over the words
   nextTick(() => wordsList.value?.querySelector<HTMLElement>('.word.is-selected')?.focus());
 }
 
@@ -407,19 +374,6 @@ defineExpose({ show, showChange });
       opacity: 0.6;
     }
   }
-}
-
-.place {
-  display: flex;
-  gap: 0.5rem;
-  align-items: baseline;
-  margin: 0.25rem 0 0;
-}
-
-fieldset {
-  border: 0;
-  padding: 0;
-  margin-inline: 0;
 }
 
 .target {

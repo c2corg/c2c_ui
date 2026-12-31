@@ -22,7 +22,9 @@
       <form-field class="is-6" :document="document" :field="fields.elevation" />
     </div>
 
-    <p class="intro">{{ $gettext('The access is published right away, even if you do not save this page.') }}</p>
+    <p class="intro">
+      {{ notice ?? $gettext('The access is published right away, even if you do not save this page.') }}
+    </p>
     <div class="actions">
       <button
         type="button"
@@ -67,6 +69,8 @@ const props = defineProps<{
   reached: C2cDocument;
   /** Not now: the document is being saved, without the access */
   blocked?: boolean;
+  /** What to know before creating it, out of the form of a document */
+  notice?: string;
 }>();
 const emit = defineEmits<{ created: [access: C2cDocument]; cancel: [] }>();
 

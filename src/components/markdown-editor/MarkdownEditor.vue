@@ -133,13 +133,6 @@
               : $gettext('No missing link found in this text.')
           }}
         </p>
-        <!-- one link by document for all the fields: where that of a name written here is -->
-        <template v-if="suggestionsStatus === 'ready' && elsewhere.length">
-          <p class="note">{{ $gettext('One link per document is enough:') }}</p>
-          <ul class="note elsewhere">
-            <li v-for="name of elsewhere" :key="`${name.field}-${name.name}`">{{ elsewhereText(name) }}</li>
-          </ul>
-        </template>
       </template>
       <ul v-else class="suggestion-list">
         <li v-for="suggestion of fieldSuggestions" :key="suggestionKey(suggestion)" class="suggestion">
@@ -174,6 +167,15 @@
               <button type="button" class="button" @click="showSuggestion(suggestion)">
                 {{ $gettext('Show') }}
               </button>
+              <router-link
+                :to="targetRoute(suggestion)"
+                target="_blank"
+                class="button"
+                :title="$gettext('Open in a new tab')"
+                :aria-label="$gettext('Open in a new tab')"
+              >
+                <fa-icon icon="external-link-alt" />
+              </router-link>
             </div>
           </div>
         </li>
@@ -285,6 +287,16 @@
             {{ $gettext('Link') }}
           </button>
           <button type="button" class="button" @click="changeFromCard">{{ $gettext('Change…') }}</button>
+          <!-- a new tab: the text being edited stays -->
+          <router-link
+            :to="targetRoute(card)"
+            target="_blank"
+            class="button"
+            :title="$gettext('Open in a new tab')"
+            :aria-label="$gettext('Open in a new tab')"
+          >
+            <fa-icon icon="external-link-alt" />
+          </router-link>
         </div>
         <p v-if="!isPhone" class="hint">{{ $gettext('Alt+Enter in the text, Esc to close') }}</p>
       </div>
@@ -363,14 +375,7 @@ import { LINK_SUGGESTIONS } from '@/js/composables/link-suggestions';
 import { readVisibleArea, useVisibleArea } from '@/js/composables/visible-area';
 import cooker from '@/js/cooker';
 import type { Image } from '@/js/image-urls';
-import {
-  excerptParts,
-  remap,
-  textareaText,
-  wikiLinkFor,
-  type EditorSuggestion,
-  type NameElsewhere,
-} from '@/js/link-suggestions';
+import { excerptParts, remap, textareaText, wikiLinkFor, type EditorSuggestion } from '@/js/link-suggestions';
 import { parseSiteDocumentAddress, wikilink, type SiteDocumentAddress } from '@/js/site-links';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 
@@ -639,16 +644,6 @@ const hasLinkSuggestions = computed(
 const fieldSuggestions = computed(() =>
   linkSuggestions && props.suggestionField ? linkSuggestions.forField(props.suggestionField) : []
 );
-const elsewhere = computed(() =>
-  linkSuggestions && props.suggestionField ? linkSuggestions.elsewhere(props.suggestionField) : []
-);
-function elsewhereText({ name, field, linked }: NameElsewhere): string {
-  // the label of the field in the form (FormField.vue)
-  const params = { name, field: $filters.uppercaseFirstLetter($gettext(field)) };
-  return linked
-    ? $gettext('“%{name}” is already linked in “%{field}”', params)
-    : $gettext('“%{name}” is suggested in “%{field}”', params);
-}
 const missingLinksLabel = computed(() =>
   suggestionsStatus.value === 'error'
     ? $gettext('Missing links: unavailable')
@@ -666,6 +661,10 @@ const targetTitle = (suggestion: EditorSuggestion) =>
     title: suggestion.target.title,
     title_prefix: suggestion.target.title_prefix,
   });
+const targetRoute = (suggestion: EditorSuggestion) => ({
+  name: $documentUtils.getDocumentType(suggestion.target.document_type ?? undefined),
+  params: { id: suggestion.target.document_id },
+});
 // a waypoint's elevation and range tell namesakes apart
 function targetDetails(suggestion: EditorSuggestion): string {
   const range = suggestion.target.areas.find((area) => area.area_type === 'range')?.title;
@@ -824,6 +823,8 @@ function onUnderlinesSwitch(event: Event) {
 const card = ref<EditorSuggestion | null>(null);
 // opened by a tap, the keyboard closed: linking its words does not open it
 let cardByTouch = false;
+// the text its position is in
+let cardText = '';
 const cardStyle = ref<Record<string, string>>({});
 const barStyle = ref<Record<string, string>>({});
 
@@ -898,6 +899,7 @@ function openCard(suggestion: EditorSuggestion, by: 'click' | 'touch' | 'keyboar
   cardByTouch = by === 'touch';
   isPhone.value = typeof window.matchMedia === 'function' && window.matchMedia(PHONE_QUERY).matches;
   card.value = suggestion;
+  cardText = textarea.value!.value;
   stopOutsideWatch();
   document.addEventListener('pointerdown', onOutside, true);
   document.addEventListener('focusin', onOutside, true);
@@ -1070,17 +1072,17 @@ function changeFromCard() {
   }
 }
 
-// the card follows the suggestions: the same words (their document may have changed with a new answer), the same
-// words and document moved, or no card
+// the card follows its mention, moved with the text (its document may have changed with a new answer), never another
+// mention of the same name; else no card
 watch(fieldSuggestions, (now) => {
   const shown = card.value;
   if (!shown) {
     return;
   }
-  card.value =
-    now.find((s) => s.start === shown.start && s.matched === shown.matched) ??
-    now.find((s) => s.matched === shown.matched && s.target.document_id === shown.target.document_id) ??
-    null;
+  const text = textarea.value?.value ?? '';
+  const moved = remap([shown], cardText, text)[0];
+  cardText = text;
+  card.value = (moved && now.find((s) => s.start === moved.start && s.matched === moved.matched)) ?? null;
   if (!card.value) {
     stopOutsideWatch();
   }
@@ -1102,7 +1104,7 @@ function replaceSuggestion(start: number, end: number, written: string) {
   // the text changed while the dialog was open (pasted addresses became links): the words chosen follow it, and
   // nothing is written if they were edited
   const now = textarea.value!.value;
-  const moved = followChanges({ ...suggestion, start, end, mentions: [] });
+  const moved = followChanges({ ...suggestion, start, end });
   // the suggestion, where it is now
   const primary = followChanges(suggestion);
   changingSteps = [];
@@ -1721,12 +1723,6 @@ function handleQuote() {
   }
 
   .missing-links {
-    .elsewhere {
-      padding-left: 1.25rem;
-      list-style: disc;
-      overflow-wrap: anywhere;
-    }
-
     .suggestion-list {
       display: grid;
       gap: 0.375rem;

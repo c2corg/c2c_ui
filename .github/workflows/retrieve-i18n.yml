@@ -11,6 +11,8 @@ permissions:
 
 jobs:
   retrieve-18n:
+    # not on forks: the schedule and the Transifex token are for this repository
+    if: github.repository == 'c2corg/c2c_ui'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

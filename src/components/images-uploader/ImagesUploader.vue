@@ -5,6 +5,7 @@
         v-for="(image, key) of images"
         :key="key"
         class="column is-one-third-widescreen is-half-desktop is-half-tablet is-12-mobile"
+        :class="{ 'is-upload-failed': image.status === 'FAILED' }"
       >
         <image-uploader
           :categories-edition="categoriesEdition"
@@ -48,6 +49,20 @@
     </div>
 
     <template #footer>
+      <!-- the progress of all the photos, on the top edge of the footer. The button says it in words -->
+      <progress
+        v-if="batch.sending"
+        class="progress is-primary upload-progress"
+        :value="batch.percent"
+        max="100"
+        aria-hidden="true"
+      />
+      <!-- always there, for the screen readers to announce what appears in it -->
+      <div class="upload-status" role="status">
+        <button v-if="failedCount" type="button" class="upload-failed has-text-danger" @click="showFailed">
+          {{ $ngettext('%{n} image failed', '%{n} images failed', failedCount) }}
+        </button>
+      </div>
       <div class="buttons">
         <button
           :disabled="Object.keys(images).length === 0"
@@ -62,9 +77,12 @@
           class="button is-primary"
           :class="{ 'is-loading': promise.loading }"
           @click="save"
-          v-translate
         >
-          Save
+          {{
+            batch.sending
+              ? $gettext('Sending %{done}/%{total}', { done: String(batch.done), total: String(batch.total) })
+              : $gettext('Save')
+          }}
         </button>
         <button class="button is-warning" @click="hide" v-translate>Close</button>
       </div>
@@ -83,6 +101,7 @@ import { useGlobalProperties } from '@/js/composables/global-properties';
 import { CONFIDENT_FIT, locateImages, readTrack } from '@/js/geo/locate-images';
 import { findSamePhoto, loadEditableImage, saveImageTitle, titleLang, type ListedImage } from '@/js/image-title';
 import { whenModernThumbnailReady, type Image } from '@/js/image-urls';
+import { scrollBehavior } from '@/js/reduced-motion';
 import { refreshOutingQuality } from '@/js/refresh-outing-quality';
 import { notify, toast } from '@/js/toast';
 import uploadFile, { canRender } from '@/js/upload-file';
@@ -110,6 +129,9 @@ type UploadedImage = {
   status: 'INITIAL' | 'SAVING' | 'SUCCESS' | 'FAILED';
   errorMessage: string | null;
   samePhoto: SamePhoto | null;
+  // the rotation asked for, and the number of the last upload started
+  angle: number;
+  run: number;
 };
 
 const props = defineProps({
@@ -129,7 +151,6 @@ const { $documentUtils, $gettext, $ngettext, $language, $user } = useGlobalPrope
 const images = ref<Record<string, UploadedImage>>({});
 const categoriesEdition = ref(false);
 const promise = ref<{ loading?: boolean }>({});
-const readyForSaving = ref(false);
 const dragOver = ref(false);
 const modal = useTemplateRef<{ show(): void; hide(): void }>('modal');
 const fileInput = useTemplateRef<HTMLInputElement>('fileInput');
@@ -155,6 +176,45 @@ const documents = computed(() =>
 );
 const retitled = computed(() => Object.values(images.value).filter((image) => image.samePhoto?.choice === 'retitle'));
 
+// the photos sent or to send (the failed ones apart), and how far they are, in bytes
+const batch = computed(() => {
+  const values = Object.values(images.value).filter((image) => image.status !== 'FAILED');
+  const done = values.filter((image) => image.status === 'SUCCESS').length;
+  const size = values.reduce((sum, { file }) => sum + file.size, 0);
+  const sent = values.reduce(
+    (sum, image) => sum + image.file.size * (image.status === 'SUCCESS' ? 1 : image.percentCompleted / 100),
+    0
+  );
+  return {
+    sending: done < values.length,
+    done,
+    total: values.length,
+    percent: size ? Math.floor((sent * 100) / size) : 0,
+  };
+});
+const failedCount = computed(() => Object.values(images.value).filter((image) => image.status === 'FAILED').length);
+
+// the first failed photo in view, its Retry button focused
+function showFailed(event: Event) {
+  const card = (event.target as HTMLElement).closest('.images-uploader')?.querySelector('.is-upload-failed');
+  card?.querySelector<HTMLButtonElement>('.buttons-if-failed button')?.focus({ preventScroll: true });
+  card?.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
+}
+
+const readyForSaving = computed(() => {
+  const values = Object.values(images.value);
+  return (
+    values.length !== 0 &&
+    values.every(
+      (image) =>
+        image.status === 'SUCCESS' &&
+        (!image.samePhoto ||
+          image.samePhoto.choice === 'add' ||
+          (image.samePhoto.choice === 'retitle' && image.samePhoto.image !== null))
+    )
+  );
+});
+
 const associationsArrayName = computed(() => $documentUtils.getAssociationArrayName(props.parentDocument));
 
 function preventDrag(event: Event) {
@@ -176,21 +236,7 @@ function clean() {
   images.value = {};
   categoriesEdition.value = false;
   promise.value = {};
-  readyForSaving.value = false;
   dragOver.value = false;
-}
-
-function computeReadyForSaving() {
-  const values = Object.values(images.value);
-  readyForSaving.value =
-    values.length !== 0 &&
-    values.every(
-      (image) =>
-        image.status === 'SUCCESS' &&
-        (!image.samePhoto ||
-          image.samePhoto.choice === 'add' ||
-          (image.samePhoto.choice === 'retitle' && image.samePhoto.image !== null))
-    );
 }
 
 // the previews are object URLs of the files: freed when replaced or dropped
@@ -205,8 +251,6 @@ function onDeleteImage(image: UploadedImage) {
   if (images.value[image.key]) {
     images.value = Object.fromEntries(Object.entries(images.value).filter(([key]) => key !== image.key));
   }
-
-  computeReadyForSaving();
 }
 
 // build an object that ships all data needed for one file to upload :
@@ -236,6 +280,8 @@ function buildImageObject(file: File, key: string): UploadedImage {
     status: 'INITIAL',
     errorMessage: null,
     samePhoto: null,
+    angle: 0,
+    run: 0,
   };
 }
 
@@ -268,7 +314,6 @@ function loadSamePhoto(image: UploadedImage) {
   const same = image.samePhoto!;
   same.image = null;
   same.loadFailed = false;
-  computeReadyForSaving();
   loadEditableImage(same.documentId, same.lang, $user)
     .then(({ image: loaded, editable }) => {
       if (image.samePhoto === same) {
@@ -281,14 +326,12 @@ function loadSamePhoto(image: UploadedImage) {
           image.document.locales![0].title = current;
         }
         same.title = current;
-        computeReadyForSaving();
       }
     })
     .catch(() => {
       // not known (the network): the card offers to try again
       if (image.samePhoto === same) {
         same.loadFailed = true;
-        computeReadyForSaving();
       }
     });
 }
@@ -303,12 +346,12 @@ function onChoose(image: UploadedImage, choice: 'retitle' | 'add' | null) {
       image.document.locales![0].title = image.samePhoto.title;
     }
   }
-  computeReadyForSaving();
 }
 
-function onUploadProgress(event: { loaded: number; total: number }, image: UploadedImage) {
+function onUploadProgress(event: { loaded: number; total?: number }, image: UploadedImage) {
   image.status = 'SAVING';
-  if (event.total !== 0) {
+  // unknown (undefined) or 0: the last percentage stays, rather than a NaN that would spoil the one of the batch
+  if (event.total) {
     image.percentCompleted = Math.floor((event.loaded * 100) / event.total);
   }
 }
@@ -318,7 +361,6 @@ function onUploadSuccess(document: Record<string, unknown>, image: UploadedImage
 
   Object.assign(image.document, document);
   checkSamePhoto(image);
-  computeReadyForSaving();
 }
 
 function onUploadFailure(event: unknown, image: UploadedImage) {
@@ -327,7 +369,11 @@ function onUploadFailure(event: unknown, image: UploadedImage) {
   image.errorMessage = (event as { message?: string } | undefined)?.message ?? $gettext('Image could not be processed');
 }
 
-function startUpload(image: UploadedImage, angle = 0) {
+// A photo turned or sent again while its previous upload is queued or running: only the last one counts
+function startUpload(image: UploadedImage, angle = image.angle) {
+  const run = ++image.run;
+  const isLast = () => image.run === run;
+  image.angle = angle;
   image.status = 'INITIAL';
   image.percentCompleted = 0;
 
@@ -335,17 +381,27 @@ function startUpload(image: UploadedImage, angle = 0) {
     image.file,
     angle,
     /*onDataUrlReady =*/ (dataUrl) => {
-      revokePreview(image);
-      image.dataUrl = dataUrl;
+      if (isLast()) {
+        revokePreview(image);
+        image.dataUrl = dataUrl;
+      } else if (dataUrl?.startsWith('blob:')) {
+        URL.revokeObjectURL(dataUrl);
+      }
     },
     (event) => {
-      onUploadProgress(event as { loaded: number; total: number }, image);
+      if (isLast()) {
+        onUploadProgress(event as { loaded: number; total?: number }, image);
+      }
     },
     (document) => {
-      onUploadSuccess(document, image);
+      if (isLast()) {
+        onUploadSuccess(document, image);
+      }
     },
     (event) => {
-      onUploadFailure(event, image);
+      if (isLast()) {
+        onUploadFailure(event, image);
+      }
     }
   );
 }
@@ -366,22 +422,21 @@ function onFilesChange(event: Event) {
 
   // clean HTML input : if user delete upload, and re-upload same image
   input.value = '';
-  computeReadyForSaving();
 }
 
 function onRotateImage(image: UploadedImage, angle: number) {
   startUpload(image, angle);
-  computeReadyForSaving();
 }
 
-// the images of an outing without a location of their own (they got the outing's): located on its GPS track (#4259)
-function locateOnTrack(saved: C2cDocument[]) {
+// the images of an outing without a location of their own (they got the outing's): located on its GPS track (#4259).
+// The located ones are copies: the images of the uploader stay as they are, to be located again if the save fails
+function locateOnTrack(uploaded: C2cDocument[]) {
   const parent = props.parentDocument as C2cDocument & { date_start?: string | null; date_end?: string | null };
   const track = parent.type === 'o' ? readTrack(parent.geometry?.geom_detail) : [];
   if (track.length < 2) {
-    return 0;
+    return { documents: uploaded, located: 0 };
   }
-  const images = saved as (C2cDocument & { date_time?: string; camera_name?: string; elevation?: number })[];
+  const images = uploaded as (C2cDocument & { date_time?: string; camera_name?: string; elevation?: number })[];
   const defaults = [parent.geometry?.geom, ...(parent.associations?.routes ?? []).map((route) => route.geometry?.geom)];
   const locations = locateImages(
     images.map((image) => ({ ...image, geom: image.geometry?.geom })),
@@ -390,14 +445,19 @@ function locateOnTrack(saved: C2cDocument[]) {
     parent,
     { minFit: CONFIDENT_FIT }
   );
-  images.forEach((image, i) => {
-    const location = locations[i];
-    if (location) {
-      image.geometry = { ...image.geometry, geom: location.geom };
-      image.elevation ??= location.elevation;
-    }
-  });
-  return locations.filter(Boolean).length;
+  return {
+    documents: images.map((image, i) => {
+      const location = locations[i];
+      return location
+        ? {
+            ...image,
+            geometry: { ...image.geometry, geom: location.geom },
+            elevation: image.elevation ?? location.elevation,
+          }
+        : image;
+    }),
+    located: locations.filter(Boolean).length,
+  };
 }
 
 // the photos the document had, with the titles the user gave them in the uploader; the page shows the new titles
@@ -428,12 +488,14 @@ async function saveTitles() {
 }
 
 function save() {
-  const saved = documents.value;
-  const located = locateOnTrack(saved);
+  const { documents: saved, located } = locateOnTrack(documents.value);
   promise.value = { loading: true };
+  // once the images are created, a later error must not offer to save them again
+  let created = false;
   saveTitles()
     .then(async () => (saved.length ? (await c2c.createImages(saved)).data : { images: [] }))
     .then((data: { images: { document_id: number }[] }) => {
+      created = true;
       const response = { data };
       // add result to parent, it will update page
       // we fake a valid img document with enough info to work
@@ -490,15 +552,19 @@ function save() {
         .catch(() => undefined);
     })
     .catch((error: unknown) => {
-      if (error instanceof TitleNotSaved) {
-        promise.value = {};
-        toast({ message: $gettext(`An error occurred, couldn't save the title`), type: 'is-danger' });
+      if (created) {
+        clean();
+        hide();
+        toast({ message: $gettext('An unknown error occurred.'), type: 'is-danger' });
         return;
       }
-      clean();
-      hide();
+      // the API creates all the images or none: the uploader keeps the photos and titles, and Save tries again
+      promise.value = {};
       toast({
-        message: $gettext(`An error occurred, couldn't save images`),
+        message:
+          error instanceof TitleNotSaved
+            ? $gettext(`An error occurred, couldn't save the title`)
+            : $gettext(`An error occurred, couldn't save images`),
         type: 'is-danger',
       });
     });
@@ -529,9 +595,55 @@ defineExpose({ show });
 </script>
 
 <style scoped>
+@import '@/assets/css/media.css';
+
 /* TODO : modal background color with more alpha in Variables */
 
 .images-uploader {
+  :deep(.modal-card-foot) {
+    position: relative;
+    flex-wrap: wrap;
+  }
+
+  /* one row on phones too: the long labels wrap on two lines, rather than the last button under the others */
+  .buttons {
+    flex-wrap: nowrap;
+    align-items: stretch;
+    width: 100%;
+    /* Bulma pulls the last block up by the margin of its buttons, which have none here */
+    margin-bottom: 0;
+
+    > .button {
+      height: auto;
+      margin-bottom: 0;
+      white-space: normal;
+    }
+  }
+
+  .upload-progress {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 4px;
+    margin: 0;
+    border-radius: 0;
+  }
+
+  .upload-status {
+    flex-basis: 100%;
+  }
+
+  .upload-failed {
+    margin-bottom: 0.5rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    text-align: left;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
   .images-uploader-message {
     position: relative;
     height: 315px;
@@ -560,6 +672,25 @@ defineExpose({ show });
   .images-uploader-message-dragover {
     background: rgb(184, 238, 177);
     border: 5px dashed green;
+  }
+}
+
+/* less space around the labels, for the three buttons to hold in the width, in German too */
+@media screen and (--c2c-phone) {
+  .images-uploader {
+    :deep(.modal-card-foot) {
+      padding-inline: 0.75rem;
+    }
+
+    .buttons {
+      gap: 0.5rem;
+
+      > .button {
+        /* the gap spaces them already */
+        margin-inline: 0;
+        padding-inline: 0.5em;
+      }
+    }
   }
 }
 </style>

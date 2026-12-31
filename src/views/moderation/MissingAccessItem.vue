@@ -247,7 +247,7 @@ import { LazyMapView } from '@/components/map/lazy-map-view';
 import type { ApiData } from '@/js/apis/BaseApi';
 import c2c from '@/js/apis/c2c';
 import type { DocumentWithoutAccess } from '@/js/apis/c2c/schemas';
-import { type Access, describeAccess, describeTracks } from '@/js/composables/access-suggestions';
+import { type Access, describeAccess, describeTracks, isDoneAlready } from '@/js/composables/access-suggestions';
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import constants from '@/js/constants';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
@@ -312,17 +312,6 @@ const describe = (access: Access) => describeAccess(access, $gettext);
 // the access being saved, or the dismissal: one change at a time
 const busy = ref<number | 'dismissal' | null>(null);
 const failed = ref(false);
-
-/** Whether the API refused a link, or its removal, because it is done already (its answer was lost, or by someone else) */
-function isDoneAlready(error: unknown) {
-  const { response } = (error ?? {}) as {
-    response?: { status?: number; data?: { errors?: { description?: unknown }[] } };
-  };
-  const description = response?.status === 400 ? response.data?.errors?.[0]?.description : null;
-  return (
-    description === 'association (or its back-link) exists already' || description === 'association does not exist'
-  );
-}
 
 /** Sends the change, then shows it with `apply`, once saved; doneAlready: it was, but not by this request */
 function save(what: number | 'dismissal', request: () => ApiData, apply: (doneAlready: boolean) => void) {

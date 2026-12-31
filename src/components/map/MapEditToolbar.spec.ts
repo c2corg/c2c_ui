@@ -14,6 +14,7 @@ const state: TrackEditorState = {
   rectangle: false,
   touch: false,
   moving: false,
+  busy: false,
   selection: null,
   selectionCount: 0,
   figures: { length: 0, positions: 0, ascent: 0, descent: 0, minElevation: 0, maxElevation: 0 } as never,

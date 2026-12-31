@@ -116,7 +116,7 @@ export function routeOverlay($gettext: Translate): YetiOverlay {
             () => {
               const bounds = routeBounds(Yetix.features);
               // the whole route, however long: no minimum zoom cuts it
-              if (bounds) map.fitBounds(bounds, { padding: 50, maxZoom: 17 });
+              if (bounds) map.fitBounds(bounds, { padding: 50, maxZoom: 17, bearing: map.getBearing() });
             },
           ],
         ];

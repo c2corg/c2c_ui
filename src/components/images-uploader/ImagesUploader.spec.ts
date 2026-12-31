@@ -34,6 +34,8 @@ type Uploader = {
   save(): void;
   onChoose(image: unknown, choice: 'retitle' | 'add' | null): void;
   loadSamePhoto(image: unknown): void;
+  startUpload(image: unknown): void;
+  onRotateImage(image: unknown, angle: number): void;
   images: Record<
     string,
     { samePhoto: { choice: string | null; editable: boolean | null; loadFailed: boolean } | null; document: Doc }
@@ -68,13 +70,17 @@ const mountUploader = async (
         ModalCard: defineComponent({
           setup: (_, { expose, slots }) => {
             expose({ show() {}, hide() {} });
-            return () => h('div', slots.default?.());
+            return () => h('div', [slots.default?.(), slots.footer?.()]);
           },
         }),
         ImageUploader: defineComponent({
           props: ['status', 'canRotate'],
           setup: (props) => () =>
-            h('div', { class: 'image-uploader', 'data-status': props.status, 'data-can-rotate': props.canRotate }),
+            h(
+              'div',
+              { class: 'image-uploader', 'data-status': props.status, 'data-can-rotate': props.canRotate },
+              props.status === 'FAILED' ? [h('div', { class: 'buttons-if-failed' }, [h('button')])] : []
+            ),
         }),
       },
       directives: { translate: {} },
@@ -151,6 +157,117 @@ describe('ImagesUploader', () => {
     expect(wrapper.find('.image-uploader').attributes('data-can-rotate')).toBe(canRotate);
   });
 
+  it('tells how many photos are sent, and how far in bytes, until none is left to send', async () => {
+    const { wrapper, uploader } = await mountUploader();
+    uploader.onFilesChange({
+      target: { files: [file('a.jpg'), { ...file('b.jpg'), size: 3000 }], value: 'x' },
+    });
+    await nextTick();
+    const save = () => wrapper.find('button.is-primary');
+    const line = () => wrapper.find('progress.upload-progress');
+    expect(save().text()).toBe('Sending 0/2');
+    expect(line().attributes('value')).toBe('0');
+
+    upload.mock.calls[0][4]({ filename: 'a.jpg' });
+    upload.mock.calls[1][3]({ loaded: 50, total: 100 });
+    await nextTick();
+    expect(save().text()).toBe('Sending 1/2');
+    // 1000 of the first and half of the 3000 of the second, of 4000 bytes
+    expect(line().attributes('value')).toBe('62');
+
+    upload.mock.calls[1][4]({ filename: 'b.jpg' });
+    await nextTick();
+    expect(save().text()).toBe('Save');
+    expect(save().attributes('disabled')).toBeUndefined();
+    expect(line().exists()).toBe(false);
+  });
+
+  it('keeps the progress of the batch when the size of an upload is unknown', async () => {
+    const { wrapper, uploader } = await mountUploader();
+    uploader.onFilesChange({ target: { files: [file('a.jpg'), file('b.jpg')], value: 'x' } });
+    upload.mock.calls[0][4]({ filename: 'a.jpg' });
+    upload.mock.calls[1][3]({ loaded: 50, total: 100 });
+    upload.mock.calls[1][3]({ loaded: 70, total: undefined });
+    await nextTick();
+
+    expect(wrapper.find('progress.upload-progress').attributes('value')).toBe('75');
+  });
+
+  it('counts the failed photos apart, until they are sent again or removed', async () => {
+    const { wrapper, uploader } = await mountUploader();
+    uploader.onFilesChange({ target: { files: [file('a.jpg'), file('b.jpg')], value: 'x' } });
+    upload.mock.calls[0][5](new Error('500'));
+    await nextTick();
+    expect(wrapper.find('.upload-failed').text()).toBe('1 image failed');
+    expect(wrapper.find('button.is-primary').text()).toBe('Sending 0/1');
+
+    upload.mock.calls[1][4]({ filename: 'b.jpg' });
+    await nextTick();
+    expect(wrapper.find('button.is-primary').text()).toBe('Save');
+    expect(wrapper.find('button.is-primary').attributes('disabled')).toBeDefined();
+
+    uploader.onDeleteImage(uploader.images['a.jpg#1']);
+    await nextTick();
+    expect(wrapper.find('.upload-failed').exists()).toBe(false);
+    expect(wrapper.find('button.is-primary').attributes('disabled')).toBeUndefined();
+  });
+
+  it('takes only the last upload of a photo turned while it waits', async () => {
+    const { wrapper, uploader } = await mountUploader();
+    uploader.onFilesChange({ target: { files: [file('a.jpg')], value: 'x' } });
+    const image = uploader.images['a.jpg#1']!;
+    uploader.onRotateImage(image, 90);
+    const status = () => wrapper.find('.image-uploader').attributes('data-status');
+
+    upload.mock.calls[0][4]({ filename: 'unturned.jpg' });
+    upload.mock.calls[0][5](new Error('500'));
+    await nextTick();
+    expect(status()).toBe('INITIAL');
+    expect(uploader.readyForSaving).toBe(false);
+
+    upload.mock.calls[1][3]({ loaded: 50, total: 100 });
+    await nextTick();
+    expect(status()).toBe('SAVING');
+    expect(uploader.readyForSaving).toBe(false);
+
+    upload.mock.calls[1][4]({ filename: 'turned.jpg' });
+    await nextTick();
+    expect(uploader.readyForSaving).toBe(true);
+    expect((image.document as unknown as { filename: string }).filename).toBe('turned.jpg');
+  });
+
+  it('sends a failed photo again with its rotation, and counts it again', async () => {
+    const { wrapper, uploader } = await mountUploader();
+    uploader.onFilesChange({ target: { files: [file('a.jpg')], value: 'x' } });
+    const image = uploader.images['a.jpg#1'];
+    uploader.onRotateImage(image, 90);
+    upload.mock.calls[1][5](new Error('500'));
+    await nextTick();
+
+    uploader.startUpload(image);
+    await nextTick();
+
+    expect(upload.mock.calls[2][1]).toBe(90);
+    expect(wrapper.find('.upload-failed').exists()).toBe(false);
+    expect(wrapper.find('button.is-primary').text()).toBe('Sending 0/1');
+  });
+
+  it('takes to the first failed photo, its Retry button focused', async () => {
+    const { wrapper, uploader } = await mountUploader();
+    uploader.onFilesChange({ target: { files: [file('a.jpg'), file('b.jpg')], value: 'x' } });
+    upload.mock.calls[1][5](new Error('500'));
+    await nextTick();
+    const card = wrapper.find('.is-upload-failed');
+    const scrollIntoView = vi.fn();
+    card.element.scrollIntoView = scrollIntoView;
+    const focus = vi.spyOn(card.find('button').element, 'focus');
+
+    await wrapper.find('.upload-failed').trigger('click');
+
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center' });
+  });
+
   it('removes a deleted image', async () => {
     const { wrapper, uploader } = await mountUploader();
     uploader.onFilesChange({ target: { files: [file('a.jpg'), file('b.jpg')], value: 'x' } });
@@ -179,10 +296,13 @@ describe('ImagesUploader', () => {
     ]);
   });
 
-  it('locates the images without GPS position on the timed track of the outing', async () => {
-    const createImages = vi.spyOn(c2c, 'createImages').mockResolvedValue({
-      data: { images: [{ document_id: 123 }, { document_id: 124 }] },
-    } as never);
+  it('locates the images without GPS position on the timed track of the outing, also after a failed save', async () => {
+    const createImages = vi
+      .spyOn(c2c, 'createImages')
+      .mockRejectedValueOnce(new Error('500'))
+      .mockResolvedValue({ data: { images: [{ document_id: 123 }, { document_id: 124 }] } } as never);
+    createImages.mockClear();
+    vi.mocked(notify).mockClear();
     const t0 = Date.UTC(2026, 10, 21, 9) / 1000;
     const geom = (x: number) => JSON.stringify({ type: 'Point', coordinates: [x, 5600000] });
     const parentDocument = {
@@ -210,22 +330,64 @@ describe('ImagesUploader', () => {
 
     uploader.save();
     await flushPromises();
+    expect(notify).not.toHaveBeenCalled();
+    uploader.save();
+    await flushPromises();
 
-    expect(createImages.mock.calls[0][0]).toEqual([
+    const sent = [
       expect.objectContaining({ geometry: { geom: geom(50) }, elevation: 1005 }),
       expect.objectContaining({ geometry: { geom: geom(42) } }),
-    ]);
-    expect(notify).toHaveBeenCalledWith(expect.stringContaining('1'), 'is-success');
+    ];
+    expect(createImages.mock.calls.map(([images]) => images)).toEqual([sent, sent]);
+    expect(parentDocument.associations.images).toEqual(sent);
+    expect(notify).toHaveBeenCalledExactlyOnceWith('1 image located on the GPS track of the outing', 'is-success');
   });
 
-  it('tells the user when the images could not be saved', async () => {
-    vi.spyOn(c2c, 'createImages').mockRejectedValue(new Error('500'));
-    const { uploader } = await mountUploader();
+  it('keeps the photos and their titles when the images could not be saved, to save them again', async () => {
+    const createImages = vi
+      .spyOn(c2c, 'createImages')
+      .mockRejectedValueOnce(new Error('500'))
+      .mockResolvedValue({ data: { images: [{ document_id: 123 }] } } as never);
+    vi.mocked(toast).mockClear();
+    const parentDocument = { type: 'o', document_id: 1, activities: [], associations: { images: [] } };
+    const { wrapper, uploader } = await mountUploader(router(), parentDocument);
+    uploader.onFilesChange({ target: { files: [file('a.jpg')], value: 'x' } });
+    upload.mock.calls[0][4]({ filename: 'a.jpg' });
+    Object.values(uploader.images)[0].document.locales[0].title = 'Summit';
 
     uploader.save();
     await flushPromises();
 
-    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ type: 'is-danger' }));
+    expect(toast).toHaveBeenCalledWith({ message: "An error occurred, couldn't save images", type: 'is-danger' });
+    expect(wrapper.findAll('.image-uploader')).toHaveLength(1);
+    expect(Object.values(uploader.images)[0].document.locales[0].title).toBe('Summit');
+    const saveButton = wrapper.find<HTMLButtonElement>('button.is-primary');
+    expect(saveButton.element.disabled).toBe(false);
+    expect(saveButton.classes()).not.toContain('is-loading');
+
+    await saveButton.trigger('click');
+    await flushPromises();
+
+    expect(createImages).toHaveBeenCalledTimes(2);
+    expect(upload).toHaveBeenCalledTimes(1);
+    expect(parentDocument.associations.images).toEqual([expect.objectContaining({ document_id: 123 })]);
+    expect(wrapper.findAll('.image-uploader')).toHaveLength(0);
+  });
+
+  it('does not offer to save the images again after an error once they are created', async () => {
+    // an answer without the ids of the images: the document of the page cannot be updated
+    vi.spyOn(c2c, 'createImages').mockResolvedValue({ data: {} } as never);
+    vi.mocked(toast).mockClear();
+    const parentDocument = { type: 'o', document_id: 1, activities: [], associations: { images: [] } };
+    const { wrapper, uploader } = await mountUploader(router(), parentDocument);
+    uploader.onFilesChange({ target: { files: [file('a.jpg')], value: 'x' } });
+    upload.mock.calls[0][4]({ filename: 'a.jpg' });
+
+    uploader.save();
+    await flushPromises();
+
+    expect(wrapper.findAll('.image-uploader')).toHaveLength(0);
+    expect(toast).toHaveBeenCalledWith({ message: 'An unknown error occurred.', type: 'is-danger' });
   });
 
   it('forgets the unsaved images when the page changes', async () => {

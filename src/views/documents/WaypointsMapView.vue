@@ -498,7 +498,7 @@ const hint = computed(() => {
 
 .map-hint {
   position: absolute;
-  /* under the search of a place (C2cMap.vue), which is too wide on a narrow map for both to fit on one row */
+  /* under the search of a place (MapPlaceSearch.vue), which is too wide on a narrow map for both to fit on one row */
   top: 2.75rem;
   /* between the buttons of the map, on several lines if needed */
   right: 3rem;

@@ -38,7 +38,6 @@ const answer = (text = TEXT, analysed = true) =>
               start: text.indexOf('refuge des Écrins'),
               end: text.indexOf('refuge des Écrins') + 17,
               matched: 'refuge des Écrins',
-              mentions: [],
               target: hut,
             },
           ]
@@ -97,7 +96,7 @@ describe('useLinkSuggestions', () => {
     });
     expect(suggestions.status.value).toBe('ready');
     expect(suggestions.forField('description')).toEqual([
-      { field: 'description', start: 10, end: 27, matched: 'refuge des Écrins', mentions: [], target: hut },
+      { field: 'description', start: 10, end: 27, matched: 'refuge des Écrins', target: hut },
     ]);
     expect(suggestions.forField('remarks')).toEqual([]);
   });

@@ -39,6 +39,28 @@ export type AccessSuggestions = {
   retry(): void;
 };
 
+/** A waypoint of a document or of the search, as an access of the panel */
+export const accessOf = (waypoint: C2cDocument, title: string): Access => ({
+  document_id: waypoint.document_id!,
+  title: title || null,
+  elevation: waypoint.elevation ?? null,
+  public_transportation_rating: waypoint.public_transportation_rating ?? null,
+  geometry: waypoint.geometry?.geom ? { geom: waypoint.geometry.geom } : null,
+  distance_km: null,
+  access_of: null,
+});
+
+/** Whether the API refused a link, or its removal, because it is done already (its answer was lost, or by someone else) */
+export function isDoneAlready(error: unknown) {
+  const { response } = (error ?? {}) as {
+    response?: { status?: number; data?: { errors?: { description?: unknown }[] } };
+  };
+  const description = response?.status === 400 ? response.data?.errors?.[0]?.description : null;
+  return (
+    description === 'association (or its back-link) exists already' || description === 'association does not exist'
+  );
+}
+
 type Gettext = (msgid: string, context?: string | MessageParams, params?: MessageParams) => string;
 
 /** The elevation, distance and public transport of an access */
@@ -121,7 +143,7 @@ function siteNeedsAccess({ waypoint_type, associations }: C2cDocument) {
 
 // the slacklines have no access most often, and the routes of a climbing site are reached through it (a waterfall is one
 // for the ice climbing only)
-function routeNeedsAccess(document: C2cDocument) {
+export function routeNeedsAccess(document: C2cDocument) {
   const activities = (document.activities ?? []) as string[];
   if (activities.length === 1 && activities[0] === 'slacklining') {
     return false;
@@ -158,7 +180,7 @@ function lonLat(read: () => number[] | '' | null | undefined): [number, number] 
   return null;
 }
 
-const isAccess = (waypoint: C2cDocument) => waypoint.waypoint_type === 'access';
+export const isAccess = (waypoint: C2cDocument) => waypoint.waypoint_type === 'access';
 
 export function useAccessSuggestions(document: Ref<C2cDocument | undefined>): AccessSuggestions {
   const { $documentUtils, $language } = useGlobalProperties();
@@ -170,15 +192,7 @@ export function useAccessSuggestions(document: Ref<C2cDocument | undefined>): Ac
     ...((document.value?.type === 'w' && document.value.associations?.waypoint_children) || []),
   ]);
 
-  const toAccess = (waypoint: C2cDocument): Access => ({
-    document_id: waypoint.document_id!,
-    title: $documentUtils.getDocumentTitle(waypoint) || null,
-    elevation: waypoint.elevation ?? null,
-    public_transportation_rating: waypoint.public_transportation_rating ?? null,
-    geometry: waypoint.geometry?.geom ? { geom: waypoint.geometry.geom } : null,
-    distance_km: null,
-    access_of: null,
-  });
+  const toAccess = (waypoint: C2cDocument) => accessOf(waypoint, $documentUtils.getDocumentTitle(waypoint));
   const linked = computed(() => neighbours.value.filter(isAccess).map(toAccess));
 
   // once without access, the panel stays with the accesses linked since, to undo them or to add the other end

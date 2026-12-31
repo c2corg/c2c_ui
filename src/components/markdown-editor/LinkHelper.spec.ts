@@ -174,7 +174,6 @@ describe('LinkHelper', () => {
 describe('LinkHelper, changing a suggestion', () => {
   const text = 'Départ de la gare du Buet à Vallorcine.\nRetour au Buet.';
   const buet = text.indexOf('Buet');
-  const again = text.lastIndexOf('Buet');
   const hamlet = {
     document_id: 104355,
     document_type: 'w',
@@ -189,7 +188,6 @@ describe('LinkHelper, changing a suggestion', () => {
     start: buet,
     end: buet + 4,
     matched: 'Buet',
-    mentions: [[again, again + 4]] as [number, number][],
     target: hamlet,
   };
 
@@ -218,21 +216,15 @@ describe('LinkHelper, changing a suggestion', () => {
     expect(written(wrapper)).toBe('[[waypoints/104115|Buet]]');
   });
 
-  it('widens the words, moves the link to another place, and gives what to write', async () => {
+  it('widens the words, and gives what to write', async () => {
     const wrapper = await open();
     const word = (w: string) => wrapper.findAll('.word').find((b) => b.text() === w)!;
     await word('gare').trigger('click');
     expect(written(wrapper)).toBe('[[waypoints/104355|gare du Buet]]');
     expect(word('du').attributes('aria-pressed')).toBe('true');
 
-    const places = wrapper.findAll('input[type=radio]');
-    expect(places).toHaveLength(2);
-    await places[1]!.setValue(true);
-    expect(written(wrapper)).toBe('[[waypoints/104355|Buet]]');
-    expect(wrapper.findAll('.word').map((b) => b.text())).toEqual(['Retour', 'au', 'Buet']);
-
     await wrapper.findAll('.buttons .button')[0]!.trigger('click');
-    expect(wrapper.emitted('replace')).toEqual([[again, again + 4, '[[waypoints/104355|Buet]]']]);
+    expect(wrapper.emitted('replace')).toEqual([[text.indexOf('gare'), buet + 4, '[[waypoints/104355|gare du Buet]]']]);
     expect(wrapper.emitted('insert')).toBeUndefined();
   });
 });

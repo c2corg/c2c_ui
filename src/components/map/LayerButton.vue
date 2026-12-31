@@ -30,9 +30,9 @@
 </template>
 
 <script setup lang="ts">
-// A layer of the layer panel of the map (C2cMap.vue): its thumbnail, its name, the flag of its country, and the slider
-// of its opacity when it has one (v-model:opacity, from 0 to 1). A tile fills its square with the thumbnail, the name on
-// a dark bar; `captioned` is a landscape pictogram (80 x 50) whole in a bordered frame, the name under it
+// A layer of the layer panel of the map (MapLayerPanel.vue): its thumbnail, its name, the flag of its country, and the
+// slider of its opacity when it has one (v-model:opacity, from 0 to 1). A tile fills its square with the thumbnail, the
+// name on a dark bar; `captioned` is a landscape pictogram (80 x 50) whole in a bordered frame, the name under it
 import { computed, type PropType, ref, watch } from 'vue';
 
 import { assetUrl } from '@/js/asset-urls';

@@ -35,15 +35,20 @@ vi.mock('@/components/yeti/bulletin-regions', () => ({
   findBulletinRegions: (...args: unknown[]) => findBulletinRegions(...args),
 }));
 
+// the day in local time, as the component reads it
+const localDay = (date: Date) =>
+  [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+
 const mountBox = async (isMobile = false, document: object = route) => {
   const wrapper = mount(AvalancheBox, {
     props: { document: document as never },
     global: {
       config: {
         globalProperties: {
-          $gettext: (text: string) => text,
+          $gettext: (text: string, values: Record<string, string> = {}) =>
+            text.replace(/%\{(\w+)\}/g, (_, name) => values[name]),
           $language: { current: 'fr' },
-          $dateUtils: { toLocalizedString: (date: Date) => date.toISOString().slice(0, 10) },
+          $dateUtils: { toLocalizedString: localDay },
           $screen: { isMobile },
         } as never,
       },
@@ -60,7 +65,7 @@ const mountBox = async (isMobile = false, document: object = route) => {
         },
         ModalCard: {
           template:
-            '<div class="modal-card-stub"><header class="modal-actions"><slot name="actions" /></header><slot /><footer v-if="$slots.footer" class="modal-footer"><slot name="footer" /></footer></div>',
+            '<div class="modal-card-stub"><p class="modal-title"><slot name="title" /></p><header class="modal-actions"><slot name="actions" /></header><slot /><footer v-if="$slots.footer" class="modal-footer"><slot name="footer" /></footer></div>',
           methods: { show: vi.fn() },
         },
       },
@@ -241,15 +246,64 @@ describe('AvalancheBox', () => {
       expect(getBulletins).not.toHaveBeenCalledWith('FR-03', 'latest', 'fr', expect.any(AbortSignal));
       // 2 at 2000 m (the route goes up to 3000 m), not the 4 of the rating of today
       expect(wrapper.find('.icon-bra-level').text()).toBe('2');
-      // the day of the outing is the one of the page: no date line
-      expect(wrapper.text()).not.toContain('2026-02-10');
-      // no official bulletin (the PDF is the latest), nor YETI (it shows the latest too)
+      // no official bulletin (the PDF is the latest), nor YETI (it shows the latest too) but in the banner
       expect(wrapper.find('a[href]').exists()).toBe(false);
-      expect(wrapper.find('.router-link').exists()).toBe(false);
+      expect(wrapper.find('.box-link').exists()).toBe(false);
       // so nothing in the header of the popup, and no footer
       expect(wrapper.find('.modal-actions').text()).toBe('');
       expect(wrapper.find('.modal-actions').element.children).toHaveLength(0);
       expect(wrapper.find('.modal-footer').exists()).toBe(false);
+    });
+
+    it('warns that the bulletin of a past day is not the latest, in the box and its popup', async () => {
+      vi.useFakeTimers({ now: new Date('2026-02-11T12:00:00'), toFake: ['Date'] });
+      const wrapper = await mountOuting();
+      const banners = wrapper.findAll('.past-bulletin');
+
+      expect(banners).toHaveLength(2);
+      for (const banner of banners) {
+        expect(banner.text()).toContain('Past bulletin: 2026-02-10');
+        // YETI around the outing, without a route: it would replace the one the reader prepares there
+        expect(JSON.parse(banner.find('.router-link').attributes('data-to')!)).toEqual({
+          name: 'yeti',
+          query: { bulletin: 'FR-03', bbox: '763000,5765000,767000,5769000' },
+        });
+      }
+      expect(wrapper.find('.modal-title .modal-day').text()).toContain('2026-02-10');
+    });
+
+    it('shows in YETI all the routes of an outing without geometry', async () => {
+      const other = { geom: JSON.stringify({ type: 'Point', coordinates: [775000, 5760000] }) };
+      const wrapper = await mountOuting({
+        ...outing,
+        geometry: null,
+        associations: { routes: [{ geometry: route.geometry }, { geometry: other }] },
+      });
+      const link = JSON.parse(wrapper.find('.past-bulletin .router-link').attributes('data-to')!);
+      expect(link.query.bbox).toBe('763000,5758000,777000,5769000');
+    });
+
+    it('warns once the day of the outing is over, on a page that stays open', async () => {
+      vi.useFakeTimers({ now: new Date('2026-02-10T23:50:00'), toFake: ['Date'] });
+      const wrapper = await mountOuting();
+      expect(wrapper.find('.past-bulletin').exists()).toBe(false);
+
+      vi.setSystemTime(new Date('2026-02-11T00:01:00'));
+      document.dispatchEvent(new Event('visibilitychange'));
+      await flushPromises();
+      expect(wrapper.find('.past-bulletin').exists()).toBe(true);
+    });
+
+    it('says in its title which day the risk is for', async () => {
+      const several = await mountOuting();
+      expect(several.find('.title').text()).toBe('Avalanche risk on the first day of the outing');
+      getBulletins.mockClear();
+      const one = await mountOuting({ ...outing, date_end: outing.date_start });
+      expect(one.find('.title').text()).toBe('Avalanche risk on the day of the outing');
+      getBulletins.mockClear();
+      const ofRoute = await mountBox();
+      expect(ofRoute.find('.title').text()).toBe('Avalanche risk');
+      expect(ofRoute.find('.past-bulletin').exists()).toBe(false);
     });
 
     it('takes the elevation of its route without one, and its regions from the routes without geometry', async () => {
@@ -260,13 +314,14 @@ describe('AvalancheBox', () => {
     });
 
     it('gives the bulletin of its day, even today: neither flagged expired, nor the latest PDF or YETI', async () => {
-      const today = new Date().toISOString().slice(0, 10);
+      const today = localDay(new Date());
       const wrapper = await mountOuting({ ...outing, date_start: today });
       await wrapper.find('.bulletin-toggle').trigger('click');
 
       expect(getBulletins).toHaveBeenCalledWith('FR-03', today, 'fr', expect.any(AbortSignal));
       // the bulletin of its day, not flagged expired once it ends (at 18:00, the outing still today)
       expect(wrapper.find('.bulletin-detail').attributes('data-historical')).toBe('true');
+      expect(wrapper.find('.past-bulletin').exists()).toBe(false);
       expect(wrapper.find('a[href]').exists()).toBe(false);
       expect(wrapper.find('.router-link').exists()).toBe(false);
     });

@@ -56,10 +56,12 @@ export async function fetchRouteDocument(
 /** Frames the route on the map. `minimumZoom` is the zoom a route without detail is shown at, in MapLibre's zoom */
 export function frameRouteDocument(map: MapLibreMap, { lines, bounds }: RouteDocument, minimumZoom: number) {
   if (!bounds) return;
+  // kept turned as it is
+  const bearing = map.getBearing();
   if (lines.length) {
-    map.fitBounds(bounds, { padding: 50, maxZoom: 17, animate: false });
+    map.fitBounds(bounds, { padding: 50, maxZoom: 17, animate: false, bearing });
   } else {
-    map.fitBounds(bounds, { animate: false });
+    map.fitBounds(bounds, { animate: false, bearing });
     map.setZoom(minimumZoom);
   }
 }
