@@ -5,7 +5,7 @@ import { reactive } from 'vue';
 import ImageUploader from './ImageUploader.vue';
 
 // an uploaded image, its title and licence to choose
-const mountUploader = (isModerator: boolean) =>
+const mountUploader = (isModerator: boolean, state: { isInitial?: boolean } = {}) =>
   mount(ImageUploader, {
     props: {
       categoriesEdition: false,
@@ -17,6 +17,7 @@ const mountUploader = (isModerator: boolean) =>
       isSaving: false,
       isSuccess: true,
       isFailed: false,
+      ...state,
     },
     global: {
       stubs: { DeleteButton: true, RotateButton: true },
@@ -39,6 +40,12 @@ describe('ImageUploader', () => {
       ['collaborative [image_types]', 'CC BY-SA'],
       ['personal [image_types]', 'CC BY-NC-ND'],
     ]);
+  });
+
+  it('marks a photo not sent yet with a clock', () => {
+    const waiting = mountUploader(false, { isInitial: true }).find('.waiting-badge');
+    expect(waiting.attributes('aria-label')).toBe('Waiting to be sent');
+    expect(mountUploader(false).find('.waiting-badge').exists()).toBe(false);
   });
 
   it('offers the copyright type to moderators only', () => {
