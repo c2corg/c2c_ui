@@ -55,10 +55,63 @@ function zoomBy(swiper: Swiper, deltaY: number) {
   }
 }
 
-export function createViewerWheel() {
+// The gestures of the wheel: says which way to turn the image (1 the next one, -1 the previous one, 0 not now)
+function createGestures() {
   let lastEvent = -Infinity;
-  let scrolled = 0;
-  let turned = false;
+  let sumX = 0;
+  let sumY = 0;
+  // set once the gesture has been used: the axis and the way it turned the image, none when it moved it
+  let used: { axis?: 'x' | 'y'; way?: number } | null = null;
+  let backwards = 0;
+
+  const restart = () => {
+    sumX = sumY = backwards = 0;
+    used = null;
+  };
+
+  return {
+    // the rest of a gesture that moved the image doesn't turn it
+    use() {
+      lastEvent = performance.now();
+      used = {};
+    },
+    turn(x: number, y: number, canTurn: boolean) {
+      const now = performance.now();
+      if (now - lastEvent > GESTURE_PAUSE) {
+        restart();
+      }
+      lastEvent = now;
+
+      // a scroll back is a new gesture, when it is more than the jitter of a finger. On the axis that turned the
+      // image: a diagonal scroll, whose other axis goes the other way, doesn't turn it back
+      if (used?.axis) {
+        const delta = used.axis === 'x' ? x : y;
+        backwards = delta * used.way! < 0 ? backwards + Math.abs(delta) : 0;
+        if (backwards < MIN_SCROLL) {
+          return 0;
+        }
+        const { axis } = used;
+        restart();
+        x = axis === 'x' ? delta : 0;
+        y = axis === 'y' ? delta : 0;
+      }
+
+      sumX += x;
+      sumY += y;
+      const axis = Math.abs(sumX) > Math.abs(sumY) ? 'x' : 'y';
+      const sum = axis === 'x' ? sumX : sumY;
+      if (used || !canTurn || Math.abs(sum) < MIN_SCROLL) {
+        return 0;
+      }
+      const way = Math.sign(sum);
+      used = { axis, way };
+      return way;
+    },
+  };
+}
+
+export function createViewerWheel() {
+  const gestures = createGestures();
 
   // canTurn: not while the title is being typed, which another image would discard
   return function onWheel(event: WheelEvent, swiper: Swiper | undefined, canTurn: boolean) {
@@ -73,29 +126,18 @@ export function createViewerWheel() {
       return;
     }
 
-    const now = performance.now();
-    const delta = Math.abs(x) > Math.abs(y) ? x : y;
-    // a change of direction is a new gesture too
-    if (now - lastEvent > GESTURE_PAUSE || delta * scrolled < 0) {
-      scrolled = 0;
-      turned = false;
-    }
-    lastEvent = now;
-    scrolled += delta;
-
     const image = swiper.zoom.scale > 1 ? zoomedImage(swiper) : null;
     if (image && (image.maxX > 0 || image.maxY > 0)) {
       image.wrapper.style.transitionDuration = '0ms';
       moveTo(image, image.x - x, image.y - y);
-      // the rest of a gesture that moved the image doesn't turn it
-      turned = true;
-    } else if (!turned && canTurn && Math.abs(scrolled) >= MIN_SCROLL) {
-      turned = true;
-      if (scrolled > 0) {
-        swiper.slideNext();
-      } else {
-        swiper.slidePrev();
-      }
+      gestures.use();
+      return;
+    }
+    const way = gestures.turn(x, y, canTurn);
+    if (way > 0) {
+      swiper.slideNext();
+    } else if (way < 0) {
+      swiper.slidePrev();
     }
   };
 }

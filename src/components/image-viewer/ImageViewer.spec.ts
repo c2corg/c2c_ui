@@ -212,6 +212,42 @@ describe('ImageViewer', () => {
       wrapper.unmount();
     });
 
+    it.each([
+      ['a shaky finger', [{ deltaY: 30 }, { deltaY: -1 }, { deltaY: 30 }]],
+      [
+        'a diagonal scroll',
+        [
+          { deltaX: 30, deltaY: -28 },
+          { deltaX: 28, deltaY: -30 },
+        ],
+      ],
+    ])('turns one image only with %s', async (_name, events) => {
+      const { wrapper, swiperElement } = await showViewer({ shown: image(1) });
+      const swiper = swiperElement.swiper as unknown as { slideNext(): void; slidePrev(): void };
+      const slideNext = vi.spyOn(swiper, 'slideNext');
+      const slidePrev = vi.spyOn(swiper, 'slidePrev');
+
+      for (const [i, event] of events.entries()) {
+        await wheel(event, i ? 16 : 500);
+      }
+
+      expect(slideNext).toHaveBeenCalledTimes(1);
+      expect(slidePrev).not.toHaveBeenCalled();
+      wrapper.unmount();
+    });
+
+    it('turns back when the scroll changes direction, without a pause', async () => {
+      const { wrapper, swiperElement } = await showViewer();
+      swiperElement.swiper.slideTo(0, 0);
+      await flushPromises();
+
+      await wheel({ deltaY: 30 });
+      expect(title(wrapper)).toBe('image 2');
+      await wheel({ deltaY: -30 }, 16);
+      expect(title(wrapper)).toBe('image 1');
+      wrapper.unmount();
+    });
+
     // jsdom has no layout: an image of 800 x 600 in a slide of 1000 x 800, clipped from a zoom of 1.34
     const layOut = (wrapper: Awaited<ReturnType<typeof showViewer>>['wrapper']) => {
       const slide = (
@@ -240,6 +276,19 @@ describe('ImageViewer', () => {
       await wheel({ deltaX: -5000, deltaY: -5000 });
       await wheel({ deltaX: -5000 });
       expect(container.style.transform).toBe('translate3d(300px, 200px, 0px)');
+      expect(title(wrapper)).toBe('image 2');
+      wrapper.unmount();
+    });
+
+    it('does not turn the image with the rest of a gesture that moved it', async () => {
+      const { wrapper, swiperElement } = await showViewer();
+      layOut(wrapper);
+      swiperElement.swiper.zoom.scale = 2;
+      await wheel({ deltaY: -100 });
+
+      swiperElement.swiper.zoom.scale = 1;
+      await wheel({ deltaY: -100 }, 16);
+
       expect(title(wrapper)).toBe('image 2');
       wrapper.unmount();
     });

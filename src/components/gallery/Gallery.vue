@@ -5,7 +5,7 @@
     class="swiper"
     @wheel="onWheel"
     @swiperupdate="keepWheelPosition"
-    @swipertouchstart="wheelPosition = null"
+    @swipersliderfirstmove="wheelPosition = null"
   >
     <swiper-slide
       v-for="(image, index) of images"

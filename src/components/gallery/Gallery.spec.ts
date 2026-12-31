@@ -121,7 +121,13 @@ describe('Gallery', () => {
       emit('swiperupdate');
       expect(swiper.getTranslate()).toBe(-130);
 
+      // a click, to open a photo, is not a drag
       emit('swipertouchstart');
+      swiper.setTranslate(-100);
+      emit('swiperupdate');
+      expect(swiper.getTranslate()).toBe(-130);
+
+      emit('swipersliderfirstmove');
       swiper.setTranslate(-200);
       emit('swiperupdate');
       expect(swiper.getTranslate()).toBe(-200);
