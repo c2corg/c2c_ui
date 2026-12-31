@@ -74,4 +74,78 @@ describe('Gallery', () => {
       undefined,
     ]);
   });
+
+  describe('wheel', () => {
+    // the parts of Swiper the gallery drives: a list 300 px longer than its box, scrolled by 100 px
+    const scrollableGallery = (isLocked = false) => {
+      const wrapper = mountGallery(sixImages);
+      let translate = -100;
+      const swiper = {
+        isLocked,
+        getTranslate: () => translate,
+        setTranslate: vi.fn((value: number) => (translate = value)),
+        minTranslate: () => 0,
+        maxTranslate: () => -300,
+        setTransition: vi.fn(),
+        updateActiveIndex: vi.fn(),
+        updateSlidesClasses: vi.fn(),
+      };
+      Object.assign(wrapper.find('swiper-container').element, { swiper });
+      const wheel = (init: WheelEventInit) => {
+        const event = new WheelEvent('wheel', { cancelable: true, ...init });
+        wrapper.find('swiper-container').element.dispatchEvent(event);
+        return event;
+      };
+      const emit = (name: string) => wrapper.find('swiper-container').element.dispatchEvent(new CustomEvent(name));
+      return { swiper, wheel, emit };
+    };
+
+    it('scrolls the list on a horizontal scroll, up to its ends', () => {
+      const { swiper, wheel } = scrollableGallery();
+
+      expect(wheel({ deltaX: 50 }).defaultPrevented).toBe(true);
+      expect(swiper.getTranslate()).toBe(-150);
+      wheel({ deltaX: 500 });
+      expect(swiper.getTranslate()).toBe(-300);
+      // at the end: left to the browser
+      expect(wheel({ deltaX: 50 }).defaultPrevented).toBe(false);
+      wheel({ deltaY: -500, shiftKey: true });
+      expect(swiper.getTranslate()).toBe(0);
+    });
+
+    it('keeps its position when Swiper updates as an image loads, until a drag', () => {
+      const { swiper, wheel, emit } = scrollableGallery();
+      wheel({ deltaX: 30 });
+
+      swiper.setTranslate(-100); // Swiper's update moves the list back to the start of a slide
+      emit('swiperupdate');
+      expect(swiper.getTranslate()).toBe(-130);
+
+      // a click, to open a photo, is not a drag
+      emit('swipertouchstart');
+      swiper.setTranslate(-100);
+      emit('swiperupdate');
+      expect(swiper.getTranslate()).toBe(-130);
+
+      emit('swipersliderfirstmove');
+      swiper.setTranslate(-200);
+      emit('swiperupdate');
+      expect(swiper.getTranslate()).toBe(-200);
+    });
+
+    it('leaves the vertical scroll and the pinch to the page', () => {
+      const { swiper, wheel } = scrollableGallery();
+
+      expect(wheel({ deltaX: 5, deltaY: 50 }).defaultPrevented).toBe(false);
+      expect(wheel({ deltaX: 50, ctrlKey: true }).defaultPrevented).toBe(false);
+      expect(swiper.setTranslate).not.toHaveBeenCalled();
+    });
+
+    it('does nothing when all the images fit', () => {
+      const { swiper, wheel } = scrollableGallery(true);
+
+      expect(wheel({ deltaX: 50 }).defaultPrevented).toBe(false);
+      expect(swiper.setTranslate).not.toHaveBeenCalled();
+    });
+  });
 });

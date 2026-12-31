@@ -132,6 +132,7 @@ import { nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue';
 import ZingTouch from 'zingtouch';
 
 import ImageInfo from './ImageInfo.vue';
+import { createViewerWheel } from './wheel';
 
 import '@/js/swiper-element';
 
@@ -214,23 +215,9 @@ function onImageError(event: Event) {
 }
 
 // the same function is added and removed, so that no listener stays after the viewer is closed
+const viewerWheel = createViewerWheel();
 function onWheel(event: WheelEvent) {
-  // macOS trackpad pinches (and ctrl + wheel) arrive as control-wheel events: Swiper only zooms on pointer gestures, so
-  // zoom the image here, and keep the browser from zooming the page behind the viewer
-  if (event.ctrlKey) {
-    event.preventDefault();
-    const zoom = swiper.value?.swiper?.zoom;
-    if (zoom) {
-      const scale = Math.min(Math.max(zoom.scale * Math.exp(-event.deltaY * 0.01), 1), 3);
-      if (scale > 1) {
-        zoom.in(scale);
-      } else {
-        zoom.out();
-      }
-    }
-    return;
-  }
-  close();
+  viewerWheel(event, swiper.value?.swiper, !titleEdition.value);
 }
 
 function close() {
@@ -305,7 +292,7 @@ function show(image: ViewerImage) {
 
     // Swiper Element events are prefixed with "swiper" since Swiper 10 (eventsPrefix)
     element.addEventListener('swiperinit', () => {
-      // close on mouse wheel
+      // the wheel: see ./wheel
       window.addEventListener('wheel', onWheel, { passive: false });
       // close on vertical swipe
       zt = new ZingTouch.Region(element);

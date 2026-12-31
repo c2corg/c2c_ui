@@ -1,6 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { register } from 'swiper/element';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, effectScope, ref } from 'vue';
 import { createRouter, createWebHistory } from 'vue-router';
 
@@ -159,30 +159,217 @@ describe('ImageViewer', () => {
     wrapper.unmount();
   });
 
-  it('closes on mouse wheel', async () => {
-    const { wrapper } = await showViewer();
-    expect(wrapper.find('.image-viewer').exists()).toBe(true);
+  describe('wheel', () => {
+    let now = 0;
+    beforeEach(() => {
+      vi.spyOn(performance, 'now').mockImplementation(() => now);
+    });
+    afterEach(() => vi.restoreAllMocks());
 
-    const back = popstate();
-    window.dispatchEvent(new WheelEvent('wheel'));
-    await back;
-    await flushPromises();
+    // a wheel event, so long after the previous one
+    const wheel = async (init: WheelEventInit, pause = 500) => {
+      now += pause;
+      const event = new WheelEvent('wheel', { cancelable: true, ...init });
+      window.dispatchEvent(event);
+      await flushPromises();
+      return event;
+    };
 
-    expect(wrapper.find('.image-viewer').exists()).toBe(false);
-    wrapper.unmount();
-  });
+    const title = (wrapper: Awaited<ReturnType<typeof showViewer>>['wrapper']) =>
+      wrapper.find('.image-viewer-title').text();
 
-  it('stays open on a trackpad pinch', async () => {
-    const { wrapper } = await showViewer();
+    it.each([
+      ['down', { deltaY: 100 }, { deltaY: -100 }],
+      ['sideways', { deltaX: 100 }, { deltaX: -100 }],
+      ['with shift', { deltaY: 100, shiftKey: true }, { deltaY: -100, shiftKey: true }],
+    ])('turns the images on a scroll %s, and stays open', async (_name, forward, backward) => {
+      const { wrapper } = await showViewer();
 
-    const event = new WheelEvent('wheel', { ctrlKey: true, deltaY: -1, cancelable: true });
-    window.dispatchEvent(event);
-    await flushPromises();
+      const event = await wheel(backward);
+      expect(title(wrapper)).toBe('image 1');
+      // the page behind the viewer does not scroll
+      expect(event.defaultPrevented).toBe(true);
 
-    expect(wrapper.find('.image-viewer').exists()).toBe(true);
-    // the browser does not zoom the page behind the viewer
-    expect(event.defaultPrevented).toBe(true);
-    wrapper.unmount();
+      await wheel(forward);
+      expect(title(wrapper)).toBe('image 2');
+      wrapper.unmount();
+    });
+
+    it('turns one image for a whole gesture, its inertia included', async () => {
+      const { wrapper } = await showViewer({ shown: image(1) });
+      (wrapper.vm as unknown as ImageViewerApi).push(image(3));
+      await flushPromises();
+      const swiperElement = wrapper.find('swiper-container').element as SwiperElement;
+      const slideNext = vi.spyOn(swiperElement.swiper as unknown as { slideNext(): void }, 'slideNext');
+
+      for (let i = 0; i < 20; i++) {
+        await wheel({ deltaY: 30 }, i ? 16 : 500);
+      }
+      expect(slideNext).toHaveBeenCalledTimes(1);
+
+      await wheel({ deltaY: 30 });
+      expect(slideNext).toHaveBeenCalledTimes(2);
+      wrapper.unmount();
+    });
+
+    it.each([
+      ['a shaky finger', [{ deltaY: 30 }, { deltaY: -1 }, { deltaY: 30 }]],
+      [
+        'a diagonal scroll',
+        [
+          { deltaX: 30, deltaY: -28 },
+          { deltaX: 28, deltaY: -30 },
+        ],
+      ],
+    ])('turns one image only with %s', async (_name, events) => {
+      const { wrapper, swiperElement } = await showViewer({ shown: image(1) });
+      const swiper = swiperElement.swiper as unknown as { slideNext(): void; slidePrev(): void };
+      const slideNext = vi.spyOn(swiper, 'slideNext');
+      const slidePrev = vi.spyOn(swiper, 'slidePrev');
+
+      for (const [i, event] of events.entries()) {
+        await wheel(event, i ? 16 : 500);
+      }
+
+      expect(slideNext).toHaveBeenCalledTimes(1);
+      expect(slidePrev).not.toHaveBeenCalled();
+      wrapper.unmount();
+    });
+
+    it('turns back when the scroll changes direction, without a pause', async () => {
+      const { wrapper, swiperElement } = await showViewer();
+      swiperElement.swiper.slideTo(0, 0);
+      await flushPromises();
+
+      await wheel({ deltaY: 30 });
+      expect(title(wrapper)).toBe('image 2');
+      await wheel({ deltaY: -30 }, 16);
+      expect(title(wrapper)).toBe('image 1');
+      wrapper.unmount();
+    });
+
+    it('turns back on a slow scroll the other way, once it adds up', async () => {
+      const { wrapper, swiperElement } = await showViewer();
+      swiperElement.swiper.slideTo(0, 0);
+      await flushPromises();
+
+      await wheel({ deltaY: 30 });
+      await wheel({ deltaY: -10 }, 16);
+      await wheel({ deltaY: -10 }, 16);
+
+      expect(title(wrapper)).toBe('image 1');
+      wrapper.unmount();
+    });
+
+    // the gestures of a trackpad: the fingers speed up, then the momentum slows down, until the next swipe
+    const swipeThenMomentum = [3, 10, 28, 55, 70, 60, 45, 32, 23, 16, 11, 8, 6];
+
+    it.each([
+      ['swipes that start during the momentum of the previous one', Array(3).fill(swipeThenMomentum).flat(), 16, 3],
+      ['swipes that start before the momentum slowed much', [...swipeThenMomentum.slice(0, 9), 35, 55, 60], 16, 2],
+      ['notches of a mouse wheel', [100, 100, 100], 120, 3],
+      ['frames that add up two events of the momentum', [...swipeThenMomentum, 12, 4, 3, 6, 2, 2], 16, 1],
+      ['a finger that slows down and speeds up again a little', [30, 60, 45, 28, 33, 38, 30], 16, 1],
+    ])('turns as many images as there are %s', async (_name, deltas, pause, turns) => {
+      const { wrapper, swiperElement } = await showViewer();
+      // stubbed: without a layout, Swiper goes past the last image
+      const slideNext = vi
+        .spyOn(swiperElement.swiper as unknown as { slideNext(): void }, 'slideNext')
+        .mockImplementation(() => {});
+
+      for (const [i, deltaY] of deltas.entries()) {
+        await wheel({ deltaY }, i ? pause : 500);
+      }
+
+      expect(slideNext).toHaveBeenCalledTimes(turns);
+      wrapper.unmount();
+    });
+
+    // jsdom has no layout: an image of 800 x 600 in a slide of 1000 x 800, clipped from a zoom of 1.34
+    const layOut = (wrapper: Awaited<ReturnType<typeof showViewer>>['wrapper']) => {
+      const slide = (
+        wrapper.find('swiper-container').element as SwiperElement & { swiper: { slidesEl: Element } }
+      ).swiper.slidesEl.querySelector('.swiper-slide-active')!;
+      const size = (element: Element, width: number, height: number) =>
+        Object.defineProperties(element, {
+          offsetWidth: { configurable: true, value: width },
+          offsetHeight: { configurable: true, value: height },
+        });
+      size(slide, 1000, 800);
+      size(slide.querySelector('img')!, 800, 600);
+      return slide.querySelector<HTMLElement>('.swiper-zoom-container')!;
+    };
+
+    it('moves a clipped image instead, up to its edges', async () => {
+      const { wrapper, swiperElement } = await showViewer();
+      const container = layOut(wrapper);
+      swiperElement.swiper.zoom.scale = 2;
+
+      await wheel({ deltaX: 50, deltaY: 80 });
+      expect(container.style.transform).toBe('translate3d(-50px, -80px, 0px)');
+      expect(title(wrapper)).toBe('image 2');
+
+      // no further than the edges, and no other image from there
+      await wheel({ deltaX: -5000, deltaY: -5000 });
+      await wheel({ deltaX: -5000 });
+      expect(container.style.transform).toBe('translate3d(300px, 200px, 0px)');
+      expect(title(wrapper)).toBe('image 2');
+      wrapper.unmount();
+    });
+
+    it('does not turn the image with the rest of a gesture that moved it', async () => {
+      const { wrapper, swiperElement } = await showViewer();
+      layOut(wrapper);
+      swiperElement.swiper.zoom.scale = 2;
+      await wheel({ deltaY: -100 });
+
+      swiperElement.swiper.zoom.scale = 1;
+      await wheel({ deltaY: -100 }, 16);
+
+      expect(title(wrapper)).toBe('image 2');
+      wrapper.unmount();
+    });
+
+    it('does not move the incoming image while the slides are moving', async () => {
+      const { wrapper, swiperElement } = await showViewer();
+      const container = layOut(wrapper);
+      // the zoom is still the one of the image that leaves, until the transition ends
+      swiperElement.swiper.zoom.scale = 2;
+      (swiperElement.swiper as unknown as { animating: boolean }).animating = true;
+
+      // too short to turn the image, which would change the active slide
+      await wheel({ deltaY: -10 });
+      await wheel({ ctrlKey: true, deltaY: -50 }, 16);
+
+      expect(container.style.transform).toBe('');
+      expect(swiperElement.swiper.zoom.scale).toBe(2);
+      wrapper.unmount();
+    });
+
+    it('turns a zoomed image that is not clipped', async () => {
+      const { wrapper, swiperElement } = await showViewer();
+      layOut(wrapper);
+      swiperElement.swiper.zoom.scale = 1.2;
+
+      await wheel({ deltaY: -100 });
+
+      expect(title(wrapper)).toBe('image 1');
+      wrapper.unmount();
+    });
+
+    it('zooms about the centre of the view on a trackpad pinch, and stays open', async () => {
+      const { wrapper, swiperElement } = await showViewer();
+      const container = layOut(wrapper);
+
+      const event = await wheel({ ctrlKey: true, deltaY: -50 });
+
+      expect(wrapper.find('.image-viewer').exists()).toBe(true);
+      expect(swiperElement.swiper.zoom.scale).toBeCloseTo(Math.exp(0.5));
+      expect(container.style.transform).toBe('translate3d(0px, 0px, 0px)');
+      // the browser does not zoom the page behind the viewer
+      expect(event.defaultPrevented).toBe(true);
+      wrapper.unmount();
+    });
   });
 
   it('closes on a vertical swipe', async () => {
