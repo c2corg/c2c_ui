@@ -22,22 +22,7 @@
       @auxclick="onAuxClick"
     />
 
-    <!-- the map moved away from the position followed: a line from the centre to it, and how far it is -->
-    <template v-if="positionLine">
-      <svg class="c2c-map-position-line" aria-hidden="true">
-        <line :x1="positionLine.x1" :y1="positionLine.y1" :x2="positionLine.x2" :y2="positionLine.y2" />
-        <circle :cx="positionLine.x1" :cy="positionLine.y1" r="3" />
-      </svg>
-      <span
-        class="c2c-map-position-distance"
-        :style="{
-          left: `${positionLine.labelX}px`,
-          top: `${positionLine.labelY}px`,
-          transform: `translate(-50%, -50%) rotate(${positionLine.angle}deg) translateY(-0.8em)`,
-        }"
-        >{{ positionLine.distance }}</span
-      >
-    </template>
+    <map-position-line v-if="positionLine" :line="positionLine" />
 
     <!-- the buttons of the top left corner, stacked: a hidden one leaves no gap -->
     <div class="c2c-map-controls-top-left">
@@ -99,7 +84,7 @@
             :aria-label="$gettext('Recenter on your current position')"
             :aria-pressed="followingPosition !== 'off'"
             :class="['c2c-map-position-' + followingPosition, { 'c2c-map-position-blocked': positionBlocked }]"
-            @click="centerOnGeolocation"
+            @click="position.centre"
           >
             <fa-icon icon="bullseye" />
           </button>
@@ -735,7 +720,6 @@
 import type { Feature, FeatureCollection, Geometry, Point, Position } from 'geojson';
 import {
   type CameraOptions,
-  type ExpressionSpecification,
   type FitBoundsOptions,
   type GeoJSONSource,
   type LayerSpecification,
@@ -747,7 +731,6 @@ import {
   type RasterTileSource,
   ScaleControl,
   setWorkerUrl,
-  type SourceSpecification,
   type VectorTileSource,
 } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
@@ -780,23 +763,13 @@ import LayerButton from './LayerButton.vue';
 import LayerRow from './LayerRow.vue';
 import MapDocumentSheet from './MapDocumentSheet.vue';
 import MapEditToolbar, { type MapEditAction } from './MapEditToolbar.vue';
+import MapPositionLine from './MapPositionLine.vue';
 import OverlayChip from './OverlayChip.vue';
 import SwissProtectionAreaInformation from './SwissProtectionAreaInformation.vue';
 import WinterRouteSheet from './WinterRouteSheet.vue';
 import type { AirspaceProperties } from './airspaces';
 import { airspacesOverlay as newAirspacesOverlay } from './airspaces-overlay';
-import {
-  BIODIV_STATUSES,
-  biodivKind,
-  biodivKindOf,
-  biodivStatus,
-  biodivStatusOf,
-  isAerialArea,
-  isAerialRule,
-  isLargeArea,
-  PROTECTION_OUTLINE_COLOR,
-  type BiodivRule,
-} from './biodiv-areas';
+import { biodivKindOf, biodivStatusOf, PROTECTION_OUTLINE_COLOR } from './biodiv-areas';
 import { useDefaultOverlayButtons, defaultOverlays } from './default-overlays';
 import {
   DENSITY_FETCH_DEBOUNCE,
@@ -816,8 +789,8 @@ import {
   overlayTracksOf,
   snapExtent,
   sortTracks,
-  trackHighlightLayers,
 } from './density-overlays';
+import { requestOrientation, useFollowPosition } from './follow-position';
 import {
   addFlightLayers,
   type FlightLayers,
@@ -856,15 +829,10 @@ import {
   type Diff,
   type DocumentFeature,
   documentFeatures,
-  documentLayers,
   featureKey,
   featureStyle,
   type Label,
   LINE_CASING_COLOR,
-  LINE_CASING_WIDTH,
-  LINE_HIGHLIGHTED_CASING_WIDTH,
-  LINE_HIGHLIGHTED_WIDTH,
-  LINE_WIDTH,
   labelAnchor,
   loadIcons,
   MARKER_RADIUS,
@@ -890,6 +858,7 @@ import {
   layerPanelOrder,
   pointerHandlers,
 } from './map-extension';
+import { EMPTY_EXTENT, extend, geometryExtent, intersects, isFiniteExtent } from './map-extent';
 import {
   baseLayerOf,
   baseLayers,
@@ -906,7 +875,6 @@ import {
   orthoLayers,
   mapSlopeLayers,
   PROTECTION_AREAS_MIN_ZOOM,
-  rasterSource,
   swissExtent,
   swissProtectionLayers,
   worldLayer,
@@ -919,6 +887,19 @@ import {
   slopeLegendGradient,
   slopeLegendPercent,
 } from './map-slopes';
+import {
+  detailLayerId,
+  DOCUMENT_COLOR,
+  documentLayerIds,
+  EMPTY_COLLECTION,
+  hoverableLayerIds,
+  LARGE_AREA_FILL,
+  LAST_LAYER_ZOOM,
+  MAP_STYLE_ANCHORS,
+  mapStyle,
+  trackLayerIds,
+  userTrackLayerIds,
+} from './map-style';
 import { MAP_URL_KEYS, withoutDisplaySettings } from './map-url-keys';
 import {
   parseMapUrl,
@@ -932,23 +913,13 @@ import {
 import { isWholeOutingTrack } from './outing-track';
 import { dotGlyph, lineGlyph } from './overlay-glyphs';
 import type { Waypoint as CameraWaypoint } from './panorama-peaks';
-import {
-  crossedAreas,
-  documentFlights,
-  documentPoints,
-  documentTrack,
-  meetingPoint,
-  pointsDistance,
-  segmentCrossedAreas,
-  trackRelation,
-  type AreaRelation,
-  type CrossedArea,
-} from './protection-crossing';
+import { useProtectionAreas } from './protection-areas';
+import { documentPoints, documentTrack, meetingPoint, type CrossedArea } from './protection-crossing';
 import { scrollPassthrough } from './scroll-passthrough';
 import { dockedSheetHeight, sheetPlacement } from './sheet-placement';
 import { barHeight, followSheet, revealMap } from './sheet-scroll';
 import { TrackEditor, type TrackEditorState } from './track-editor';
-import { trackTimeElement, trackTimePoints } from './track-times';
+import { useTrackTimeMarkers } from './track-time-markers';
 import { trackpadRotation } from './trackpad-rotation';
 import {
   defaultWaypointsOverlay,
@@ -965,7 +936,6 @@ import ModalCard from '@/components/generics/modals/ModalCard.vue';
 import type { OverlayHost, YetiOverlay } from '@/components/yeti/maplibre/overlay';
 import { useYetixStore } from '@/components/yeti/yetix';
 import type { SelectedBulletin } from '@/components/yeti/yetix-types';
-import biodivSportsService from '@/js/apis/biodivsports-service';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import photon from '@/js/apis/photon';
@@ -987,7 +957,7 @@ import {
   onFullscreenChange as listenFullscreen,
 } from '@/js/fullscreen';
 import { DEM_ZOOM } from '@/js/geo/elevation';
-import { distance, lineCoordinates } from '@/js/geo/geometry';
+import { lineCoordinates } from '@/js/geo/geometry';
 import {
   type Extent,
   extentFromLonLat,
@@ -997,14 +967,11 @@ import {
   toLonLat,
 } from '@/js/geo/projection';
 import type { EditGeometry } from '@/js/geo/track-edit/track-ops';
-import { positionError } from '@/js/geolocation';
-import { formatDistance } from '@/js/length-format';
 import { canHover } from '@/js/link-preview-loader';
 import { opensInNewTab } from '@/js/new-tab';
 import { httpUrl, isOtherSite, sourceColor } from '@/js/partner-sources';
 import { prefersReducedMotion } from '@/js/reduced-motion';
 import { replaceRoute } from '@/js/replace-route';
-import { dayIn, formatTimeOfDay, timeZoneOf } from '@/js/time-zone';
 import { notify, toast } from '@/js/toast';
 import { tracksOverlayEnabled } from '@/js/tracks-overlay';
 import { documentLocation, type C2cDocument } from '@/js/vue-plugins/document-utils';
@@ -1025,10 +992,7 @@ const DEFAULT_EXTENT: Extent = [-400000, 5200000, 1200000, 6000000];
 // the zooms of MapLibre are those of OpenLayers minus one (512 px tiles): the zooms of the OpenLayers map minus one
 const MIN_ZOOM_LEVEL = 13;
 const MAX_ZOOM = 18;
-const TRACKING_INITIAL_ZOOM = 12;
 
-// the lines of the 3D view as on the 2D map: yellow on a dark casing, a little wider for the tilted view
-const DOCUMENT_COLOR = '#ffff00';
 const EXAGGERATION = 1.2;
 // the 3D and 2D cameras: fitBounds ignores the terrain, closer the camera can end up inside a mountain
 const FIT_OPTIONS_3D = { padding: 50, maxZoom: 14 };
@@ -1046,20 +1010,6 @@ const CLICK_TOLERANCE = 3;
 
 // a track of a GPS file dropped on the map, in degrees
 export type UserTrack = { id: string; color: string; geometry: Geometry };
-
-// the colour of the BiodivSports areas, by kind (nature reserve, grouse...): those that concern flying are told by
-// their thicker dark outline
-// the fill of a large area (biodiv-areas.ts), a part of that of the others
-const LARGE_AREA_FILL = 0.3;
-// the colour of an area, by its status (biodiv-areas.ts): red, a regulation; yellow, a recommendation; as on the Swiss
-// map of the tranquillity zones
-const PROTECTION_FILL_COLOR: ExpressionSpecification = [
-  'match',
-  ['get', 'status'],
-  'regulated',
-  BIODIV_STATUSES.regulated.color,
-  BIODIV_STATUSES.recommended.color,
-];
 
 // a geometry edited on the map (track-editor.ts), in degrees: the point of a document, its lines or the rings of its
 // area; what can be changed. A new `key`: another geometry, its history starts again (else a new geometry given is a
@@ -1079,24 +1029,6 @@ export type MapEdit = {
    * several parts
    */
   newLineShown?: boolean;
-};
-
-// an area of BiodivSports
-type BiodivResult = {
-  id: number;
-  name: string;
-  description: string;
-  info_url: string;
-  kml_url: string;
-  // who to ask about the area: a fragment of HTML
-  contact?: string;
-  period: boolean[];
-  geometry: Geometry;
-  // the ids of the practices concerned (3: Aerial), the height of the area above the ground for flying, in metres,
-  // and its regulations
-  practices?: number[];
-  elevation?: number | null;
-  rules?: BiodivRule[];
 };
 
 // a place found by Photon, to recenter the map on
@@ -1382,6 +1314,17 @@ const recenterOnPropositionsInputEl = useTemplateRef<HTMLInputElement>('recenter
 // the buttons are bigger on touch screens
 const isTouchDevice = 'ontouchstart' in window;
 
+// the position of the device (follow-position.ts)
+const position = useFollowPosition({
+  map: () => map,
+  follow: () => props.followPosition,
+  offered: () => props.showCenterOnGeolocation,
+  // the results that come later do not move the map back
+  onCentre: () => (fitOnFirstDocuments = false),
+  onPosition: (lngLat) => cameraPosition.value && (cameraPosition.value = lngLat),
+});
+const { following: followingPosition, blocked: positionBlocked, line: positionLine } = position;
+
 // the layers shown: one base layer (in 2D and in 3D), the slopes, the protection areas, the shading in 3D
 // A document map shows the layer of the category chosen on this device, in the country of the document (the layer of an
 // old shared link, on its page, also chosen); a list shows the layer of its URL, else OpenTopoMap
@@ -1570,8 +1513,6 @@ const isFullscreen = ref(false);
 const bearing = ref(0);
 const attributionCollapsed = ref(true);
 const rounded = (extent: number[]) => extent.map(Math.round);
-const isFiniteExtent = (extent: number[] | null | undefined): extent is Extent =>
-  !!extent && extent.filter(Number.isFinite).length === 4;
 // the extent the link of the page filters on (shared, "near" link, back): the map filters on it too, else its first
 // move would take it out of the URL and list the whole world
 const linkExtent = route.query.bbox ? String(route.query.bbox).replace('%252C', ',').split(',').map(Number) : null;
@@ -1657,7 +1598,6 @@ const overlayButtons = pointOverlays.buttons;
 if (initialSettings.points) pointOverlays.showOnly(initialSettings.points);
 const protectionAreasLayerButton = { title: 'Sensitive areas', image: 'fauna.jpg' };
 
-const intersects = (a: Extent, b: Extent) => a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
 // the layers with tiles in the view
 const inView = (layer: MapLayer) => !layer.bounds || !viewExtent.value || intersects(layer.bounds, viewExtent.value);
 // a national layer far from the view is greyed out in the layer switcher, still a choice (the category it sets serves the
@@ -1821,17 +1761,15 @@ async function renderDocuments() {
 function drawDocumentMarkers() {
   collectFeatures();
   renderDocuments();
-  void drawTrackTimes();
+  void trackTimes.draw(pageOuting());
 }
 
-// --- the times of the track of an outing at its main points (track-times.ts) ---
+// --- the times of the track of an outing at its main points (track-time-markers.ts) ---
 
 // the labels are shown on a map big enough: on a phone in full screen, not on the small map of a document page
 const TRACK_TIMES_MIN_SIZE = 500;
 const bigEnoughForTrackTimes = ref(false);
-let trackTimeMarkers: Marker[] = [];
-// the track and language of the labels drawn: drawn again only when they change
-let trackTimesKey = '';
+const trackTimes = useTrackTimeMarkers(() => map);
 
 // the outing the map is about, alone on it: its track goes with the elevation profile under the map
 function pageOuting(): C2cDocument | null {
@@ -1839,73 +1777,6 @@ function pageOuting(): C2cDocument | null {
   return documents.length === 1 && documents[0].type === 'o' && documents[0].geometry?.geom_detail
     ? documents[0]
     : null;
-}
-
-function removeTrackTimes() {
-  trackTimeMarkers.forEach((marker) => marker.remove());
-  trackTimeMarkers = [];
-}
-
-async function drawTrackTimes() {
-  const outing = pageOuting();
-  const key = outing ? `${outing.geometry!.geom_detail}|${$language.current}` : '';
-  if (!map || key === trackTimesKey) return;
-  trackTimesKey = key;
-  removeTrackTimes();
-  if (!outing) return;
-  const created = map;
-  let lines: number[][][];
-  try {
-    lines = lineCoordinates(JSON.parse(outing.geometry!.geom_detail!) as Geometry);
-  } catch {
-    return;
-  }
-  const points = trackTimePoints(lines);
-  if (!points.length) return;
-  // the times of day of the place, as the elevation profile
-  const timeZone = await timeZoneOf(outing.geometry!.geom);
-  if (map !== created || key !== trackTimesKey) return;
-  const language = $language.current ?? 'en';
-  const start = points[0].visits[0].arrival;
-  const startDay = Date.parse(dayIn(new Date(start * 1000), timeZone));
-  const texts = {
-    // after the first day, the day of the track: +1
-    time: (seconds: number) => {
-      const date = new Date(seconds * 1000);
-      const days = Math.round((Date.parse(dayIn(date, timeZone)) - startDay) / 86400000);
-      return formatTimeOfDay(date, language, timeZone) + (days > 0 ? ` +${days}` : '');
-    },
-    departure: $gettext('Departure').trim(),
-    arrival: $gettext('Arrival').trim(),
-    high: $gettext('High point', 'Track times'),
-    low: $gettext('Low point', 'Track times'),
-    elevation: $gettext('Elevation'),
-    duration: $gettext('Duration'),
-  };
-  trackTimeMarkers = points.map((point) => {
-    const element = trackTimeElement(point, start, texts);
-    const visit = point.visits[0];
-    // hovered: the profile shows the point (by its time: a place passed twice has another one)
-    element.addEventListener('mouseenter', () =>
-      emitMapTrackCursor({ coord: point.coordinate, time: visit.departure })
-    );
-    element.addEventListener('mouseleave', () => emitMapTrackCursor(null));
-    // clicked: its callout stays open, until another click
-    element.addEventListener('click', (event) => {
-      event.stopPropagation();
-      const open = !element.classList.contains('is-open');
-      closeTrackTimeCallouts();
-      element.classList.toggle('is-open', open);
-    });
-    // the dot on the point, as the circle of a waypoint
-    return new Marker({ element, anchor: 'bottom', offset: [0, 4], subpixelPositioning: true })
-      .setLngLat(toLonLat(point.coordinate) as [number, number])
-      .addTo(created);
-  });
-}
-
-function closeTrackTimeCallouts() {
-  trackTimeMarkers.forEach((marker) => marker.getElement().classList.remove('is-open'));
 }
 
 // the pointer on the track of the outing: the profiles follow it (they show the point under their own cursor)
@@ -1975,36 +1846,12 @@ function fit(extent: number[], northUp = false) {
   return rounded(getExtent());
 }
 
-// the extent of a geometry in longitude, latitude
-function geometryExtent(geometry: Geometry): Extent {
-  const extent: Extent = [Infinity, Infinity, -Infinity, -Infinity];
-  const visit = (positions: unknown): void => {
-    if (Array.isArray(positions) && typeof positions[0] === 'number') {
-      const [x, y] = positions as number[];
-      extent[0] = Math.min(extent[0], x);
-      extent[1] = Math.min(extent[1], y);
-      extent[2] = Math.max(extent[2], x);
-      extent[3] = Math.max(extent[3], y);
-    } else if (Array.isArray(positions)) positions.forEach(visit);
-  };
-  visit((geometry as { coordinates?: unknown }).coordinates);
-  return extent;
-}
-
-const extend = (a: Extent, b: Extent): Extent => [
-  Math.min(a[0], b[0]),
-  Math.min(a[1], b[1]),
-  Math.max(a[2], b[2]),
-  Math.max(a[3], b[3]),
-];
-const EMPTY: Extent = [Infinity, Infinity, -Infinity, -Infinity];
-
 // the geometry edited, in longitude, latitude: the map fits it with the documents
 function editExtent(): Extent {
   const geometry = props.edit?.geometry;
-  if (!geometry) return EMPTY;
+  if (!geometry) return EMPTY_EXTENT;
   const positions = [...(geometry.point ? [geometry.point] : []), ...geometry.lines.flat()];
-  return positions.reduce<Extent>((acc, [x, y]) => extend(acc, [x, y, x, y]), EMPTY);
+  return positions.reduce<Extent>((acc, [x, y]) => extend(acc, [x, y, x, y]), EMPTY_EXTENT);
 }
 
 // the page of an outing whose track covers it all: the map fits the track, in 2D and in 3D, and leaves out the waypoints
@@ -2020,7 +1867,7 @@ function shownExtent(): Extent {
     .filter(({ group }) => group === 'documents' || (group === 'waypoints' && !fitsTrackOnly.value))
     .map((feature) => geometryExtent(feature.geometry))
     .reduce(extend, editExtent());
-  return isFiniteExtent(extent) ? extentFromLonLat(extent) : EMPTY;
+  return isFiniteExtent(extent) ? extentFromLonLat(extent) : EMPTY_EXTENT;
 }
 
 // the map was shown before the documents of a search: it fits them when they come, if the search is still the same
@@ -2073,7 +1920,7 @@ async function fitMapToDocuments(force?: boolean) {
         .map((response) => response.data.geometry?.geom_detail)
         .filter((geom): geom is string => !!geom)
         .map((geom) => geometryExtent(JSON.parse(geom)))
-        .reduce(extend, EMPTY);
+        .reduce(extend, EMPTY_EXTENT);
     }
     if (route.query.w) {
       const waypoints = await Promise.all(
@@ -2109,7 +1956,7 @@ function recenterOnDocuments() {
   const toMercator = ([x, y]: number[]) => (Math.abs(x) <= 180 && Math.abs(y) <= 90 ? fromLonLat([x, y]) : [x, y]);
   const extent = lines
     .flatMap((line) => (line as { coordinates: Position[] }).coordinates.map(toMercator))
-    .reduce<Extent>((acc, [x, y]) => extend(acc, [x, y, x, y]), EMPTY);
+    .reduce<Extent>((acc, [x, y]) => extend(acc, [x, y, x, y]), EMPTY_EXTENT);
   if (!isFiniteExtent(extent)) {
     fitBounds(extentToLonLat(DEFAULT_EXTENT), { duration: 0 });
     return;
@@ -2565,231 +2412,6 @@ function toggleSlope(title: string) {
   slopes.value = slopes.value.includes(title) ? [] : [title];
 }
 
-// the base layers with detailed tiles (detailTiles), drawn by a layer of their own: at every zoom in 3D, from
-// detailTilesFrom on in 2D
-const detailedBaseLayers = baseLayers.filter((layer) => layer.detailTiles);
-const detailLayerId = (layer: MapLayer) => `${layer.title} detail`;
-// the last zoom of the style layers of MapLibre
-const LAST_LAYER_ZOOM = 24;
-// the source of a base layer in 2D: under the detailed tiles, it stops at its last tiles before them, already in memory
-// when zooming in. They are seen enlarged while the detailed ones load, or without a network
-const baseSource = (layer: MapLayer) =>
-  rasterSource(layer.detailTilesFrom === undefined ? layer : { ...layer, maxzoom: Math.ceil(layer.detailTilesFrom) });
-
-const raster = (layer: MapLayer, id = layer.title): LayerSpecification => ({
-  id,
-  type: 'raster',
-  source: id,
-  layout: { visibility: 'none' },
-  paint: {
-    'raster-opacity': layer.opacity ?? 1,
-    // the expert slopes multiplied onto the map, whose lines and shading stay readable under their colours
-    ...(layer === expertSlopesLayer && { 'raster-layer-blend': 'multiply' }),
-  },
-});
-
-const { documents: documentsLayers, waypoints: waypointsLayers } = documentLayers('documents');
-const documentLayerIds = [...documentsLayers, ...waypointsLayers, { id: 'profile' }].map((layer) => layer.id);
-// the tracks of the GPS files dropped: in their colour on a dark casing, thicker when highlighted
-const userTrackWidth = (normal: number, highlighted: number): ExpressionSpecification => [
-  'case',
-  ['boolean', ['get', 'highlighted'], false],
-  highlighted,
-  normal,
-];
-const userTracksLayers: LayerSpecification[] = [
-  {
-    id: 'user-tracks-casing',
-    type: 'line',
-    source: 'user-tracks',
-    layout: { 'line-cap': 'round', 'line-join': 'round', 'line-sort-key': ['case', ['get', 'highlighted'], 1, 0] },
-    paint: {
-      'line-color': LINE_CASING_COLOR,
-      'line-width': userTrackWidth(LINE_CASING_WIDTH, LINE_HIGHLIGHTED_CASING_WIDTH),
-    },
-  },
-  {
-    id: 'user-tracks-line',
-    type: 'line',
-    source: 'user-tracks',
-    layout: { 'line-cap': 'round', 'line-join': 'round', 'line-sort-key': ['case', ['get', 'highlighted'], 1, 0] },
-    paint: { 'line-color': ['get', 'color'], 'line-width': userTrackWidth(LINE_WIDTH, LINE_HIGHLIGHTED_WIDTH) },
-  },
-];
-const userTrackLayerIds = userTracksLayers.map((layer) => layer.id);
-
-const hoverableLayerIds = [...documentsLayers, ...waypointsLayers].map((layer) => layer.id);
-const EMPTY_COLLECTION: FeatureCollection = { type: 'FeatureCollection', features: [] };
-const WORLD_POLYGON: Feature = {
-  type: 'Feature',
-  properties: {},
-  geometry: {
-    type: 'Polygon',
-    coordinates: [
-      [
-        [-180, -85.06],
-        [180, -85.06],
-        [180, 85.06],
-        [-180, 85.06],
-        [-180, -85.06],
-      ],
-    ],
-  },
-};
-
-function style() {
-  const sources: Record<string, SourceSpecification> = {
-    // a second source for the shading: sharing the terrain one makes MapLibre warn and render it at a lower zoom
-    terrain: terrainSource,
-    shading: terrainSource,
-    world: rasterSource(worldLayer),
-    ...Object.fromEntries(
-      [...rasterBaseLayers, ...mapSlopeLayers, ...swissProtectionLayers].map((layer) => [
-        layer.title,
-        baseSource(layer),
-      ])
-    ),
-    ...Object.fromEntries(
-      detailedBaseLayers.map((layer) => [detailLayerId(layer), rasterSource({ ...layer, ...layer.detailTiles! })])
-    ),
-    protection: { type: 'geojson', data: EMPTY_COLLECTION },
-    'protection-shown': { type: 'geojson', data: EMPTY_COLLECTION },
-    'grey-map': { type: 'geojson', data: WORLD_POLYGON },
-    documents: { type: 'geojson', data: EMPTY_COLLECTION },
-    profile: { type: 'geojson', data: EMPTY_COLLECTION },
-    'documents-3d': { type: 'geojson', data: EMPTY_COLLECTION },
-    'flight-shadows': { type: 'geojson', data: EMPTY_COLLECTION },
-    'track-highlight': { type: 'geojson', data: EMPTY_COLLECTION },
-    'user-tracks': { type: 'geojson', data: EMPTY_COLLECTION },
-    'filter-outline': { type: 'geojson', data: EMPTY_COLLECTION },
-    ...Object.fromEntries(
-      DENSITY_TYPES.flatMap((type) => [
-        [`heatmap-${type}`, { type: 'geojson', data: EMPTY_COLLECTION }],
-        [`tracks-${type}`, { type: 'geojson', data: EMPTY_COLLECTION }],
-      ])
-    ),
-  };
-  const hidden = { visibility: 'none' as const };
-  const layers: LayerSpecification[] = [
-    { id: 'background', type: 'background', paint: { 'background-color': backgroundColor.value } },
-    raster(worldLayer, 'world'),
-    ...rasterBaseLayers.map((layer) => raster(layer)),
-    ...detailedBaseLayers.map((layer) => raster(layer, detailLayerId(layer))),
-    // over the base map (raster or vector, map-3d-vector.ts), white in 'color' blending: its luminosity, no colour
-    {
-      id: 'grey-map',
-      type: 'fill',
-      source: 'grey-map',
-      layout: { visibility: 'none' },
-      paint: { 'fill-color': 'white', 'fill-layer-blend': 'color' },
-    },
-    {
-      id: 'shading',
-      type: 'hillshade',
-      source: 'shading',
-      layout: { visibility: 'none' },
-      // igor: the softest method, the closest to the swisstopo relief shading; its strength in showLayers()
-      paint: { 'hillshade-method': 'igor' },
-    },
-    ...mapSlopeLayers.map((layer) => raster(layer)),
-    ...swissProtectionLayers.map((layer) => raster(layer)),
-    {
-      id: 'protection-fill',
-      type: 'fill',
-      source: 'protection',
-      minzoom: PROTECTION_AREAS_MIN_ZOOM,
-      layout: { visibility: 'none' },
-      paint: { 'fill-color': PROTECTION_FILL_COLOR },
-    },
-    {
-      id: 'protection-line',
-      type: 'line',
-      source: 'protection',
-      minzoom: PROTECTION_AREAS_MIN_ZOOM,
-      filter: ['!=', ['get', 'aerial'], true],
-      layout: { visibility: 'none' },
-      paint: { 'line-width': 1.5 },
-    },
-    // the areas that concern flying: a thicker dark outline
-    {
-      id: 'protection-line-aerial',
-      type: 'line',
-      source: 'protection',
-      minzoom: PROTECTION_AREAS_MIN_ZOOM,
-      filter: ['==', ['get', 'aerial'], true],
-      layout: { visibility: 'none' },
-      paint: { 'line-color': 'rgb(30, 30, 30)', 'line-width': 2.5 },
-    },
-    // the outline of the area that the page asked to show (showProtectionAreas), on a white casing
-    {
-      id: 'protection-shown-casing',
-      type: 'line',
-      source: 'protection-shown',
-      paint: { 'line-color': '#ffffff', 'line-width': 8, 'line-opacity': 0.8 },
-    },
-    {
-      id: 'protection-shown-line',
-      type: 'line',
-      source: 'protection-shown',
-      paint: { 'line-color': '#0a58ca', 'line-width': 4 },
-    },
-    {
-      id: 'filter-outline',
-      type: 'line',
-      source: 'filter-outline',
-      paint: { 'line-color': '#3e8ed0', 'line-width': 2.5, 'line-dasharray': [3, 2] },
-    },
-    ...DENSITY_TYPES.flatMap(densityLayers),
-    ...documentsLayers,
-    ...userTracksLayers,
-    // over the lines, under the waypoints
-    ...trackHighlightLayers(),
-    ...waypointsLayers,
-    // the point of the elevation profile under its cursor
-    {
-      id: 'profile',
-      type: 'circle',
-      source: 'profile',
-      paint: {
-        'circle-radius': 4.75,
-        'circle-color': 'yellow',
-        'circle-stroke-color': LINE_CASING_COLOR,
-        'circle-stroke-width': 0.5,
-      },
-    },
-    // the 3D view: the lines of the documents, and the shadow of the flights drawn in the air (paragliding)
-    {
-      id: 'documents-3d-casing',
-      type: 'line',
-      source: 'documents-3d',
-      filter: ['in', ['geometry-type'], ['literal', ['LineString', 'MultiLineString']]],
-      layout: { visibility: 'none', 'line-join': 'round', 'line-cap': 'round' },
-      paint: { 'line-color': LINE_CASING_COLOR, 'line-width': 7 },
-    },
-    {
-      id: 'documents-3d',
-      type: 'line',
-      source: 'documents-3d',
-      layout: { visibility: 'none', 'line-join': 'round', 'line-cap': 'round' },
-      paint: { 'line-color': DOCUMENT_COLOR, 'line-width': 4 },
-    },
-    {
-      id: 'flight-shadows',
-      type: 'line',
-      source: 'flight-shadows',
-      layout: { visibility: 'none', 'line-join': 'round', 'line-cap': 'round' },
-      paint: { 'line-color': '#222', 'line-opacity': 0.6, 'line-width': 2.5, 'line-dasharray': [2, 2] },
-    },
-    // the places of the names of CampTopo and of what goes over them (map-extension.ts)
-    ...[NAMES_FLOOR, NAMES_CEILING, OVER_NAMES_CEILING].map((id) => ({
-      id,
-      type: 'background' as const,
-      layout: hidden,
-    })),
-  ];
-  return { version: 8 as const, sources, layers };
-}
-
 // --- pointer ---
 
 // a pointer that is not a mouse: a finger
@@ -2843,8 +2465,6 @@ function tracksIn(hits: { layer: { id: string }; properties: Record<string, unkn
   const byDocument = new Map(entries.map((entry) => [entry.document, entry]));
   return sortTracks([...byDocument.keys()]).map((document) => byDocument.get(document)!);
 }
-
-const trackLayerIds = DENSITY_TYPES.flatMap((type) => [`tracks-${type}-casing`, `tracks-${type}-line`]);
 
 function onPointerMove(event: MapMouseEvent) {
   // no hit detection while panning, nor in 3D (its markers are HTML)
@@ -3554,18 +3174,6 @@ const campTopoHandler = (priority: number, target: CampTopoTarget): MapPointerHa
   onHover: (event, hits) => onCampTopoHover(target, event, hits),
 });
 
-// The owner of the map adds its layers when the style is loaded, once: the style is made once and then changed in place.
-// The base layer, 2D and 3D, the slopes and the overlays show and hide layers, and the vector map of the 3D view adds its
-// own under the names (showVectorMap): the layers of the owner stay, in their place
-function anchors(): MapAnchors {
-  return {
-    overlays: 'filter-outline',
-    lines: documentsLayers[0].id,
-    points: waypointsLayers[0].id,
-    top: NAMES_FLOOR,
-  };
-}
-
 // --- the overlays of the map (default-overlays.ts), removed with it ---
 
 const mapOverlays: YetiOverlay[] = [...defaultOverlays($gettext), newAirspacesOverlay()];
@@ -3655,7 +3263,7 @@ function notifyLoaded(created: MapLibreMap) {
     },
     isOpen: (owner) => protectionSheet.value?.owner === owner,
   };
-  const loaded: MapLoaded = { map: created, anchors: anchors(), sheet, context: mapContext };
+  const loaded: MapLoaded = { map: created, anchors: MAP_STYLE_ANCHORS, sheet, context: mapContext };
   const host: OverlayHost = {
     ...mapContext,
     addPointerHandler,
@@ -3746,7 +3354,7 @@ function dispatchHover(event: MapMouseEvent) {
 let tapTimeout: ReturnType<typeof setTimeout> | undefined;
 function onMapClick(event: MapMouseEvent) {
   clearTimeout(tapTimeout);
-  closeTrackTimeCallouts();
+  trackTimes.closeCallouts();
   if (isTouch(event)) {
     tapTimeout = setTimeout(() => dispatchClick(event), 250);
   } else {
@@ -4389,235 +3997,7 @@ function listRecentTracks(event: MapMouseEvent, touch: boolean) {
   return true;
 }
 
-// --- geolocation and places ---
-
-// the button follows the position: the map shows it (a dot, its accuracy around it, the direction the device points
-// to) and keeps it in the middle, until the map is moved by hand; then the button centres it again, and a tap on a
-// centred position stops following it
-const followingPosition = ref<'off' | 'waiting' | 'centred' | 'moved'>('off');
-// the location refused to the site: the icon is crossed out, a tap says how to allow it (and tries again)
-const positionBlocked = ref(false);
-// in pixels of the map, from its centre to the position, and the distance between them: when the map was moved away
-const positionLine = ref<{
-  x1: number;
-  y1: number;
-  x2: number;
-  y2: number;
-  angle: number;
-  // where the distance is written
-  labelX: number;
-  labelY: number;
-  distance: string;
-} | null>(null);
-// closer, the line is under the dot
-const POSITION_LINE_MIN_PIXELS = 30;
-// the dot is 16 px wide, its border and shadow around it: the line stops just before
-const POSITION_DOT_RADIUS = 13;
-// the distance stays this far inside the edges of the map (pixels), its text turned along the line, else this far from
-// the centre
-const POSITION_LABEL_MARGIN = 30;
-const POSITION_LABEL_NEAR_CENTRE = 40;
-let positionWatch: number | null = null;
-let positionMarker: Marker | null = null;
-let lastPosition: GeolocationCoordinates | null = null;
-// the direction of the compass, when the device has one, else that of the movement
-let compassHeading: number | null = null;
-let compassTime = 0;
-let headingFrame = 0;
-const COMPASS_TIMEOUT = 2000;
-// slower, the direction of the movement given by the GPS is noise (m/s)
-const HEADING_MIN_SPEED = 1;
-
-async function watchPositionPermission() {
-  try {
-    const status = await navigator.permissions.query({ name: 'geolocation' });
-    positionBlocked.value = status.state === 'denied';
-    status.addEventListener('change', () => (positionBlocked.value = status.state === 'denied'));
-  } catch {
-    // no Permissions API (or no geolocation in it): the icon is crossed out after a refusal only
-  }
-}
-
-function centerOnGeolocation() {
-  if (!props.followPosition) {
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        fitOnFirstDocuments = false;
-        map?.jumpTo({ center: [coords.longitude, coords.latitude], zoom: TRACKING_INITIAL_ZOOM });
-      },
-      () => undefined,
-      { enableHighAccuracy: true }
-    );
-  } else if (followingPosition.value === 'moved' && lastPosition) {
-    followingPosition.value = 'centred';
-    positionLine.value = null;
-    centreOnPosition(lastPosition);
-  } else if (followingPosition.value === 'off') {
-    followingPosition.value = 'waiting';
-    positionWatch = navigator.geolocation.watchPosition(onPosition, onPositionError, { enableHighAccuracy: true });
-    startCompass();
-  } else {
-    stopFollowingPosition();
-  }
-}
-
-function onPosition({ coords }: GeolocationPosition) {
-  if (!map) return;
-  const first = followingPosition.value === 'waiting';
-  positionBlocked.value = false;
-  lastPosition = coords;
-  if (cameraPosition.value) cameraPosition.value = [coords.longitude, coords.latitude];
-  positionMarker ??= new Marker({ element: positionMarkerElement(), rotationAlignment: 'map', pitchAlignment: 'map' });
-  positionMarker.setLngLat([coords.longitude, coords.latitude]).addTo(map);
-  sizePositionAccuracy();
-  showHeading();
-  if (first) followingPosition.value = 'centred';
-  if (followingPosition.value === 'centred') centreOnPosition(coords, first);
-  else drawPositionLine();
-}
-
-function drawPositionLine() {
-  if (!map || !lastPosition || followingPosition.value !== 'moved') {
-    positionLine.value = null;
-    return;
-  }
-  const { lng, lat } = map.getCenter();
-  const position: [number, number] = [lastPosition.longitude, lastPosition.latitude];
-  const centre = map.project([lng, lat]);
-  const dot = map.project(position);
-  const pixels = Math.hypot(dot.x - centre.x, dot.y - centre.y);
-  // the line stops at the edge of the dot
-  const end = (pixels - POSITION_DOT_RADIUS) / pixels;
-  // the distance written along the line, never upside down
-  let angle = (Math.atan2(dot.y - centre.y, dot.x - centre.x) * 180) / Math.PI;
-  if (angle > 90) angle -= 180;
-  else if (angle < -90) angle += 180;
-  // the distance in the middle of the line, else (the middle out of the map) near the centre, along the line
-  const { clientWidth: width, clientHeight: height } = map.getContainer();
-  const dx = dot.x - centre.x;
-  const dy = dot.y - centre.y;
-  const middle = { x: centre.x + (dx * end) / 2, y: centre.y + (dy * end) / 2 };
-  const inside = ({ x, y }: { x: number; y: number }) =>
-    x >= POSITION_LABEL_MARGIN &&
-    x <= width - POSITION_LABEL_MARGIN &&
-    y >= POSITION_LABEL_MARGIN &&
-    y <= height - POSITION_LABEL_MARGIN;
-  const label = inside(middle)
-    ? middle
-    : {
-        x: centre.x + (dx * POSITION_LABEL_NEAR_CENTRE) / pixels,
-        y: centre.y + (dy * POSITION_LABEL_NEAR_CENTRE) / pixels,
-      };
-  positionLine.value =
-    pixels < POSITION_LINE_MIN_PIXELS
-      ? null
-      : {
-          x1: centre.x,
-          y1: centre.y,
-          x2: centre.x + (dot.x - centre.x) * end,
-          y2: centre.y + (dot.y - centre.y) * end,
-          angle,
-          labelX: label.x,
-          labelY: label.y,
-          distance: formatDistance(distance([lng, lat], position), $language.current),
-        };
-}
-
-// a weak signal for a while, once the position is known, does not stop following it
-function onPositionError(error: GeolocationPositionError) {
-  if (error.code === error.PERMISSION_DENIED) positionBlocked.value = true;
-  else if (lastPosition) return;
-  stopFollowingPosition();
-  notify(positionError(error, $gettext), 'is-warning');
-}
-
-function centreOnPosition(coords: GeolocationCoordinates, first = false) {
-  fitOnFirstDocuments = false;
-  const center: [number, number] = [coords.longitude, coords.latitude];
-  // the first time, not farther than the usual zoom of a place, nor closer than what is shown
-  if (first) map?.jumpTo({ center, zoom: Math.max(map.getZoom(), TRACKING_INITIAL_ZOOM) });
-  else map?.easeTo({ center, duration: 300 });
-}
-
-function positionMarkerElement(): HTMLElement {
-  const element = document.createElement('div');
-  element.className = 'c2c-map-position';
-  element.innerHTML =
-    '<div class="c2c-map-position-accuracy"></div><div class="c2c-map-position-dot"></div>' +
-    // an arrowhead in front of the dot, pointing up (the marker turns it), its base an arc around the dot
-    '<svg class="c2c-map-position-heading" width="40" height="40" viewBox="0 0 40 40">' +
-    '<path d="M20 1 L27.1 11.6 A11 11 0 0 0 12.9 11.6 Z"/></svg>';
-  return element;
-}
-
-// the accuracy circle, in pixels at the zoom of the map (MapLibre tiles are 512 px)
-function sizePositionAccuracy() {
-  if (!map || !lastPosition || !positionMarker) return;
-  const metresPerPixel =
-    (40075016.686 * Math.cos((lastPosition.latitude * Math.PI) / 180)) / (512 * Math.pow(2, map.getZoom()));
-  const diameter = Math.min((2 * lastPosition.accuracy) / metresPerPixel, 4000);
-  const circle = positionMarker.getElement().firstElementChild as HTMLElement;
-  circle.style.width = circle.style.height = `${diameter}px`;
-}
-
-// --- the direction: the compass of the device, else the direction of the movement ---
-
-// the events come on Android and desktops without a prompt; iOS sends them only once the motion sensors are allowed,
-// which it asks within the tap that starts following (recent Chromium has requestPermission too, and answers alone)
-function startCompass() {
-  window.addEventListener('deviceorientationabsolute', onOrientation);
-  window.addEventListener('deviceorientation', onOrientation);
-  const orientation = (globalThis as { DeviceOrientationEvent?: { requestPermission?: () => Promise<string> } })
-    .DeviceOrientationEvent;
-  orientation?.requestPermission?.().catch(() => undefined);
-}
-
-function stopCompass() {
-  window.removeEventListener('deviceorientationabsolute', onOrientation);
-  window.removeEventListener('deviceorientation', onOrientation);
-  cancelAnimationFrame(headingFrame);
-  compassHeading = null;
-}
-
-function onOrientation(event: DeviceOrientationEvent) {
-  const ios = (event as DeviceOrientationEvent & { webkitCompassHeading?: number }).webkitCompassHeading;
-  let heading: number | null = null;
-  if (typeof ios === 'number') heading = ios;
-  // the relative one (alpha from where the page opened) says nothing of the north
-  else if (event.absolute && event.alpha !== null) heading = 360 - event.alpha;
-  if (heading === null) return;
-  // the screen turned (landscape): the top of the screen is no longer the top of the device
-  compassHeading = (heading + (screen.orientation?.angle ?? 0)) % 360;
-  compassTime = Date.now();
-  cancelAnimationFrame(headingFrame);
-  headingFrame = requestAnimationFrame(showHeading);
-}
-
-// the cone is turned with the map (rotationAlignment 'map'): a heading from the north, whatever the bearing
-function showHeading() {
-  if (!positionMarker) return;
-  let heading: number | null = null;
-  if (compassHeading !== null && Date.now() - compassTime < COMPASS_TIMEOUT) heading = compassHeading;
-  else if (
-    typeof lastPosition?.heading === 'number' &&
-    !isNaN(lastPosition.heading) &&
-    (lastPosition.speed ?? 0) >= HEADING_MIN_SPEED
-  )
-    heading = lastPosition.heading;
-  positionMarker.getElement().classList.toggle('with-heading', heading !== null);
-  if (heading !== null) positionMarker.setRotation(heading);
-}
-
-function stopFollowingPosition() {
-  if (positionWatch !== null) navigator.geolocation.clearWatch(positionWatch);
-  positionWatch = null;
-  stopCompass();
-  positionMarker?.remove();
-  positionMarker = null;
-  lastPosition = null;
-  positionLine.value = null;
-  followingPosition.value = 'off';
-}
+// --- places ---
 
 function searchRecenterOnPropositions(event: Event) {
   const query = (event.target as HTMLInputElement).value;
@@ -4684,176 +4064,19 @@ function goAndZoomOnStop(stopId: number) {
   }
 }
 
-// --- the protection areas ---
+// --- the protection areas (protection-areas.ts) ---
 
-// the page is told once about protection areas in the view: by the Swiss check of the first view, or by the first
-// biodiv-sports load that answers (after a failed load, the view of the next one is checked)
-let protectionAreasNotified = false;
-let swissProtectionAreasChecked = false;
-let biodivSportsAreasChecked = false;
-// the extents (EPSG:3857) of the biodiv-sports areas loaded, or being loaded, and the areas, by id
-const protectionAreasExtents: Extent[] = [];
-const biodivAreas = new Map<number, Feature>();
-
-function notifyProtectionAreas() {
-  if (!protectionAreasNotified) {
-    protectionAreasNotified = true;
-    emit('has-protection-area');
-  }
-}
-
-const contains = (outer: Extent, inner: Extent) =>
-  outer[0] <= inner[0] && outer[1] <= inner[1] && outer[2] >= inner[2] && outer[3] >= inner[3];
-
-// the extent (EPSG:3857) of points in longitude and latitude, widened by about 300 m
-function pointsExtent(points: number[][]): Extent {
-  const lons = points.map(([lon]) => lon!);
-  const lats = points.map(([, lat]) => lat!);
-  const [west, south] = fromLonLat([Math.min(...lons) - 0.004, Math.min(...lats) - 0.003]);
-  const [east, north] = fromLonLat([Math.max(...lons) + 0.004, Math.max(...lats) + 0.003]);
-  return [west!, south!, east!, north!];
-}
-
-// the areas of the view and half a view around it: small moves and zooming in reuse them
-function loadProtectionAreas() {
-  // offline, the request fails, and its extent would never be asked again
-  if (!map || !online.value) return;
-  // hidden, they are loaded only for the page to be told about those of its first view
-  const checking = !!props.checkProtectionAreas && !biodivSportsAreasChecked;
-  if (!protectionAreasVisible.value && !checking) return;
-  const view = getExtent();
-
-  if (!swissProtectionAreasChecked) {
-    swissProtectionAreasChecked = true;
-    if (intersects(view, swissExtent)) {
-      respecterCestProtegerService.hasArea(view).then(
-        (hasArea) => hasArea && notifyProtectionAreas(),
-        () => {}
-      );
-    }
-  }
-
-  // the page of a located document is told about the areas it crosses whatever the zoom: a long route is first seen
-  // zoomed out, where the areas are hidden. Those around its points are asked, not those of the view
-  const points = checking ? documentPoints(props.documents?.[0]) : [];
-  let extent: Extent;
-  if (map.getZoom() >= PROTECTION_AREAS_MIN_ZOOM) {
-    if (protectionAreasExtents.some((loaded) => contains(loaded, view))) return;
-    const margin = (view[2] - view[0]) / 2;
-    extent = [view[0] - margin, view[1] - margin, view[2] + margin, view[3] + margin];
-  } else if (points.length) {
-    extent = pointsExtent(points);
-    // asked already: the map loads and moves at once
-    if (protectionAreasExtents.some((loaded) => contains(loaded, extent))) return;
-  } else {
-    // zoomed out, the areas are hidden: nothing to load
-    return;
-  }
-  protectionAreasExtents.push(extent);
-
-  const areas = biodivSportsService
-    .fetchData(extentToLonLat(extent), props.biodivSportsActivities ?? undefined, $language.current!)
-    .then((response) => {
-      const results = (response as { data?: { results?: BiodivResult[] } } | undefined)?.data?.results ?? [];
-      for (const result of results) {
-        const kind = biodivKind(result.name);
-        const status = biodivStatus(kind, result.rules);
-        biodivAreas.set(result.id, {
-          type: 'Feature',
-          geometry: result.geometry,
-          properties: {
-            // drawn with a thicker dark outline
-            aerial: isAerialArea(result.practices),
-            // a lighter fill: it would cover the whole massif
-            large: isLargeArea(result.geometry),
-            // its colour: regulated or recommended
-            status,
-            biodivData: JSON.stringify({
-              source: 'biodivsports',
-              title: result.name,
-              kind,
-              status,
-              description: result.description,
-              infoUrl: result.info_url,
-              kmlUrl: result.kml_url,
-              contact: result.contact,
-              period: result.period,
-              practices: result.practices ?? [],
-              elevation: result.elevation ?? null,
-              rules: result.rules ?? [],
-            }),
-          },
-        });
-      }
-      (map?.getSource('protection') as GeoJSONSource | undefined)?.setData({
-        type: 'FeatureCollection',
-        features: [...biodivAreas.values()],
-      });
-      return results;
-    })
-    .catch((error) => {
-      // loaded again on the next move
-      map?.once('moveend', () => protectionAreasExtents.splice(protectionAreasExtents.indexOf(extent), 1));
-      throw error;
-    });
-
-  if (!biodivSportsAreasChecked) {
-    const viewLonLat = extentToLonLat(view);
-    areas.then(
-      (results) => {
-        biodivSportsAreasChecked = true;
-        // the areas that the document really crosses (its track, or its points); without a located document, those of
-        // the view
-        const located = props.documents?.[0];
-        const points = documentPoints(located);
-        const flying = !!props.biodivSportsActivities?.includes('paragliding');
-        const aerial = (result: BiodivResult) =>
-          isAerialArea(result.practices) || !!result.rules?.some((rule) => isAerialRule(rule));
-        const track = documentTrack(located);
-        // the point of a waypoint, an image or an incident tells how far the area is, not those around a route
-        const place = !!located && !['r', 'o'].includes(located.type as string);
-        const relations = new Map<BiodivResult, AreaRelation>();
-        if (track) {
-          for (const result of results) {
-            const relation = trackRelation(result.geometry, track);
-            if (relation) relations.set(result, relation);
-          }
-        }
-        let crossed = track
-          ? [...relations.keys()]
-          : points.length
-            ? crossedAreas(results, points)
-            : results.filter((result) => intersects(geometryExtent(result.geometry), viewLonLat));
-        // the areas for flights that a flight without track passes over, between its take-off and its landing
-        if (flying && points.length) {
-          const flown = segmentCrossedAreas(results.filter(aerial), documentFlights(located));
-          crossed = results.filter((result) => crossed.includes(result) || flown.includes(result));
-        }
-        if (crossed.length) {
-          notifyProtectionAreas();
-          emit(
-            'protection-areas-crossed',
-            crossed.map((result) => ({
-              id: result.id,
-              title: result.name,
-              kind: biodivKind(result.name),
-              infoUrl: result.info_url || null,
-              description: result.description || null,
-              period: result.period ?? null,
-              rules: result.rules ?? [],
-              aerial: flying && aerial(result),
-              ...(relations.get(result) ?? {
-                crossed: null,
-                distance: place && points.length ? pointsDistance(result.geometry, points) : null,
-              }),
-            }))
-          );
-        }
-      },
-      () => {}
-    );
-  }
-}
+const protectionAreas = useProtectionAreas({
+  map: () => map,
+  online: () => online.value,
+  visible: () => protectionAreasVisible.value,
+  check: () => props.checkProtectionAreas,
+  documents: () => props.documents,
+  activities: () => props.biodivSportsActivities,
+  view: () => getExtent(),
+  onFound: () => emit('has-protection-area'),
+  onCrossed: (areas) => emit('protection-areas-crossed', areas),
+});
 
 // the areas drawn by showProtectionAreas go with the card they came with
 let shownAreaCard: unknown = null;
@@ -4883,10 +4106,10 @@ const AREA_MAX_ZOOM = 15;
  * else moves there, without a change of zoom; but it moves closer to an area too small to be seen in it.
  */
 function showProtectionAreas(ids: number[]) {
-  const areas = ids.flatMap((id) => biodivAreas.get(id) ?? []);
+  const areas = protectionAreas.features(ids);
   if (!map || !areas.length) return;
   protectionAreasVisible.value = true;
-  const extent = areas.map((area) => geometryExtent(area.geometry)).reduce(extend, EMPTY);
+  const extent = areas.map((area) => geometryExtent(area.geometry)).reduce(extend, EMPTY_EXTENT);
   const shownDocument = props.documents?.[0];
   const [lon, lat] = meetingPoint(
     areas.map((area) => area.geometry),
@@ -5184,7 +4407,7 @@ const viewFrame = (): Frame3d =>
 
 // the extent of the documents (or of the view), so that the 3D view opens close to them
 function frame3dOf(markers: Marker3d[], lines: FeatureCollection): Frame3d {
-  let extent = [...lines.features.map((feature) => geometryExtent(feature.geometry))].reduce(extend, EMPTY);
+  let extent = [...lines.features.map((feature) => geometryExtent(feature.geometry))].reduce(extend, EMPTY_EXTENT);
   markers.forEach(({ lonLat: [x, y] }) => (extent = extend(extent, [x, y, x, y])));
   if (!isFiniteExtent(extent)) return viewFrame();
   // a single point: about 2 km around it
@@ -5411,7 +4634,7 @@ function openPanorama() {
 function showFromPanorama(lonLat: [number, number]) {
   shownPeak = lonLat;
   // the position followed would move the map back to it
-  if (followingPosition.value === 'centred') followingPosition.value = 'moved';
+  position.release();
   closePanorama();
   centreOnPeak(lonLat);
 }
@@ -5520,13 +4743,12 @@ const cameraWaypoints = computed<CameraWaypoint[]>(() => {
 });
 
 function openCamera() {
-  if (!lastPosition) return;
+  const from = position.position();
+  if (!from) return;
   // in the tap: iOS asks for the sensors there only (allowed already when the position is followed with its compass)
-  (
-    globalThis as { DeviceOrientationEvent?: { requestPermission?: () => Promise<string> } }
-  ).DeviceOrientationEvent?.requestPermission?.().catch(() => undefined);
+  requestOrientation();
   shownPeak = null;
-  cameraPosition.value = [lastPosition.longitude, lastPosition.latitude];
+  cameraPosition.value = from;
   enterPanoramaScreen();
 }
 
@@ -5540,7 +4762,7 @@ function closeCamera() {
 // centred on it, now and after the changes of size that follow (shownPeak), and no longer following the position
 function showFromCamera(lonLat: [number, number]) {
   shownPeak = lonLat;
-  if (followingPosition.value === 'centred') followingPosition.value = 'moved';
+  position.release();
   closeCamera();
   centreOnPeak(lonLat);
 }
@@ -5593,7 +4815,7 @@ async function startFlyover() {
   flyoverLoading.value = true;
   showLayerSwitcher.value = false;
   // the flyover moves the camera itself: the position no longer followed (its button, hidden then, to follow it again)
-  stopFollowingPosition();
+  position.stop();
   // nor the outings and routes overlays, the filter outline and the cursor of the elevation profile (a cursor still
   // waiting for the terrain dropped), over the track as it is played
   DENSITY_TYPES.forEach((type) => {
@@ -5739,7 +4961,7 @@ watch(
   ],
   () => {
     showLayers();
-    loadProtectionAreas();
+    protectionAreas.load();
   }
 );
 watch([is3d, base3d, flyover, shownBase, online], () => showVectorMap());
@@ -6052,7 +5274,7 @@ onMounted(() => {
       container: mapElementEl.value!,
       // at most 2 device pixels per CSS pixel: the 3x screens of phones would ask 2.25 times the tiles and fill rate
       pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
-      style: style(),
+      style: mapStyle(backgroundColor.value),
       minZoom: -1,
       maxZoom: MAX_ZOOM,
       // the markers are shown at once, as the rest
@@ -6087,7 +5309,7 @@ onMounted(() => {
     showLayers();
     drawUserTracks();
     updateEditor();
-    loadProtectionAreas();
+    protectionAreas.load();
     // the overlays asked for by the URL
     updateDensityOverlays();
     updateWaypointsOverlay();
@@ -6110,7 +5332,7 @@ onMounted(() => {
     }
     updateEditMapLink();
     emitMoveEvent();
-    loadProtectionAreas();
+    protectionAreas.load();
   });
   created.on('mousemove', dispatchHover);
   created.on('mouseout', onPointerOut);
@@ -6132,12 +5354,10 @@ onMounted(() => {
       fitOnFirstDocuments = false;
       automaticBbox = false;
       if (!filterDocumentsWithMap.value && filterControlShown.value) mapMovedAway.value = true;
-      if (followingPosition.value === 'centred') followingPosition.value = 'moved';
       userMoved = true;
     }
   });
-  created.on('zoom', sizePositionAccuracy);
-  created.on('move', () => followingPosition.value === 'moved' && drawPositionLine());
+  position.attach(created);
   created.on('click', onMapClick);
   // the pointer did not move at all (also fired by Escape during a drag, which cancels it)
   created.on('boxzoomcancel', ({ originalEvent }) => {
@@ -6176,7 +5396,6 @@ onMounted(() => {
   // the flyover has its own camera
   stopTrackpadRotation = trackpadRotation(created, () => canRotate() && !flyover.value);
   bus.on('elevation_profile', onElevationProfile);
-  if (props.followPosition && props.showCenterOnGeolocation) void watchPositionPermission();
   resizeObserver.observe(rootElementEl.value!);
 });
 
@@ -6203,8 +5422,7 @@ onBeforeUnmount(() => {
   stopTrackpadRotation?.();
   stopTrackpadRotation = null;
   bus.off('elevation_profile', onElevationProfile);
-  removeTrackTimes();
-  stopFollowingPosition();
+  trackTimes.remove();
   flightLayers?.remove();
   flightLayers = null;
   editor?.destroy();
@@ -6327,20 +5545,6 @@ defineExpose({
   fill: var(--ol-subtle-foreground-color);
 }
 
-/* following the position: a white border, dashed once the map was moved by hand; no focus outline after a tap, which
-   would thicken it (the keyboard keeps it) */
-.ol-control-center-on-geolocation button:is(.c2c-map-position-centred, .c2c-map-position-waiting) {
-  border: 2px solid white;
-}
-
-.ol-control-center-on-geolocation button.c2c-map-position-moved {
-  border: 2px dashed white;
-}
-
-.ol-control-center-on-geolocation button:focus:not(:focus-visible) {
-  outline: none;
-}
-
 /* the position, and the camera view under it */
 .c2c-map-locate,
 .c2c-map-camera {
@@ -6350,118 +5554,6 @@ defineExpose({
   > .ol-control {
     position: relative;
   }
-}
-
-/* above the map, under the buttons; it catches no pointer */
-.c2c-map-position-line {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  z-index: 1;
-
-  line {
-    stroke: rgba(0, 60, 136, 0.8);
-    stroke-width: 1.5px;
-    stroke-dasharray: 4 3;
-  }
-
-  circle {
-    fill: rgba(0, 60, 136, 0.8);
-  }
-}
-
-/* written like the scale, a white halo around it */
-.c2c-map-position-distance {
-  position: absolute;
-  z-index: 1;
-  color: #333333;
-  font-family: 'Helvetica Neue', Arial, Helvetica, sans-serif;
-  font-size: 10px;
-  line-height: 1.3;
-  white-space: nowrap;
-  text-shadow:
-    0 0 2px white,
-    0 0 2px white,
-    0 0 3px white;
-  pointer-events: none;
-}
-
-/* the location refused: the icon crossed out */
-.ol-control-center-on-geolocation button.c2c-map-position-blocked {
-  position: relative;
-
-  &::after {
-    content: '';
-    position: absolute;
-    top: 50%;
-    left: 15%;
-    width: 70%;
-    height: 2px;
-    background: white;
-    box-shadow: 0 0 0 1px rgba(0, 60, 136, 0.9);
-    transform: rotate(-45deg);
-  }
-}
-
-.ol-control-center-on-geolocation button.c2c-map-position-waiting svg {
-  animation: c2c-map-position-blink 1s ease-in-out infinite alternate;
-}
-
-@keyframes c2c-map-position-blink {
-  to {
-    opacity: 0.3;
-  }
-}
-
-/* waiting for the position, without blinking for a user who asked for less motion */
-@media (prefers-reduced-motion: reduce) {
-  .ol-control-center-on-geolocation button.c2c-map-position-waiting svg {
-    animation: none;
-    opacity: 0.5;
-  }
-}
-
-/* the markers are outside the template: not scoped */
-:global(.c2c-map-position) {
-  display: grid;
-  place-items: center;
-  pointer-events: none;
-}
-
-:global(.c2c-map-position > *) {
-  grid-area: 1 / 1;
-  border-radius: 50%;
-}
-
-:global(.c2c-map-position-accuracy) {
-  background: rgba(0, 60, 136, 0.15);
-  border: 1px solid rgba(0, 60, 136, 0.4);
-}
-
-:global(.c2c-map-position-heading) {
-  display: none;
-  overflow: visible;
-  fill: rgba(0, 60, 136, 0.6);
-  stroke: white;
-  stroke-width: 1px;
-  stroke-linejoin: round;
-  filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.5));
-}
-
-:global(.c2c-map-position.with-heading .c2c-map-position-heading) {
-  display: block;
-}
-
-:global(.c2c-map-position-dot) {
-  width: 16px;
-  height: 16px;
-  /* the blue of the map buttons */
-  background: rgba(0, 60, 136, 0.6);
-  border: 1.5px solid white;
-  box-shadow: 0 0 3px rgba(0, 0, 0, 0.5);
 }
 
 /* the layer panel (layerPanelForm): sections of tiles wrapped in rows, as wide as --layer-columns tiles at most, as
@@ -7224,82 +6316,6 @@ button.ol-control-layer-switcher-close {
   &.c2c-map-label-large {
     font-size: 17px;
   }
-}
-
-/* the times of the track of an outing at its main points (track-times.ts): its times in black on a white halo, as the
-   names of the documents, over a dot on the point; a callout over them on hover, or after a click (is-open). Hidden on
-   a small map, where they would cover the track. HTML markers created outside the template: :deep */
-:deep(.track-time) {
-  display: none;
-  /* over the markers of the waypoints, the pins of the 3D view: a summit or a car park is often at the same place */
-  z-index: 1;
-  flex-direction: column;
-  align-items: center;
-  cursor: pointer;
-
-  .track-time-label {
-    white-space: nowrap;
-    color: black;
-    font-size: 12px;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    line-height: 1.2;
-    text-shadow:
-      -1.5px -1.5px 0 white,
-      0 -1.5px 0 white,
-      1.5px -1.5px 0 white,
-      1.5px 0 0 white,
-      1.5px 1.5px 0 white,
-      0 1.5px 0 white,
-      -1.5px 1.5px 0 white,
-      -1.5px 0 0 white;
-  }
-
-  .track-time-dot {
-    width: 8px;
-    height: 8px;
-    margin-top: 1px;
-    border: 1.5px solid #404040;
-    border-radius: 50%;
-    background: white;
-  }
-
-  .track-time-callout {
-    display: none;
-    position: absolute;
-    bottom: calc(100% + 6px);
-    white-space: nowrap;
-    pointer-events: auto;
-    cursor: auto;
-
-    &::after {
-      content: '';
-      position: absolute;
-      left: 50%;
-      bottom: -5px;
-      margin-left: -5px;
-      border: 5px solid transparent;
-      border-bottom: 0;
-      border-top-color: var(--app-surface, white);
-    }
-  }
-
-  &:hover,
-  &.is-open {
-    z-index: 2;
-
-    .track-time-callout {
-      display: block;
-    }
-
-    .track-time-dot {
-      border-color: red;
-    }
-  }
-}
-
-.c2c-map--track-times :deep(.track-time) {
-  display: flex;
 }
 
 /* the document markers of the 3D view (map-3d-markers.ts): the look of the 2D ones, a translucent disc of their colour

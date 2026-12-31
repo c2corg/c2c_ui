@@ -1,0 +1,75 @@
+/* the times of the track of an outing at its main points (track-times.ts): its times in black on a white halo, as the
+   names of the documents, over a dot on the point; a callout over them on hover, or after a click (is-open). Hidden on
+   a small map, where they would cover the track. HTML markers, created outside the templates */
+.c2c-map .track-time {
+  display: none;
+  /* over the markers of the waypoints, the pins of the 3D view: a summit or a car park is often at the same place */
+  z-index: 1;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+
+  .track-time-label {
+    white-space: nowrap;
+    color: black;
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+    text-shadow:
+      -1.5px -1.5px 0 white,
+      0 -1.5px 0 white,
+      1.5px -1.5px 0 white,
+      1.5px 0 0 white,
+      1.5px 1.5px 0 white,
+      0 1.5px 0 white,
+      -1.5px 1.5px 0 white,
+      -1.5px 0 0 white;
+  }
+
+  .track-time-dot {
+    width: 8px;
+    height: 8px;
+    margin-top: 1px;
+    border: 1.5px solid #404040;
+    border-radius: 50%;
+    background: white;
+  }
+
+  .track-time-callout {
+    display: none;
+    position: absolute;
+    bottom: calc(100% + 6px);
+    white-space: nowrap;
+    pointer-events: auto;
+    cursor: auto;
+
+    &::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      bottom: -5px;
+      margin-left: -5px;
+      border: 5px solid transparent;
+      border-bottom: 0;
+      border-top-color: var(--app-surface, white);
+    }
+  }
+
+  &:hover,
+  &.is-open {
+    z-index: 2;
+
+    .track-time-callout {
+      display: block;
+    }
+
+    .track-time-dot {
+      border-color: red;
+    }
+  }
+}
+
+.c2c-map.c2c-map--track-times .track-time {
+  display: flex;
+}
