@@ -1,6 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { register } from 'swiper/element';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, effectScope, ref } from 'vue';
 import { createRouter, createWebHistory } from 'vue-router';
 
@@ -159,30 +159,115 @@ describe('ImageViewer', () => {
     wrapper.unmount();
   });
 
-  it('closes on mouse wheel', async () => {
-    const { wrapper } = await showViewer();
-    expect(wrapper.find('.image-viewer').exists()).toBe(true);
+  describe('wheel', () => {
+    let now = 0;
+    beforeEach(() => {
+      vi.spyOn(performance, 'now').mockImplementation(() => now);
+    });
+    afterEach(() => vi.restoreAllMocks());
 
-    const back = popstate();
-    window.dispatchEvent(new WheelEvent('wheel'));
-    await back;
-    await flushPromises();
+    // a wheel event, so long after the previous one
+    const wheel = async (init: WheelEventInit, pause = 500) => {
+      now += pause;
+      const event = new WheelEvent('wheel', { cancelable: true, ...init });
+      window.dispatchEvent(event);
+      await flushPromises();
+      return event;
+    };
 
-    expect(wrapper.find('.image-viewer').exists()).toBe(false);
-    wrapper.unmount();
-  });
+    const title = (wrapper: Awaited<ReturnType<typeof showViewer>>['wrapper']) =>
+      wrapper.find('.image-viewer-title').text();
 
-  it('stays open on a trackpad pinch', async () => {
-    const { wrapper } = await showViewer();
+    it.each([
+      ['down', { deltaY: 100 }, { deltaY: -100 }],
+      ['sideways', { deltaX: 100 }, { deltaX: -100 }],
+      ['with shift', { deltaY: 100, shiftKey: true }, { deltaY: -100, shiftKey: true }],
+    ])('turns the images on a scroll %s, and stays open', async (_name, forward, backward) => {
+      const { wrapper } = await showViewer();
 
-    const event = new WheelEvent('wheel', { ctrlKey: true, deltaY: -1, cancelable: true });
-    window.dispatchEvent(event);
-    await flushPromises();
+      const event = await wheel(backward);
+      expect(title(wrapper)).toBe('image 1');
+      // the page behind the viewer does not scroll
+      expect(event.defaultPrevented).toBe(true);
 
-    expect(wrapper.find('.image-viewer').exists()).toBe(true);
-    // the browser does not zoom the page behind the viewer
-    expect(event.defaultPrevented).toBe(true);
-    wrapper.unmount();
+      await wheel(forward);
+      expect(title(wrapper)).toBe('image 2');
+      wrapper.unmount();
+    });
+
+    it('turns one image for a whole gesture, its inertia included', async () => {
+      const { wrapper } = await showViewer({ shown: image(1) });
+      (wrapper.vm as unknown as ImageViewerApi).push(image(3));
+      await flushPromises();
+      const swiperElement = wrapper.find('swiper-container').element as SwiperElement;
+      const slideNext = vi.spyOn(swiperElement.swiper as unknown as { slideNext(): void }, 'slideNext');
+
+      for (let i = 0; i < 20; i++) {
+        await wheel({ deltaY: 30 }, i ? 16 : 500);
+      }
+      expect(slideNext).toHaveBeenCalledTimes(1);
+
+      await wheel({ deltaY: 30 });
+      expect(slideNext).toHaveBeenCalledTimes(2);
+      wrapper.unmount();
+    });
+
+    // jsdom has no layout: an image of 800 x 600 in a slide of 1000 x 800, clipped from a zoom of 1.34
+    const layOut = (wrapper: Awaited<ReturnType<typeof showViewer>>['wrapper']) => {
+      const slide = (
+        wrapper.find('swiper-container').element as SwiperElement & { swiper: { slidesEl: Element } }
+      ).swiper.slidesEl.querySelector('.swiper-slide-active')!;
+      const size = (element: Element, width: number, height: number) =>
+        Object.defineProperties(element, {
+          offsetWidth: { configurable: true, value: width },
+          offsetHeight: { configurable: true, value: height },
+        });
+      size(slide, 1000, 800);
+      size(slide.querySelector('img')!, 800, 600);
+      return slide.querySelector<HTMLElement>('.swiper-zoom-container')!;
+    };
+
+    it('moves a clipped image instead, up to its edges', async () => {
+      const { wrapper, swiperElement } = await showViewer();
+      const container = layOut(wrapper);
+      swiperElement.swiper.zoom.scale = 2;
+
+      await wheel({ deltaX: 50, deltaY: 80 });
+      expect(container.style.transform).toBe('translate3d(-50px, -80px, 0px)');
+      expect(title(wrapper)).toBe('image 2');
+
+      // no further than the edges, and no other image from there
+      await wheel({ deltaX: -5000, deltaY: -5000 });
+      await wheel({ deltaX: -5000 });
+      expect(container.style.transform).toBe('translate3d(300px, 200px, 0px)');
+      expect(title(wrapper)).toBe('image 2');
+      wrapper.unmount();
+    });
+
+    it('turns a zoomed image that is not clipped', async () => {
+      const { wrapper, swiperElement } = await showViewer();
+      layOut(wrapper);
+      swiperElement.swiper.zoom.scale = 1.2;
+
+      await wheel({ deltaY: -100 });
+
+      expect(title(wrapper)).toBe('image 1');
+      wrapper.unmount();
+    });
+
+    it('zooms about the centre of the view on a trackpad pinch, and stays open', async () => {
+      const { wrapper, swiperElement } = await showViewer();
+      const container = layOut(wrapper);
+
+      const event = await wheel({ ctrlKey: true, deltaY: -50 });
+
+      expect(wrapper.find('.image-viewer').exists()).toBe(true);
+      expect(swiperElement.swiper.zoom.scale).toBeCloseTo(Math.exp(0.5));
+      expect(container.style.transform).toBe('translate3d(0px, 0px, 0px)');
+      // the browser does not zoom the page behind the viewer
+      expect(event.defaultPrevented).toBe(true);
+      wrapper.unmount();
+    });
   });
 
   it('closes on a vertical swipe', async () => {

@@ -1,5 +1,12 @@
 <template>
-  <swiper-container slides-per-view="auto" space-between="15" class="swiper">
+  <swiper-container
+    slides-per-view="auto"
+    space-between="15"
+    class="swiper"
+    @wheel="onWheel"
+    @swiperupdate="keepWheelPosition"
+    @swipertouchstart="wheelPosition = null"
+  >
     <swiper-slide
       v-for="(image, index) of images"
       :key="image.document_id"
@@ -19,10 +26,12 @@
 </template>
 
 <script setup lang="ts">
+import type Swiper from 'swiper';
 import { watch, type PropType } from 'vue';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
 import '@/js/swiper-element';
+import { wheelPixels } from '@/js/wheel';
 
 type GalleryImage = {
   document_id: number;
@@ -56,6 +65,45 @@ const props = defineProps({
 });
 
 const { $imageViewer } = useGlobalProperties();
+
+type SwiperContainer = HTMLElement & { swiper?: Swiper };
+
+// where the wheel left the list, between two slides, until a drag takes it over
+let wheelPosition: number | null = null;
+
+function moveList(swiper: Swiper, position: number) {
+  swiper.setTransition(0);
+  swiper.setTranslate(Math.min(Math.max(position, swiper.maxTranslate()), swiper.minTranslate()));
+  swiper.updateActiveIndex();
+  swiper.updateSlidesClasses();
+}
+
+// Swiper updates when a lazy image loads, and then moves the list back to the start of a slide
+function keepWheelPosition(event: Event) {
+  const { swiper } = event.currentTarget as SwiperContainer;
+  if (swiper && wheelPosition !== null) {
+    moveList(swiper, wheelPosition);
+  }
+}
+
+// a horizontal scroll (trackpad, tilt wheel, shift + wheel) moves the list, which Swiper only does on a drag. The
+// vertical one stays the page's, and so does the horizontal one when the list can't move further that way
+function onWheel(event: WheelEvent) {
+  const { swiper } = event.currentTarget as SwiperContainer;
+  const { x, y } = wheelPixels(event);
+  if (!swiper || event.ctrlKey || Math.abs(x) <= Math.abs(y)) {
+    return;
+  }
+  // the translations go from 0 (the start) down to a negative one (the end)
+  const from = swiper.getTranslate();
+  const to = Math.min(Math.max(from - x, swiper.maxTranslate()), swiper.minTranslate());
+  if (swiper.isLocked || to === from) {
+    return;
+  }
+  event.preventDefault();
+  wheelPosition = to;
+  moveList(swiper, to);
+}
 
 // deep 1: also when images are added to the array (uploads), as Vue 2 array watchers did
 watch(
