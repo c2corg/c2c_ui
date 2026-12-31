@@ -570,7 +570,8 @@ html[data-shell='mobile'] {
       color: var(--app-dark-text-strong);
     }
     /* the links to other sites (.external-link, "Go to website" of the activity trackers) stay links: blue */
-    .card div,
+    /* not the stacks of icons (delete and rotate buttons of a card): they have their own color, to keep it */
+    .card div:not(:where(.fa-layers)),
     .card p,
     .card span,
     .card
