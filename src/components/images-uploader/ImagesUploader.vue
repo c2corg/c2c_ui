@@ -348,9 +348,10 @@ function onChoose(image: UploadedImage, choice: 'retitle' | 'add' | null) {
   }
 }
 
-function onUploadProgress(event: { loaded: number; total: number }, image: UploadedImage) {
+function onUploadProgress(event: { loaded: number; total?: number }, image: UploadedImage) {
   image.status = 'SAVING';
-  if (event.total !== 0) {
+  // unknown (undefined) or 0: the last percentage stays, rather than a NaN that would spoil the one of the batch
+  if (event.total) {
     image.percentCompleted = Math.floor((event.loaded * 100) / event.total);
   }
 }
@@ -389,7 +390,7 @@ function startUpload(image: UploadedImage, angle = image.angle) {
     },
     (event) => {
       if (isLast()) {
-        onUploadProgress(event as { loaded: number; total: number }, image);
+        onUploadProgress(event as { loaded: number; total?: number }, image);
       }
     },
     (document) => {

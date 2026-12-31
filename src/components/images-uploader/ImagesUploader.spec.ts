@@ -182,6 +182,17 @@ describe('ImagesUploader', () => {
     expect(line().exists()).toBe(false);
   });
 
+  it('keeps the progress of the batch when the size of an upload is unknown', async () => {
+    const { wrapper, uploader } = await mountUploader();
+    uploader.onFilesChange({ target: { files: [file('a.jpg'), file('b.jpg')], value: 'x' } });
+    upload.mock.calls[0][4]({ filename: 'a.jpg' });
+    upload.mock.calls[1][3]({ loaded: 50, total: 100 });
+    upload.mock.calls[1][3]({ loaded: 70, total: undefined });
+    await nextTick();
+
+    expect(wrapper.find('progress.upload-progress').attributes('value')).toBe('75');
+  });
+
   it('counts the failed photos apart, until they are sent again or removed', async () => {
     const { wrapper, uploader } = await mountUploader();
     uploader.onFilesChange({ target: { files: [file('a.jpg'), file('b.jpg')], value: 'x' } });
