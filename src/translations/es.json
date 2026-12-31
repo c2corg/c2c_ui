@@ -152,6 +152,11 @@
       "%{n} de imágenes eliminadas con él",
       "%{n} imágenes eliminadas con él"
     ],
+    "%{n} image failed": [
+      "%{n} imagen no enviada",
+      "%{n} de imágenes no enviadas",
+      "%{n} imágenes no enviadas"
+    ],
     "%{n} image kept, linked to no document any more": [
       "%{n} imagen conservada, ya sin vincular a ningún documento",
       "%{n} de imágenes conservadas, ya sin vincular a ningún documento",
@@ -2065,6 +2070,7 @@
     "Select option": "Selecciona una opción",
     "Select the points in a rectangle": "Seleccionar los puntos en un rectángulo",
     "Send reset email": "Enviar correo de restablecimiento",
+    "Sending %{done}/%{total}": "Enviando %{done}/%{total}",
     "Sensitive area": "Zona sensible",
     "Sensitive area:": "Zona sensible:",
     "Sensitive areas": "Zonas sensibles",
@@ -2741,6 +2747,7 @@
     "Waiting": "En espera",
     "Waiting for the network?": "¿Esperando la red?",
     "Waiting for the orientation of the device": "Esperando la orientación del dispositivo",
+    "Waiting to be sent": "Pendiente de envío",
     "Want to contribute financially (hosting, developing...)? Donate!": "¿Quieres contribuir económicamente (alojamiento, desarrollo...)? ¡Dona!",
     "Want to join us? Or donate?": "¿Quieres unirte a nosotros? ¿O donar?",
     "Want to take part or get involved? Join us!": "¿Quieres participar o involucrarte? ¡Únete a nosotros!",
