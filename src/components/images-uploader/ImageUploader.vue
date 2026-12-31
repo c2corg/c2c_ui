@@ -46,7 +46,11 @@
 
     <div
       class="card-content"
-      :class="{ 'is-categories': categoriesEdition && !isFailed, 'is-same-photo': samePhoto && !isFailed }"
+      :class="{
+        'is-categories': categoriesEdition && !isFailed,
+        'is-same-photo': samePhoto && !isFailed,
+        'is-failed': isFailed,
+      }"
     >
       <!-- a photo the page already has: often sent again to give it another title -->
       <div v-if="!isFailed && samePhoto && samePhoto.choice === null" class="same-photo">
@@ -333,14 +337,13 @@ function applyRotation(angle: number) {
 }
 
 .card-content {
-  height: 115px;
   overflow-y: hidden;
   padding: 0;
 
-  /* the 17 categories need more than the height of the title and licence rows */
+  /* the title and licence rows set the height of the card: these states have their own content, never shorter */
   &.is-categories,
-  &.is-same-photo {
-    height: auto;
+  &.is-same-photo,
+  &.is-failed {
     min-height: 115px;
   }
 
@@ -408,7 +411,7 @@ function applyRotation(angle: number) {
     }
 
     label {
-      padding: 0.6rem 0.5rem;
+      padding: 0.4rem;
       display: inherit;
       cursor: pointer;
       user-select: none;
@@ -422,7 +425,13 @@ function applyRotation(angle: number) {
     }
 
     .licence-name {
-      font-size: 0.85em;
+      font-size: 0.714em; /* 10px at the normal text size */
+      color: var(--app-text-muted);
+    }
+
+    /* grey on the green of the chosen licence is hard to read */
+    .has-background-success .licence-name {
+      color: inherit;
     }
   }
 }
