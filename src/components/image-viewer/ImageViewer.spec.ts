@@ -261,6 +261,30 @@ describe('ImageViewer', () => {
       wrapper.unmount();
     });
 
+    // the gestures of a trackpad: the fingers speed up, then the momentum slows down, until the next swipe
+    const swipeThenMomentum = [3, 10, 28, 55, 70, 60, 45, 32, 23, 16, 11, 8, 6];
+
+    it.each([
+      ['swipes that start during the momentum of the previous one', Array(3).fill(swipeThenMomentum).flat(), 16, 3],
+      ['swipes that start before the momentum slowed much', [...swipeThenMomentum.slice(0, 9), 35, 55, 60], 16, 2],
+      ['notches of a mouse wheel', [100, 100, 100], 120, 3],
+      ['frames that add up two events of the momentum', [...swipeThenMomentum, 12, 4, 3, 6, 2, 2], 16, 1],
+      ['a finger that slows down and speeds up again a little', [30, 60, 45, 28, 33, 38, 30], 16, 1],
+    ])('turns as many images as there are %s', async (_name, deltas, pause, turns) => {
+      const { wrapper, swiperElement } = await showViewer();
+      // stubbed: without a layout, Swiper goes past the last image
+      const slideNext = vi
+        .spyOn(swiperElement.swiper as unknown as { slideNext(): void }, 'slideNext')
+        .mockImplementation(() => {});
+
+      for (const [i, deltaY] of deltas.entries()) {
+        await wheel({ deltaY }, i ? pause : 500);
+      }
+
+      expect(slideNext).toHaveBeenCalledTimes(turns);
+      wrapper.unmount();
+    });
+
     // jsdom has no layout: an image of 800 x 600 in a slide of 1000 x 800, clipped from a zoom of 1.34
     const layOut = (wrapper: Awaited<ReturnType<typeof showViewer>>['wrapper']) => {
       const slide = (

@@ -8,6 +8,12 @@ const MAX_ZOOM = 3;
 // a longer pause between two wheel events starts a new gesture: a trackpad goes on sending them after the fingers left
 // it (inertia), which would turn many images
 const GESTURE_PAUSE = 200;
+// the next swipe often comes before the end of the inertia: a push is a speed that rises again, this much at least
+const MIN_PUSH = 10;
+// a notch of a mouse wheel: a large movement, the same as the previous one, and not as close to it as the events of a
+// trackpad are (16 ms)
+const MIN_NOTCH = 40;
+const NOTCH_PAUSE = 40;
 // a gesture shorter than this is a shaky finger
 const MIN_SCROLL = 20;
 
@@ -63,6 +69,27 @@ function createGestures() {
   // set once the gesture has been used: the axis and the way it turned the image, none when it moved it
   let used: { axis?: 'x' | 'y'; way?: number } | null = null;
   let backwards = 0;
+  // the speed of the events: the previous one, the highest and the lowest after it of the gesture, and how many in a row
+  // went up
+  let last = 0;
+  let peak = 0;
+  let low = 0;
+  let rises = 0;
+
+  // whether this event starts another gesture, within the events of the one that turned the image
+  const startsAgain = (size: number, pause: number) => {
+    // once it slowed to half its speed, a rise is no more the fingers speeding up
+    if (low > peak / 2) {
+      peak = Math.max(peak, size);
+      low = size === peak ? size : Math.min(low, size);
+      return size >= MIN_NOTCH && size === last && pause >= NOTCH_PAUSE;
+    }
+    // twice in a row: a single jump is a frame that adds up two events
+    rises = size > last ? rises + 1 : 0;
+    low = Math.min(low, size);
+    const pushed = rises >= 2 && size >= 2 * low && size - low >= MIN_PUSH;
+    return pushed || (size >= MIN_NOTCH && size === last && pause >= NOTCH_PAUSE);
+  };
 
   const restart = () => {
     sumX = sumY = backwards = 0;
@@ -77,10 +104,13 @@ function createGestures() {
     },
     turn(x: number, y: number, canTurn: boolean) {
       const now = performance.now();
-      if (now - lastEvent > GESTURE_PAUSE) {
+      const pause = now - lastEvent;
+      const size = Math.max(Math.abs(x), Math.abs(y));
+      if (pause > GESTURE_PAUSE || (used?.axis && startsAgain(size, pause))) {
         restart();
       }
       lastEvent = now;
+      last = size;
 
       // a scroll back is a new gesture, when it is more than the jitter of a finger. On the axis that turned the
       // image: a diagonal scroll, whose other axis goes the other way, doesn't turn it back
@@ -107,6 +137,8 @@ function createGestures() {
       }
       const way = Math.sign(sum);
       used = { axis, way };
+      peak = low = size;
+      rises = 0;
       return way;
     },
   };
