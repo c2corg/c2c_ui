@@ -3,6 +3,16 @@
     <div class="card-image img-container" :style="dataUrl ? 'background-image: url(' + dataUrl + ')' : ''">
       <!-- a format the browser cannot show (HEIC in Chrome and Firefox): the server converts it -->
       <fa-icon v-if="!dataUrl && !isInitial" icon="image" size="3x" class="no-preview" />
+      <!-- not sent yet: without it, a photo waiting its turn looks like a sent one -->
+      <span
+        v-if="isInitial"
+        class="waiting-badge"
+        role="img"
+        :aria-label="$gettext('Waiting to be sent')"
+        :title="$gettext('Waiting to be sent')"
+      >
+        <fa-icon :icon="['far', 'clock']" />
+      </span>
       <div class="action-buttons">
         <delete-button @click="$emit('delete-image')" :title="$gettext('Delete image')" />
         <rotate-button
@@ -286,6 +296,19 @@ function applyRotation(angle: number) {
   left: 50%;
   transform: translate(-50%, -50%);
   color: #9a9a9a;
+}
+
+.waiting-badge {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  display: flex;
+  padding: 0.35rem;
+  border-radius: 50%;
+  font-size: 1.25rem;
+  background: var(--app-surface);
+  color: var(--c2c-text);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 40%);
 }
 
 .img-container {
