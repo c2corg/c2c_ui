@@ -86,7 +86,8 @@ anchors.lines)`) and the sheet of the map (`OverlaySheet`: the cards of the over
   `CampTopoFeatureSheet.vue`): invisible `camptopo-hit:` layers with the source and filter of the symbols and lines of
   the style, whose feature states highlight the feature under the pointer and the one of the card (those the tiles give
   an id). What has a click or the pointer first, from the top (`map-extension.ts`, lower priorities first):
-  - the editor, the icons of Yeti's overlays, the point of the forecast, the diamonds of the bulletins;
+  - the editor (every click in the form of a document; on /map and Yeti, those while drawing or with a selection, and
+    those on its positions), the icons of Yeti's overlays, the point of the forecast, the diamonds of the bulletins;
   - the points of CampTopo (51), not over a document or a track (`hasDocumentAt()`; the page's own document takes no
     click);
   - the documents (100), then the lines of CampTopo (105, not over the track of the outing of the page, a tap on which

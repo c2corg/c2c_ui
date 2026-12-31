@@ -81,6 +81,8 @@ export type TrackEditorState = {
   touch: boolean;
   /** A position follows the map panned (touch mode) */
   moving: boolean;
+  /** A click anywhere on the map is for the editor; else only one on a position or on the point (takesClick) */
+  busy: boolean;
   selection: 'vertex' | 'span' | 'point' | null;
   /** The positions selected, and their length (m) */
   selectionCount: number;
@@ -332,6 +334,7 @@ export class TrackEditor {
       rectangle: this.rectangle,
       touch: this.touch,
       moving: !!this.moving,
+      busy: this.busy,
       selection: this.selection?.kind ?? null,
       selectionCount: span ? span.end - span.start + 1 : this.selection ? 1 : 0,
       figures: span ? spanFigures(this.geometry, span) : this.linesFigures(),
@@ -351,6 +354,15 @@ export class TrackEditor {
   private get placingPoint() {
     const drawingLines = (this.drawing || this.inserting) && !!this.options.linesEditable;
     return !!this.options.pointEditable && !this.geometry.point && !(this.options.pointRequired && drawingLines);
+  }
+
+  private get busy() {
+    return this.drawing || this.inserting || this.rectangle || this.placingPoint || !!this.moving || !!this.selection;
+  }
+
+  /** Whether a click there is for the editor, asked before it handles the click */
+  takesClick(point: ScreenPoint) {
+    return this.busy || this.suppressClick || !!this.vertexAt(point) || this.pointAt(point);
   }
 
   private action(): EditAction | null {

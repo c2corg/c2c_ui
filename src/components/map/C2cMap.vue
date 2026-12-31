@@ -8,7 +8,7 @@
       'c2c-map--flyover': flyover,
       'c2c-map--sync-call': callCard,
       'c2c-map--filter-switch': filterControlShown && !filterControlTarget,
-      'c2c-map--editing': !!editorState,
+      'c2c-map--editing': editorBusy,
       'c2c-map--narrow': mapSize.width < PHONE_BREAKPOINT,
       'c2c-map--track-times': bigEnoughForTrackTimes || isFullscreen,
       [`c2c-map--cursor-${pointerCursor}`]: !!pointerCursor,
@@ -2138,7 +2138,8 @@ function onMiddleMouseDown(event: MouseEvent) {
 }
 
 function onAuxClick(event: MouseEvent) {
-  if (event.button !== 1 || is3d.value || editor || !map || !(event.target instanceof HTMLCanvasElement)) return;
+  if (event.button !== 1 || is3d.value || editorBusy.value || !map || !(event.target instanceof HTMLCanvasElement))
+    return;
   const rect = event.target.getBoundingClientRect();
   const { document } = pickAt({ x: event.clientX - rect.left, y: event.clientY - rect.top }, HIT_TOLERANCE);
   if (document && isNavigable(document as C2cDocument)) {
@@ -2317,9 +2318,9 @@ function onProtectionClick(event: MapMouseEvent) {
 // the owner of their card in the sheet
 const CAMPTOPO_CARD = Symbol('camptopo');
 
-// none while the editor of the map, or a handler of its owner (the point of the forecast), takes every click
+// none while the editor of the map, or a handler of its owner (the point of the forecast), takes the clicks
 const shownHitLayers = (target: CampTopoTarget) =>
-  map && campTopoDrawn() && !editor && !handlers.list().some((handler) => handler.takesAllClicks?.())
+  map && campTopoDrawn() && !editorBusy.value && !handlers.list().some((handler) => handler.takesAllClicks?.())
     ? campTopoHitLayerIds(target).filter((id) => map!.getLayer(id))
     : [];
 
@@ -2545,8 +2546,10 @@ function notifyLoaded(created: MapLibreMap) {
 // The clicks and hovers go through the handlers of the map, in the order of their priority (map-extension.ts): the first
 // that returns true has the event. The map's own, then those its owner adds (addPointerHandler)
 const handlers = pointerHandlers();
-// the editor has the clicks
-handlers.add({ priority: POINTER_PRIORITY.editor, onClick: () => !!editor });
+// the clicks that the editor takes. Asked when the click comes (onMapClick): it changes the state of the editor, before
+// a tap is told from a double tap
+let clickOfEditor = false;
+handlers.add({ priority: POINTER_PRIORITY.editor, onClick: () => clickOfEditor });
 handlers.add({ priority: POINTER_PRIORITY.view3d, onClick: onClick3d });
 // after the icons of the overlays, before their regions (the bulletins)
 handlers.add({ priority: 48, onClick: onProtectionClick });
@@ -2618,6 +2621,7 @@ let tapTimeout: ReturnType<typeof setTimeout> | undefined;
 function onMapClick(event: MapMouseEvent) {
   clearTimeout(tapTimeout);
   trackTimes.closeCallouts();
+  clickOfEditor = !!editor && (editorBusy.value || editor.takesClick(event.point));
   if (isTouch(event)) {
     tapTimeout = setTimeout(() => dispatchClick(event), 250);
   } else {
@@ -2761,6 +2765,10 @@ function drawUserTracks() {
 // not reactive, as the map
 let editor: TrackEditor | null = null;
 const editorState = shallowRef<TrackEditorState | null>(null);
+// the editor takes every click of the map: always in the form of a document, whose links would leave it; where the
+// edition is a tool of the page (editClosable), only while drawing or with a selection: else the documents open
+const editorBusy = computed(() => !!editorState.value && (!props.editClosable || editorState.value.busy));
+watch(editorBusy, (busy) => busy && closeDocuments());
 // the geometry given first (for a key): the reset button goes back to it
 const initialEditGeometry = shallowRef<EditGeometry | null>(null);
 let editKey: unknown = undefined;
@@ -3130,20 +3138,19 @@ function listRecentTracks(event: MapMouseEvent, touch: boolean) {
       if (signal.aborted || !entries.length) return;
       entries.forEach((entry) => tracks.set(trackKey(entry), entry));
       const truncated = answers.filter((answer) => answer.truncated);
-      openTracks(
-        tracksIn(entries.map((entry) => ({ layer: { id: '' }, properties: { key: trackKey(entry) } }))),
-        touch,
-        {
-          truncated: truncated.length > 0,
-          // the total of the types that have more, if the API knows all of them
-          count: truncated.every((answer) => answer.count !== undefined)
-            ? {
-                count: truncated.reduce((sum, answer) => sum + (answer.count ?? 0), 0),
-                capped: truncated.some((answer) => answer.capped),
-              }
-            : null,
-        }
-      );
+      // but the document the map is about: alone there, nothing to list
+      const listed = tracksIn(entries.map((entry) => ({ layer: { id: '' }, properties: { key: trackKey(entry) } })));
+      if (!listed.length) return;
+      openTracks(listed, touch, {
+        truncated: truncated.length > 0,
+        // the total of the types that have more, if the API knows all of them
+        count: truncated.every((answer) => answer.count !== undefined)
+          ? {
+              count: truncated.reduce((sum, answer) => sum + (answer.count ?? 0), 0),
+              capped: truncated.some((answer) => answer.capped),
+            }
+          : null,
+      });
     })
     // the overlays are not critical: the click does nothing
     .catch(() => undefined);
@@ -3414,7 +3421,7 @@ function closeDocuments() {
 
 // a click on a 3D marker: what a click on its 2D one does (onClick)
 function onMarker3dClick(document: C2cDocument, key: string, event: MouseEvent, touch: boolean) {
-  if (editor) return;
+  if (editorBusy.value) return;
   // Ctrl, Cmd, Shift: another tab, as a link; an outing of another site has no sheet: its page there
   if (isOtherSite(document) || (!touch && opensInNewTab(event))) {
     closeDocuments();
@@ -4960,7 +4967,7 @@ defineExpose({
   }
 }
 
-/* while editing, a marker does not leave the page: the clicks go to the map */
+/* while the editor takes the clicks, a marker does not leave the page: they go to the map */
 .c2c-map--editing :deep(.map-3d-marker) {
   pointer-events: none;
 }

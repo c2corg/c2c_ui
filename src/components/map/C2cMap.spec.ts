@@ -1382,6 +1382,17 @@ describe('C2cMap', () => {
       wrapper.unmount();
     });
 
+    it('lists nothing when the only recent document is the one of the page', async () => {
+      mockLookups(() => Promise.resolve({ data: { documents: [recentOuting('This one')], truncated: false } }));
+      const { wrapper, map } = await showDensity({ documents: [{ ...recentOuting('This one'), geometry: null }] });
+
+      clickAt(map);
+      await flushPromises();
+
+      expect(wrapper.find('.ol-track-panel').exists()).toBe(false);
+      wrapper.unmount();
+    });
+
     it('says that there are more when the count is capped, and nothing when the API does not know', async () => {
       mockLookups((call) =>
         Promise.resolve({
@@ -5488,6 +5499,43 @@ describe('C2cMap edition of a geometry', () => {
     expect(push).not.toHaveBeenCalled();
     expect(open).not.toHaveBeenCalled();
     expect(map.queried).toEqual([]);
+    wrapper.unmount();
+  });
+
+  it('opens the documents once the drawing is over, where the edition is a tool of the page', async () => {
+    const { wrapper, map } = await mountMap({
+      documents: [route, { ...route, document_id: 2 }],
+      edit: emptyEdit,
+      editClosable: true,
+    });
+    map.rendered = [
+      { layer: { id: 'documents-icon' }, geometry: { type: 'Point' }, properties: { key: 'documents:r:1:point' } },
+    ];
+    click(map, 6.8, 45.9);
+    click(map, 6.9, 45.9);
+    await flushPromises();
+    expect(wrapper.find('.document-sheet').exists()).toBe(false);
+
+    const draw = wrapper.find('.map-edit-toolbar button[aria-label^="Draw"]');
+    await draw.trigger('click');
+    // a position of the track is still the editor's
+    click(map, 6.8, 45.9);
+    await flushPromises();
+    expect(wrapper.find('.document-sheet').exists()).toBe(false);
+    // this one unselects it
+    click(map, 6.85, 45.95);
+    await flushPromises();
+    expect(wrapper.find('.document-sheet').exists()).toBe(false);
+
+    click(map, 6.85, 45.95);
+    await flushPromises();
+    expect(wrapper.find('.document-sheet').exists()).toBe(true);
+    expect(wrapper.emitted('edit')).toHaveLength(2);
+
+    // drawing again: the sheet goes
+    await draw.trigger('click');
+    await flushPromises();
+    expect(wrapper.find('.document-sheet').exists()).toBe(false);
     wrapper.unmount();
   });
 
