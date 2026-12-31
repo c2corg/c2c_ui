@@ -2,6 +2,7 @@
 // individual tracks of the viewport are drawn. Both are fed by the /<documents>/map/{heatmap,tracks} endpoints, which
 // take the search filters of the documents listing.
 
+import type { Geometry } from 'geojson';
 import type { ExpressionSpecification, LayerSpecification } from 'maplibre-gl';
 import type * as z from 'zod/mini';
 
@@ -77,6 +78,8 @@ type RawTrack = z.input<typeof densityTrack>;
 export type DensityTrack = RawTrack & { document_id: number };
 export type PartnerTrack = RawTrack & { id: string; source: string };
 export type OverlayTrack = DensityTrack | PartnerTrack;
+// a track on the map, with its overlay and its geometry in longitude, latitude
+export type TrackEntry = { document: OverlayTrack; type: DensityType; geometry: Geometry };
 
 export const isPartnerTrack = (track: RawTrack): track is PartnerTrack =>
   track.document_id === undefined && !!track.id && !!track.source;

@@ -576,127 +576,64 @@
 
     <!-- the tracks under a click or a tap, in the sheet of the map: the most recent outings first. Under the
          airspaces when the click is on some too. Kept, hidden, behind the sheet of one of them -->
-    <component
-      :is="trackPanelAirspaces ? AirspaceInformation : DocumentSheet"
-      v-if="showDensityOverlays && trackPanelEntries.length"
-      v-show="!sheetFromChooser"
-      class="map-document-sheet ol-track-panel"
-      :class="sheetClass"
-      :style="sheetBelow ? sheetStyle : undefined"
-      v-bind="trackPanelAirspaces ? { airspaces: trackPanelAirspaces } : { title: $gettext('Tracks here') }"
-      :opening="!trackPanelReady"
-      @close="closeTrackPanel"
+    <tracks-here-sheet
+      v-if="showDensityOverlays && trackList"
+      v-show="!documentSheet"
+      :list="trackList"
+      :open-in-new-tab="openInNewTab"
+      v-bind="sheetAttrs"
+      @close="sheet.dismiss"
+      @highlight="highlightTrack"
+      @row-click="onTrackRowClick"
     >
-      <template #icon><fa-icon icon="route" /></template>
-      <!-- the airspaces may fill the sheet: the way to the tracks under them -->
-      <template v-if="trackPanelAirspaces" #before>
-        <button type="button" class="track-panel-link" @click="scrollToTracks">
-          {{ $gettext('Tracks here') }} ({{ trackPanelEntries.length }}) <fa-icon icon="chevron-down" />
-        </button>
+      <template v-if="$slots['track-actions']" #track-actions="{ entry, document }">
+        <slot name="track-actions" :document="document" :close="() => closeTrackEntry(entry)" />
       </template>
-      <h3 v-if="trackPanelAirspaces" ref="trackPanelHeading" class="track-panel-heading">
-        {{ $gettext('Tracks here') }}
-      </h3>
-      <p v-if="trackPanelTruncated" class="track-panel-truncated">
-        {{ $gettext('Only the most recent ones are listed') }}
-        <template v-if="trackPanelCount">({{ trackPanelCount.count }}{{ trackPanelCount.capped ? '+' : '' }})</template>
-      </p>
-      <ul>
-        <li
-          v-for="entry of trackPanelEntries"
-          :key="`${entry.document.type}-${overlayTrackId(entry.document)}`"
-          @mouseenter="highlightTrack(entry)"
-          @mouseleave="highlightTrack(null)"
-        >
-          <span class="track-swatch" :style="trackSwatchStyle(entry.document)" />
-          <div class="track-description">
-            <!-- an outing of a partner: its page on their site -->
-            <a
-              v-if="isPartnerTrack(entry.document) && httpUrl(entry.document.url)"
-              :href="httpUrl(entry.document.url)"
-              target="_blank"
-              rel="noopener"
-              @click="closeTrackPanel"
-              >{{ entry.document.title }}</a
-            >
-            <span v-else-if="isPartnerTrack(entry.document)">{{ entry.document.title }}</span>
-            <router-link
-              v-else
-              :to="{
-                name: $documentUtils.getDocumentType(entry.document.type),
-                params: { id: entry.document.document_id },
-              }"
-              :target="openInNewTab ? '_blank' : undefined"
-              @click.capture="onTrackRowClick($event, entry)"
-              @click="!$event.defaultPrevented && closeTrackPanel()"
-              >{{ entry.document.title }}</router-link
-            >
-            <div class="track-meta">
-              <span v-if="entry.document.date_end">
-                {{ $dateUtils.toLocalizedString(entry.document.date_end, 'll') }}
-              </span>
-              <document-rating :document="entry.document" />
-              <activities :activities="entry.document.activities" class="is-size-5" />
-              <span v-if="isPartnerTrack(entry.document)">{{ partnerCredit(entry.document) }}</span>
-            </div>
-          </div>
-          <!-- what the page offers for a route or an outing of c2c, without opening its sheet -->
-          <slot
-            v-if="!isPartnerTrack(entry.document)"
-            name="track-actions"
-            :document="entry.document"
-            :close="() => closeTrackEntry(entry)"
-          />
-        </li>
-      </ul>
-    </component>
+    </tracks-here-sheet>
 
     <!-- the document clicked or tapped: what it is, its first image, links to its page -->
     <map-document-sheet
-      v-if="sheetDocument"
-      :key="`${sheetDocument.type}-${sheetDocument.document_id}`"
-      :document="sheetDocument"
-      :class="sheetClass"
-      :style="sheetBelow ? sheetStyle : undefined"
+      v-if="documentSheet"
+      :key="`${documentSheet.document.type}-${documentSheet.document.document_id}`"
+      :document="documentSheet.document"
+      v-bind="sheetAttrs"
       :open-in-new-tab="openInNewTab"
-      :opening="!sheetReady"
-      @close="closeSheet"
-      @open="closeSheet"
+      @close="sheet.dismiss"
+      @open="sheet.dismiss"
     >
       <!-- what the page offers for a route or an outing, with its full document (its track) -->
-      <template v-if="$slots['sheet-actions'] && ['r', 'o'].includes(sheetDocument.type!)" #actions="{ document }">
+      <template
+        v-if="$slots['sheet-actions'] && ['r', 'o'].includes(documentSheet.document.type!)"
+        #actions="{ document }"
+      >
         <slot name="sheet-actions" :document="document" />
       </template>
       <!-- opened from the "Tracks here" list: the way back to it -->
-      <template v-if="sheetFromChooser" #back>
-        <button type="button" @click="backToTrackPanel">
-          <fa-icon icon="chevron-left" /> {{ $gettext('Tracks here') }} ({{ trackPanelEntries.length }})
+      <template v-if="documentSheet.behind" #back>
+        <button type="button" @click="sheet.back">
+          <fa-icon icon="chevron-left" /> {{ $gettext('Tracks here') }} ({{ documentSheet.behind.entries.length }})
         </button>
       </template>
     </map-document-sheet>
 
     <!-- the ski routes selected, in the place of the sheet of a document -->
     <winter-route-sheet
-      v-if="routeSheetShown"
+      v-if="selectedRoutes.length"
       :routes="selectedRoutes"
-      :class="sheetClass"
-      :style="sheetBelow ? sheetStyle : undefined"
-      @close="closeRouteSheet"
+      v-bind="sheetAttrs"
+      @close="sheet.dismiss"
     >
       <template v-if="$slots['route-actions']" #actions="{ routes }">
         <slot name="route-actions" :routes="routes" />
       </template>
     </winter-route-sheet>
 
-    <!-- the sensitive area clicked or tapped, in the place of the sheet of a document -->
+    <!-- the card of an overlay (a sensitive area, a station...), in the place of the sheet of a document -->
     <component
-      :is="protectionSheet.component"
-      v-if="protectionSheet"
-      v-bind="protectionSheet.props"
-      :opening="!sheetReady"
-      :class="sheetClass"
-      :style="sheetBelow ? sheetStyle : undefined"
-      @close="dismissProtectionSheet"
+      :is="sheetCard.component"
+      v-if="sheetCard"
+      v-bind="{ ...sheetCard.props, ...sheetAttrs }"
+      @close="sheet.dismiss"
     />
 
     <!-- the bulletin of a region, over the page: what is being edited or read there stays. Over the whole page, but in
@@ -740,7 +677,6 @@ import {
   computed,
   defineAsyncComponent,
   nextTick,
-  markRaw,
   onBeforeUnmount,
   onMounted,
   type PropType,
@@ -757,7 +693,6 @@ import AirspaceInformation from './AirspaceInformation.vue';
 import BiodivInformation from './BiodivInformation.vue';
 import CampTopoFeatureSheet from './CampTopoFeatureSheet.vue';
 import CampTopoTile from './CampTopoTile.vue';
-import DocumentSheet from './DocumentSheet.vue';
 import HiddenLayersTile from './HiddenLayersTile.vue';
 import LayerButton from './LayerButton.vue';
 import LayerRow from './LayerRow.vue';
@@ -766,6 +701,7 @@ import MapEditToolbar, { type MapEditAction } from './MapEditToolbar.vue';
 import MapPositionLine from './MapPositionLine.vue';
 import OverlayChip from './OverlayChip.vue';
 import SwissProtectionAreaInformation from './SwissProtectionAreaInformation.vue';
+import TracksHereSheet from './TracksHereSheet.vue';
 import WinterRouteSheet from './WinterRouteSheet.vue';
 import type { AirspaceProperties } from './airspaces';
 import { airspacesOverlay as newAirspacesOverlay } from './airspaces-overlay';
@@ -789,6 +725,7 @@ import {
   overlayTracksOf,
   snapExtent,
   sortTracks,
+  type TrackEntry,
 } from './density-overlays';
 import { requestOrientation, useFollowPosition } from './follow-position';
 import {
@@ -849,7 +786,6 @@ import {
   type MapLoaded,
   type MapPointerHandler,
   type OverlaySheet,
-  type SheetOwner,
   NAMES_CEILING,
   NAMES_FLOOR,
   OVER_NAMES,
@@ -879,6 +815,7 @@ import {
   swissProtectionLayers,
   worldLayer,
 } from './map-layers';
+import { type TrackList, useMapSheet } from './map-sheet';
 import {
   SLOPE_LEGEND_LABELS,
   SLOPE_LEGEND_TICKS,
@@ -916,8 +853,7 @@ import type { Waypoint as CameraWaypoint } from './panorama-peaks';
 import { useProtectionAreas } from './protection-areas';
 import { documentPoints, documentTrack, meetingPoint, type CrossedArea } from './protection-crossing';
 import { scrollPassthrough } from './scroll-passthrough';
-import { dockedSheetHeight, sheetPlacement } from './sheet-placement';
-import { barHeight, followSheet, revealMap } from './sheet-scroll';
+import { revealMap } from './sheet-scroll';
 import { TrackEditor, type TrackEditorState } from './track-editor';
 import { useTrackTimeMarkers } from './track-time-markers';
 import { trackpadRotation } from './trackpad-rotation';
@@ -934,7 +870,6 @@ import {
 
 import ModalCard from '@/components/generics/modals/ModalCard.vue';
 import type { OverlayHost, YetiOverlay } from '@/components/yeti/maplibre/overlay';
-import { useYetixStore } from '@/components/yeti/yetix';
 import type { SelectedBulletin } from '@/components/yeti/yetix-types';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
@@ -969,15 +904,14 @@ import {
 import type { EditGeometry } from '@/js/geo/track-edit/track-ops';
 import { canHover } from '@/js/link-preview-loader';
 import { opensInNewTab } from '@/js/new-tab';
-import { httpUrl, isOtherSite, sourceColor } from '@/js/partner-sources';
-import { prefersReducedMotion } from '@/js/reduced-motion';
+import { httpUrl, isOtherSite } from '@/js/partner-sources';
 import { replaceRoute } from '@/js/replace-route';
 import { notify, toast } from '@/js/toast';
 import { tracksOverlayEnabled } from '@/js/tracks-overlay';
 import { documentLocation, type C2cDocument } from '@/js/vue-plugins/document-utils';
 import { useAppSettingsStore } from '@/stores/app-settings';
 import { useOfflineStore } from '@/stores/offline';
-import { PHONE_BREAKPOINT, TABLET_BREAKPOINT } from '@/stores/screen';
+import { PHONE_BREAKPOINT } from '@/stores/screen';
 import { useSyncedPreferencesStore } from '@/stores/synced-preferences';
 
 // the detail of an avalanche bulletin and its charts: only loaded when one is opened
@@ -1676,7 +1610,25 @@ const featuresByKey = new Map<string, DocumentFeature>();
 // the feature under the pointer (or of the list item hovered), and the stop highlighted by the page
 const hoveredKey = ref<string | null>(null);
 // the feature whose sheet is open (a tap): highlighted until the sheet closes, whatever the hover
-const sheetKey = ref<string | null>(null);
+// --- the sheet: a document, the card of an overlay, the tracks or the ski routes under a click (map-sheet.ts) ---
+
+const sheet = useMapSheet({
+  root: () => rootElementEl.value,
+  mapSize: () => mapSize.value,
+  fullscreen: () => isFullscreen.value,
+  routesSelectable: () => props.skiRoutesSelectable,
+  routesOffered: () => props.snowOverlays,
+  onOpen: () => {
+    hideTrackTooltip();
+    hideProtectionTooltip();
+  },
+});
+const { attrs: sheetAttrs, card: sheetCard, documentSheet, trackList, routes: selectedRoutes } = sheet;
+// the feature of the document in the sheet, highlighted
+const sheetKey = computed(() => documentSheet.value?.key ?? null);
+watch(sheetKey, () => renderDocuments(), { flush: 'sync' });
+// the track highlighted from the list goes with it
+watch(trackList, (list, previous) => previous && !list && highlightTrack(null), { flush: 'sync' });
 const stopKey = ref<string | null>(null);
 let labelMarkers: Marker[] = [];
 
@@ -2289,7 +2241,7 @@ function arrangeOverNames(over: boolean) {
 }
 
 function removeVectorMap(from: MapLibreMap) {
-  if (protectionSheet.value?.owner === CAMPTOPO_CARD) closeProtectionSheet();
+  if (sheetCard.value?.owner === CAMPTOPO_CARD) sheet.close('card');
   unhoverCampTopo();
   setCampTopoState('selected', null);
   if (!vectorShown) return;
@@ -2496,7 +2448,7 @@ function onPointerMove(event: MapMouseEvent) {
   const opens = !!track || (!!key && featuresByKey.get(key)?.document !== pageDocument());
   pointerCursor.value = onOutingTrack ? 'crosshair' : opens || userTrack ? 'pointer' : null;
   // not over the panel of the tracks, which tells it all
-  if (track && !trackPanelEntries.value.length) {
+  if (track && !trackList.value) {
     trackTooltip.value = { document: track.document, others: hoveredTracks.length - 1 };
     if (trackTooltipMarker) void placeTooltip(trackTooltipMarker.setLngLat(event.lngLat).addTo(map!), event.point);
   } else {
@@ -2598,167 +2550,11 @@ function openDocument(document: C2cDocument, newTab: boolean) {
   }
 }
 
-// --- the sheet of a document clicked or tapped ---
-
-const sheetDocument = shallowRef<C2cDocument | null>(null);
-// a sensitive area clicked or tapped, in its place (openProtectionCard)
-const protectionSheet = shallowRef<{
-  component: Component;
-  props: Record<string, unknown>;
-  owner: SheetOwner;
-} | null>(null);
-// the tracks under a click or a tap, to choose from ("Tracks here")
-const trackPanelEntries = shallowRef<TrackEntry[]>([]);
-// the airspaces under the same click, in the same sheet: their card was open when the list came
-const trackPanelAirspaces = shallowRef<AirspaceProperties[] | null>(null);
-const trackPanelHeading = useTemplateRef<HTMLElement>('trackPanelHeading');
-const scrollToTracks = () =>
-  trackPanelHeading.value?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
-// a map too low for the sheet (the box of a document page): it hangs below it, over what follows (the elevation
-// profile), and the map stays in sight
-const SHEET_BELOW_MAX_HEIGHT = 450;
-const sheetBelow = computed(
-  () => !isFullscreen.value && mapSize.value.height > 0 && mapSize.value.height < SHEET_BELOW_MAX_HEIGHT
-);
-// on a page that fills the window (.fills-window, App.vue: /map, the map of a list), nothing scrolls to what is below the
-// map: the sheet is docked at the bottom of the window instead, above the tab bar of a phone
-const sheetDocked = ref(false);
-const pageFillsWindow = () =>
-  !!rootElementEl.value?.closest(
-    window.innerWidth >= TABLET_BREAKPOINT ? '.fills-window, .fills-window-from-tablet' : '.fills-window'
-  );
-const sheetClass = computed(() => ({
-  'is-below': sheetBelow.value && !sheetDocked.value,
-  'is-docked': sheetBelow.value && sheetDocked.value,
-}));
-// below the map or docked, the sheet is as wide as it needs, centred on the map as far as the window allows
-const sheetStyle = shallowRef<Record<string, string> | undefined>();
-function placeSheet() {
-  const map = rootElementEl.value;
-  const open =
-    sheetDocument.value || routeSheetShown.value || protectionSheet.value || trackPanelEntries.value.length > 0;
-  if (!map || !open || !sheetBelow.value) return;
-  // the side menu covers the page at its left: the room it leaves is where the page starts
-  const pageLeft = window.document.querySelector('.page-content')?.getBoundingClientRect().left ?? 0;
-  const mapBox = map.getBoundingClientRect();
-  const { left, width } = sheetPlacement(mapBox.left, map.clientWidth, pageLeft, window.innerWidth);
-  sheetStyle.value = { left: `${left}px`, right: 'auto', width: `${width}px`, maxWidth: 'none', margin: '0' };
-  sheetDocked.value = pageFillsWindow();
-  if (!sheetDocked.value) return;
-  const windowBottom = window.innerHeight - barHeight(map, '--c2c-bottom-bar-height');
-  sheetStyle.value.left = `${mapBox.left + left}px`;
-  sheetStyle.value['--sheet-max-height'] = `${dockedSheetHeight(
-    mapBox.bottom,
-    barHeight(map, '--c2c-navbar-height'),
-    windowBottom,
-    window.innerHeight
-  )}px`;
-}
-// the ski routes selected (the store, shared by the maps), where the map selects them and shows them
-const Yetix = useYetixStore();
-const selectedRoutes = computed(() =>
-  props.skiRoutesSelectable && props.snowOverlays && Yetix.showWinterRoute ? Yetix.winterRoutes : []
-);
-const routeSheetShown = computed(() => selectedRoutes.value.length > 0);
-watch([sheetDocument, routeSheetShown, protectionSheet, trackPanelEntries, sheetBelow, mapSize], placeSheet, {
-  flush: 'post',
-});
-// false just after a tap opened the sheet: the click that follows it would land on its links
-const sheetReady = ref(true);
-let sheetTimeout: ReturnType<typeof setTimeout> | undefined;
-let stopFollowSheet: (() => void) | undefined;
-
-// below a low map, or at the bottom of a map that goes under the window (or the tab bar of a phone), the sheet may be
-// out of sight: the page follows it as it grows. Nothing moves when it shows whole
-function followShownSheet() {
-  stopFollowSheet?.();
-  stopFollowSheet = undefined;
-  nextTick(() => {
-    const sheet = rootElementEl.value?.querySelector<HTMLElement>(
-      sheetFromChooser.value ? '.map-document-sheet:not(.ol-track-panel)' : '.map-document-sheet'
-    );
-    // docked: in the window already
-    if (sheetBelow.value && sheetDocked.value) return;
-    if (sheet && rootElementEl.value) stopFollowSheet = followSheet(sheet, rootElementEl.value);
-  });
-}
-
-function openSheet(document: C2cDocument, key: string | null, touch: boolean) {
-  // no more answer for the ski routes asked before
-  resetCount++;
-  clearRoutes();
-  showSheet(document, key, touch);
-}
-
-// the sheet of a document in the place of the one shown
-function showSheet(document: C2cDocument, key: string | null, touch: boolean) {
-  hideTrackTooltip();
-  // one sheet at a time
-  closeProtectionSheet();
-  sheetDocument.value = document;
-  sheetKey.value = key;
-  renderDocuments();
-  clearTimeout(sheetTimeout);
-  sheetReady.value = !touch;
-  if (touch) sheetTimeout = setTimeout(() => (sheetReady.value = true), 500);
-  followShownSheet();
-}
-
-function clearRoutes() {
-  if (props.skiRoutesSelectable && Yetix.winterRoutes.length) Yetix.setWinterRoutes([]);
-}
-
-// the sheet of the ski routes closed: the selection goes, and what is still asked for it
-function closeRouteSheet() {
-  resetCount++;
-  clearRoutes();
-}
-useEscapeLayer(routeSheetShown, closeRouteSheet);
-
-// a ski route selected takes the place of what else a click opened, or is still asking for
-watch(selectedRoutes, (routes) => {
-  if (!routes.length) return;
-  protectionClicks++;
-  recentRequest?.abort();
-  closeTrackPanel();
-  closeSheet();
-  closeProtectionSheet();
-});
-// after the one above, which closes the sheet of a document and stops following it
-watch(
-  routeSheetShown,
-  (shown) => {
-    if (shown) followShownSheet();
-  },
-  { flush: 'post' }
-);
-
-// Escape closes it, or goes back to the "Tracks here" list it was opened from, as a dialog (unless a menu or the layers
-// over it take the key first: escape-layer.ts); below the map, a click anywhere else in the page too (on the map, onClick
-// does)
-useEscapeLayer(
-  () => !!sheetDocument.value,
-  () => (sheetFromChooser.value ? backToTrackPanel() : closeSheet())
-);
-function onSheetOutsideClick(event: MouseEvent) {
-  const target = event.target as Node;
-  // gone from the page with its own click: a button of a sheet which opens another one. A click of the user is heard here
-  // after the page is drawn again
-  if (!sheetBelow.value || !target.isConnected || rootElementEl.value?.contains(target)) return;
-  if (sheetDocument.value) closeSheet();
-  else closeTrackPanel();
-  if (routeSheetShown.value) closeRouteSheet();
-  dismissProtectionSheet();
-}
-
-// the sheet was opened from a row of the "Tracks here" list, which waits behind it
-const sheetFromChooser = ref(false);
+// --- what a click opens ---
 
 /** The sheet of a document of the page's lists (the panel of /map): what a click on it on the map would open */
 function openDocumentSheet(document: C2cDocument | DensityTrack) {
-  closeTrackPanel();
-  sheetFromChooser.value = false;
-  openSheet(document as C2cDocument, null, false);
+  sheet.openDocument(document as C2cDocument, null, false);
 }
 
 // a row of the "Tracks here" list: the sheet, with a link back to the list. Ctrl, Cmd, Shift, middle click: its page
@@ -2766,29 +2562,7 @@ function onTrackRowClick(event: MouseEvent, entry: TrackEntry) {
   if (props.openInNewTab || opensInNewTab(event)) return;
   event.preventDefault();
   event.stopPropagation();
-  sheetFromChooser.value = true;
-  openSheet(entry.document as unknown as C2cDocument, null, false);
-}
-
-function backToTrackPanel() {
-  sheetFromChooser.value = false;
-  closeSheet();
-}
-
-function closeSheet() {
-  // the list behind the sheet goes with it
-  if (sheetFromChooser.value) {
-    sheetFromChooser.value = false;
-    closeTrackPanel();
-  }
-  stopFollowSheet?.();
-  stopFollowSheet = undefined;
-  clearTimeout(sheetTimeout);
-  sheetReady.value = true;
-  if (!sheetDocument.value) return;
-  sheetDocument.value = null;
-  sheetKey.value = null;
-  renderDocuments();
+  sheet.openDocument(entry.document as unknown as C2cDocument, null, false, trackList.value);
 }
 
 // whether a click on this document goes to its page (not a lookup in the page, a stop, the document shown)
@@ -2846,7 +2620,7 @@ function onAuxClick(event: MouseEvent) {
 function onClick3d(event: MapMouseEvent) {
   if (!is3d.value) return false;
   const target = event.originalEvent.target;
-  if (!(target instanceof Element && target.closest('.map-3d-marker'))) closeSheet();
+  if (!(target instanceof Element && target.closest('.map-3d-marker'))) sheet.close('document');
   return false;
 }
 
@@ -2875,47 +2649,26 @@ function hasDocumentAt(event: MapMouseEvent) {
 }
 
 // The card of a sensitive area is in the sheet of the documents (one sheet at a time): below a low map, from the bottom
-// of a large one, it hides neither the area nor the map, on a phone either. Closed by a click elsewhere, Escape or its
-// button. The clicks are counted: an answer of the Swiss federal map that comes after another click is not wanted. The
-// airspaces have their card there too (the `sheet` of the overlays)
-let protectionClicks = 0;
-function openProtectionCard(
-  component: Component,
-  props: Record<string, unknown>,
-  touch = false,
-  owner: SheetOwner = component
-) {
-  closeSheet();
-  // a list still looked up for the same click is not dropped: it takes the sheet when it comes
-  if (trackPanelEntries.value.length) closeTrackPanel();
-  if (routeSheetShown.value) closeRouteSheet();
-  // after a tap, the click a phone sends must not follow its links
-  sheetReady.value = !touch;
-  if (touch) sheetTimeout = setTimeout(() => (sheetReady.value = true), 500);
-  hideProtectionTooltip();
-  protectionSheet.value = { component: markRaw(component), props, owner };
-  followShownSheet();
+// of a large one, it hides neither the area nor the map, on a phone either. The airspaces have their card there too (the
+// `sheet` of the overlays)
+function openAreaCard(component: Component, data: unknown, touch = false, areas?: Feature[]) {
+  sheet.openCard({ component, props: { data }, owner: component, areas }, touch);
 }
-function closeProtectionSheet() {
-  if (!protectionSheet.value) return;
-  stopFollowSheet?.();
-  stopFollowSheet = undefined;
-  clearTimeout(sheetTimeout);
-  sheetReady.value = true;
-  protectionSheet.value = null;
-}
-// closed by the user. That of CampTopo takes with it what was asked for a ski route under the same click, any of them the
-// list of tracks still asked for
-function dismissProtectionSheet() {
-  if (protectionSheet.value) recentRequest?.abort();
-  if (protectionSheet.value?.owner === CAMPTOPO_CARD) resetCount++;
-  closeProtectionSheet();
-}
-useEscapeLayer(() => !!protectionSheet.value, dismissProtectionSheet);
-// the highlight of a feature of CampTopo goes with its card
-watch(protectionSheet, (shown) => {
-  if (shown?.owner !== CAMPTOPO_CARD && campTopoStates.selected) setCampTopoState('selected', null);
-});
+const biodivData = (feature: { properties: unknown }) =>
+  JSON.parse((feature.properties as { biodivData: string }).biodivData) as unknown;
+// the highlight of a feature of CampTopo and the outline of the areas of the page's notice go with their card
+watch(
+  sheetCard,
+  (card, previous) => {
+    if (card?.owner !== CAMPTOPO_CARD && campTopoStates.selected) setCampTopoState('selected', null);
+    if (card?.areas !== previous?.areas) {
+      (map?.getSource('protection-shown') as GeoJSONSource | undefined)?.setData(
+        card?.areas ? { type: 'FeatureCollection', features: card.areas } : EMPTY_COLLECTION
+      );
+    }
+  },
+  { flush: 'sync' }
+);
 
 function onDocumentsClick(event: MapMouseEvent) {
   // in 3D, the documents have their markers (their own clicks) and nothing of the other 2D layers is under the pointer:
@@ -2926,10 +2679,7 @@ function onDocumentsClick(event: MapMouseEvent) {
     const tolerance = isTouch(event) ? TOUCH_HIT_TOLERANCE : HIT_TOLERANCE;
     if (!tracksIn(hitsAt(event.point, tolerance, trackLayerIds)).length) return;
   }
-  const click = ++protectionClicks;
-  // a lookup of the most recent documents, still running, is for an older click
-  recentRequest?.abort();
-  closeSheet();
+  sheet.close('document', 'tracks');
   const touch = isTouch(event);
   const { clickedTracks, hit, document } = pickAt(event.point, touch ? TOUCH_HIT_TOLERANCE : HIT_TOLERANCE, [
     'protection-fill',
@@ -2937,16 +2687,14 @@ function onDocumentsClick(event: MapMouseEvent) {
   // a track of a GPS file, unless a marker is over it: the page shows it
   const userTrack = userTrackAt(event.point, touch ? TOUCH_HIT_TOLERANCE : HIT_TOLERANCE);
   if (userTrack && !(document && hit?.geometry.type === 'Point')) {
-    closeTrackPanel();
     emit('user-track-clicked', userTrack);
     return;
   }
   // several tracks under the click, or one under a finger: choose one, or see what it is
   if (clickedTracks.length > 1 || (clickedTracks.length === 1 && touch)) {
-    openTrackPanel(clickedTracks, touch);
+    openTracks(clickedTracks, touch);
     return;
   }
-  closeTrackPanel();
 
   if (document) {
     const properties = document.properties as { nonInteractive?: boolean } | undefined;
@@ -2964,31 +2712,28 @@ function onDocumentsClick(event: MapMouseEvent) {
       // an outing of another site has no sheet: its page there
       if (isOtherSite(document as C2cDocument) || (!touch && opensInNewTab(event.originalEvent as MouseEvent)))
         openDocument(document as C2cDocument, true);
-      else openSheet(document as C2cDocument, (hit?.properties?.key as string | undefined) ?? null, touch);
+      else sheet.openDocument(document as C2cDocument, (hit?.properties?.key as string | undefined) ?? null, touch);
     }
   } else if (hit?.layer.id === 'protection-fill') {
     // the areas give way to a feature of CampTopo (campTopoAt)
-    if (!campTopoAt(event)) {
-      openProtectionCard(BiodivInformation, { data: JSON.parse(hit.properties.biodivData as string) }, touch);
-    }
+    if (!campTopoAt(event)) openAreaCard(BiodivInformation, biodivData(hit), touch);
   } else if (!hit && !campTopoAt(event)) {
     // a click on the density of an overlay: the most recent documents there
     // (the identification of the protection areas goes on: they may be at the same place)
     if (showDensityOverlays.value) listRecentTracks(event, touch);
     if (!protectionAreasVisible.value) return;
-    // asked already by the handler of the protection areas, that has the answer wait for this click
-    if (earlyIdentify?.event === event) earlyIdentify.state.click = click;
-    else identifySwissProtection(event, { click });
+    // unless the handler of the protection areas asked already
+    if (identified !== event) identifySwissProtection(event);
   }
 }
 
-// the Swiss federal map is asked for the areas under a click; a click since then (the state is the click it is for) has
-// it drop the answer
-function identifySwissProtection(event: MapMouseEvent, state: { click: number }) {
+// the Swiss federal map is asked for the areas under a click; what is done since then has it drop the answer
+function identifySwissProtection(event: MapMouseEvent) {
   // the extent and the size give the scale of the click
   const extent = northUpExtent();
   if (!intersects(extent, swissExtent)) return;
   const canvas = map!.getContainer();
+  const signal = sheet.signal();
   respecterCestProtegerService
     .identify(
       fromLonLat([event.lngLat.lng, event.lngLat.lat]) as [number, number],
@@ -2998,30 +2743,25 @@ function identifySwissProtection(event: MapMouseEvent, state: { click: number })
       $language.current!
     )
     .then(({ data }) => {
-      if (data.results?.length) {
-        // if there are several results, then there must be an area and an allowed path. select area
-        // the tracks listed under the same click keep the sheet
-        if (state.click !== protectionClicks || trackPanelEntries.value.length) return;
-        openProtectionCard(
-          SwissProtectionAreaInformation,
-          {
-            data:
-              data.results.find((result: { geometry: { type: string } }) => result.geometry.type === 'MultiPolygon') ??
-              data.results[0],
-          },
-          // after a tap, the click a phone sends must not follow its links either
-          isTouch(event)
-        );
-      }
+      // the tracks listed under the same click keep the sheet
+      if (!data.results?.length || signal.aborted || trackList.value) return;
+      // if there are several results, then there must be an area and an allowed path. select area
+      openAreaCard(
+        SwissProtectionAreaInformation,
+        data.results.find((result: { geometry: { type: string } }) => result.geometry.type === 'MultiPolygon') ??
+          data.results[0],
+        // after a tap, the click a phone sends must not follow its links either
+        isTouch(event)
+      );
     });
 }
 
 // The protection areas over the avalanche bulletins (which have the click before the documents): the card of a sensitive
 // area replaces that of the region, as the answer of the Swiss federal map does when it comes. The click goes on to the
 // other handlers, but for an area of the map itself, with no document or track under the pointer
-let earlyIdentify: { event: MapMouseEvent; state: { click: number } } | null = null;
+let identified: MapMouseEvent | null = null;
 function onProtectionClick(event: MapMouseEvent) {
-  earlyIdentify = null;
+  identified = null;
   if (is3d.value || !protectionAreasVisible.value) return false;
   const touch = isTouch(event);
   const { clickedTracks, hit, document } = pickAt(event.point, touch ? TOUCH_HIT_TOLERANCE : HIT_TOLERANCE, [
@@ -3030,14 +2770,13 @@ function onProtectionClick(event: MapMouseEvent) {
   if (document || clickedTracks.length) return false;
   // a feature of CampTopo under the pointer wins over the areas, which cover large surfaces
   if (campTopoAt(event)) return false;
-  const click = ++protectionClicks;
   if (hit?.layer.id === 'protection-fill') {
-    openProtectionCard(BiodivInformation, { data: JSON.parse(hit.properties.biodivData as string) }, touch);
+    openAreaCard(BiodivInformation, biodivData(hit), touch);
     return true;
   }
   if (hit) return false;
-  earlyIdentify = { event, state: { click } };
-  identifySwissProtection(event, earlyIdentify.state);
+  identified = event;
+  identifySwissProtection(event);
   return false;
 }
 
@@ -3068,7 +2807,7 @@ function keptFromCampTopo(event: MapMouseEvent, tolerance: number, target: CampT
   // in 3D, the markers have their own clicks
   if (is3d.value && (event.originalEvent.target as Element | null)?.closest?.('.map-3d-marker')) return true;
   if (hasDocumentAt(event)) return true;
-  if (routeSheetShown.value && (event.originalEvent as MouseEvent).shiftKey) return true;
+  if (selectedRoutes.value.length && (event.originalEvent as MouseEvent).shiftKey) return true;
   const outing = target === 'lines' ? pageOuting() : undefined;
   if (!outing) return false;
   const { hit, document } = pickAt(event.point, tolerance);
@@ -3110,19 +2849,23 @@ function openCampTopoCard(event: MapMouseEvent, { hit, kind }: { hit: CampTopoHi
       ? map!.querySourceFeatures(hit.source, { sourceLayer: CAMPTOPO_LINE_NAMES, filter: ['==', ['id'], hit.id] })[0]
       : undefined;
   // only the selection of ski routes goes: a route under this click may still answer, and takes the place of the card
-  if (routeSheetShown.value) clearRoutes();
-  openProtectionCard(
-    CampTopoFeatureSheet,
+  sheet.clearRoutes();
+  sheet.openCard(
     {
-      feature: describeCampTopoFeature(hit, kind, named?.properties),
-      openInNewTab: props.openInNewTab,
-      // the waypoint of the point takes the place of the card. Not a click: a ski route still asked for under the one
-      // which opened the card comes all the same
-      onWaypointFound: (waypoint: C2cDocument) => showSheet(waypoint, null, false),
-      onOpenWaypoint: openDocumentSheet,
+      component: CampTopoFeatureSheet,
+      props: {
+        feature: describeCampTopoFeature(hit, kind, named?.properties),
+        openInNewTab: props.openInNewTab,
+        // the waypoint of the point takes the place of the card. Not a click: a ski route still asked for under the one
+        // which opened the card comes all the same
+        onWaypointFound: (waypoint: C2cDocument) => sheet.showDocument(waypoint, null, false),
+        onOpenWaypoint: openDocumentSheet,
+      },
+      owner: CAMPTOPO_CARD,
+      // closed, it takes with it what was asked for a ski route under the same click
+      dropsRoutes: true,
     },
-    isTouch(event),
-    CAMPTOPO_CARD
+    isTouch(event)
   );
   setCampTopoState('selected', campTopoStateTarget(hit));
 }
@@ -3179,16 +2922,14 @@ const campTopoHandler = (priority: number, target: CampTopoTarget): MapPointerHa
 const mapOverlays: YetiOverlay[] = [...defaultOverlays($gettext), newAirspacesOverlay()];
 onBeforeUnmount(() => mapOverlays.forEach((overlay) => overlay.remove()));
 
-// the clicks of the map, counted for the answers that come after them (MapContext)
-let resetCount = 0;
-// whether the last one was with Shift
+// whether the last click of the map was with Shift
 let shiftClick = false;
 const mapContext: MapContext = {
   snowOverlays: () => props.snowOverlays,
   // hidden while the flyover plays (the choice is kept: they are back after it)
   airspacesOverlay: () => props.airspacesOverlay && !flyover.value,
   skiRoutesSelectable: () => props.skiRoutesSelectable,
-  resetCount: () => resetCount,
+  resetCount: sheet.resetCount,
   hasDocumentAt,
 };
 
@@ -3240,34 +2981,33 @@ watch(
 );
 
 function notifyLoaded(created: MapLibreMap) {
-  const sheet: OverlaySheet = {
-    open(component, cardProps, event, { owner, underRoutes = false } = {}) {
-      const shown = protectionSheet.value;
+  const overlaySheet: OverlaySheet = {
+    open(component, cardProps, event, { owner = component, underRoutes = false } = {}) {
       // not a click, but newer data for the card shown: it keeps its place and, just after a tap, its links off
-      if (!event && shown && shown.owner === (owner ?? component)) {
-        protectionSheet.value = { component: markRaw(component), props: cardProps, owner: shown.owner };
+      if (!event && sheetCard.value?.owner === owner) {
+        sheet.updateCard(component, cardProps);
         return;
       }
-      if (routeSheetShown.value) {
+      if (selectedRoutes.value.length) {
         // the click with Shift is for the selection of the ski routes, whose sheet stays
         if (event && shiftClick) return;
         // without: only the selection goes, the answer for a route under this click is still wanted
-        if (underRoutes) clearRoutes();
+        if (underRoutes) sheet.clearRoutes();
       }
-      openProtectionCard(component, cardProps, !!event && isTouch(event), owner);
+      sheet.openCard({ component, props: cardProps, owner }, !!event && isTouch(event));
     },
     close: (owner) => {
-      if (protectionSheet.value?.owner === owner) closeProtectionSheet();
+      if (sheetCard.value?.owner === owner) sheet.close('card');
       // the airspaces are hidden: the tracks listed with them stay
-      if (owner === AirspaceInformation) trackPanelAirspaces.value = null;
+      if (owner === AirspaceInformation) sheet.removeAirspaces();
     },
-    isOpen: (owner) => protectionSheet.value?.owner === owner,
+    isOpen: (owner) => sheetCard.value?.owner === owner,
   };
-  const loaded: MapLoaded = { map: created, anchors: MAP_STYLE_ANCHORS, sheet, context: mapContext };
+  const loaded: MapLoaded = { map: created, anchors: MAP_STYLE_ANCHORS, sheet: overlaySheet, context: mapContext };
   const host: OverlayHost = {
     ...mapContext,
     addPointerHandler,
-    sheet,
+    sheet: overlaySheet,
     setAttributions,
     openBulletin: (bulletin) => (openedBulletin.value = bulletin),
   };
@@ -3300,14 +3040,12 @@ function hitsFor(handler: MapPointerHandler, event: MapMouseEvent) {
 
 function dispatchClick(event: MapMouseEvent) {
   // an answer still asked for a sensitive area, or for the tracks to list, is for an older click, whichever handler has
-  // this one
-  protectionClicks++;
-  recentRequest?.abort();
+  // this one; with Shift, the ski routes asked for are still wanted
   shiftClick = !!(event.originalEvent as MouseEvent | undefined)?.shiftKey;
-  if (!shiftClick) resetCount++;
+  sheet.newClick({ keepRoutes: shiftClick });
   // the card of a sensitive area goes with any click in the map, even one a handler before the documents takes (a
   // station, a blank click in 3D); the click on another area opens its own after
-  closeProtectionSheet();
+  sheet.close('card');
   for (const handler of handlers.list()) {
     if (handler.onClick && handler.onClick(event, hitsFor(handler, event)) === true) return;
   }
@@ -3521,8 +3259,6 @@ watch(online, (value) => value && updateWaypointsOverlay());
 
 // --- the "Tracks" and "Routes" overlays ---
 
-type TrackEntry = { document: OverlayTrack; type: DensityType; geometry: Geometry };
-
 // the overlays are on every map, except when comparing two versions of a document
 const showDensityOverlays = computed(() => tracksOverlayEnabled && !props.oldDocument && !props.newDocument);
 // off by default: they are an opt-in addition, not a change to the look of the map
@@ -3539,12 +3275,6 @@ const densityUnavailable = ref(false);
 const densityOn = computed(() => DENSITY_TYPES.some((type) => densityEnabled[type]));
 // the tracks drawn, by key, with the ones of the panel
 const tracks = new Map<string, TrackEntry>();
-// only the most recent tracks are in the list (a place too busy to draw its tracks)
-const trackPanelTruncated = ref(false);
-// how many documents there are in all, when the API knows, and whether there are even more
-const trackPanelCount = ref<{ count: number; capped: boolean } | null>(null);
-// false just after a tap opened the panel: the click that follows it would land on the panel
-const trackPanelReady = ref(true);
 // the track under the pointer, and how many others are there
 const trackTooltip = ref<{ document: OverlayTrack; others: number } | null>(null);
 let trackTooltipMarker: Marker | null = null;
@@ -3725,13 +3455,6 @@ const densityRequestIds: Record<DensityType, number> = { outing: 0, route: 0 };
 
 const densityFilters = (type: DensityType) => (type === 'outing' ? props.tracksFilters : props.routesFilters) ?? {};
 
-function trackSwatchStyle(document: OverlayTrack) {
-  const { trackColor, casingColor } = DENSITY_OVERLAYS[document.type === 'o' ? 'outing' : 'route'];
-  return isPartnerTrack(document)
-    ? { background: sourceColor(document.source), borderColor: '#ffffff' }
-    : { background: trackColor, borderColor: casingColor };
-}
-
 // the track drawn again on top, thicker
 function highlightTrack(entry: TrackEntry | null) {
   highlightedTrack = entry;
@@ -3786,8 +3509,15 @@ function setDensityOverlay(type: DensityType, enabled: boolean) {
   } else {
     cancelDensityRequest(type);
     hideDensity(type);
-    closeTrackPanel();
+    sheet.cancel();
+    dropTracks();
   }
+}
+
+// the tracks listed, and the highlight of one, go with those drawn
+function dropTracks() {
+  sheet.dropTracks();
+  highlightTrack(null);
 }
 
 function toggleDensityOverlay(type: DensityType) {
@@ -3821,7 +3551,7 @@ async function updateDensityOverlay(type: DensityType) {
       const { data } = await overlay.getTracks({ ...trackParams, pl: $language.current }, signal);
       if (!isCurrent()) return;
       if (!data.truncated) {
-        closeTrackPanel();
+        dropTracks();
         [...tracks.keys()].filter((k) => k.startsWith(`track:${type}:`)).forEach((k) => tracks.delete(k));
         const drawn = overlayTracksOf(data.documents);
         const entries = trackEntries(type, drawn);
@@ -3844,7 +3574,7 @@ async function updateDensityOverlay(type: DensityType) {
     // the size of the cells comes from the box, on the server
     const { data } = await overlay.getHeatmap(params, signal);
     if (!isCurrent()) return;
-    closeTrackPanel();
+    dropTracks();
     const maxCount = Math.max(1, ...data.buckets.map((bucket) => bucket.count));
     (map!.getSource(`heatmap-${type}`) as GeoJSONSource).setData({
       type: 'FeatureCollection',
@@ -3878,54 +3608,29 @@ function turnOffDensityOverlays() {
     cancelDensityRequest(type);
     hideDensity(type);
   }
-  closeTrackPanel();
+  dropTracks();
   if (wereOn) {
     toast({ message: $gettext('The Outings and Routes overlays are temporarily unavailable'), type: 'is-warning' });
   }
 }
 
-let trackPanelTimeout: ReturnType<typeof setTimeout> | undefined;
-let recentRequest: AbortController | undefined;
-
-function openTrackPanel(entries: TrackEntry[], touch: boolean) {
-  const card = protectionSheet.value;
-  trackPanelAirspaces.value =
-    card?.owner === AirspaceInformation ? (card.props.airspaces as AirspaceProperties[]) : null;
-  // one of them at a time, and no more answer for the ski routes asked before
-  closeRouteSheet();
-  closeSheet();
-  closeProtectionSheet();
-  trackPanelEntries.value = entries;
-  trackPanelTruncated.value = false;
-  trackPanelCount.value = null;
-  hideTrackTooltip();
-  // a touch screen sends a click after the tap, where the panel now is: it must not open the first track
-  clearTimeout(trackPanelTimeout);
-  trackPanelReady.value = !touch;
-  if (touch) trackPanelTimeout = setTimeout(() => (trackPanelReady.value = true), 500);
-  followShownSheet();
+// the tracks to choose from ("Tracks here"), under the airspaces of the same click when their card is open
+function openTracks(
+  entries: TrackEntry[],
+  touch: boolean,
+  { truncated = false, count = null }: Partial<Pick<TrackList, 'truncated' | 'count'>> = {}
+) {
+  const card = sheetCard.value;
+  const airspaces = card?.owner === AirspaceInformation ? (card.props.airspaces as AirspaceProperties[]) : null;
+  sheet.openTracks({ entries, airspaces, truncated, count }, touch);
 }
-
-function closeTrackPanel() {
-  recentRequest?.abort();
-  // the list behind a sheet is gone: the sheet has no way back to it
-  sheetFromChooser.value = false;
-  trackPanelEntries.value = [];
-  trackPanelAirspaces.value = null;
-  trackPanelTruncated.value = false;
-  trackPanelCount.value = null;
-  highlightTrack(null);
-}
-// the list behind a sheet has the key after the sheet
-useEscapeLayer(() => trackPanelEntries.value.length > 0 && !sheetFromChooser.value, closeTrackPanel);
 
 // The page is done with a track of the list, maybe after a request: the list goes, or the sheet of this track, but not
 // what was opened since
 function closeTrackEntry(entry: TrackEntry) {
-  const shown = sheetDocument.value;
-  if (shown ? shown.document_id !== entry.document.document_id : !trackPanelEntries.value.includes(entry)) return;
-  closeSheet();
-  closeTrackPanel();
+  const shown = documentSheet.value?.document;
+  if (shown ? shown.document_id !== entry.document.document_id : !trackList.value?.entries.includes(entry)) return;
+  sheet.dismiss();
 }
 
 // How far from a click, in pixels, the documents are listed when the overlay is a heatmap, and how many (the most
@@ -3958,8 +3663,7 @@ function listRecentTracks(event: MapMouseEvent, touch: boolean) {
   const ys = corners.map(([, cy]) => cy!);
   const bbox = rounded([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]).join(',');
 
-  recentRequest?.abort();
-  const { signal } = (recentRequest = new AbortController());
+  const signal = sheet.signal();
   Promise.all(
     types.map(async (type) => {
       const { data } = await DENSITY_OVERLAYS[type].getTracks(
@@ -3978,19 +3682,21 @@ function listRecentTracks(event: MapMouseEvent, touch: boolean) {
       const entries = answers.flatMap((answer) => answer.entries);
       if (signal.aborted || !entries.length) return;
       entries.forEach((entry) => tracks.set(trackKey(entry), entry));
-      openTrackPanel(
-        tracksIn(entries.map((entry) => ({ layer: { id: '' }, properties: { key: trackKey(entry) } }))),
-        touch
-      );
       const truncated = answers.filter((answer) => answer.truncated);
-      trackPanelTruncated.value = truncated.length > 0;
-      // the total of the types that have more, if the API knows all of them
-      trackPanelCount.value = truncated.every((answer) => answer.count !== undefined)
-        ? {
-            count: truncated.reduce((sum, answer) => sum + (answer.count ?? 0), 0),
-            capped: truncated.some((answer) => answer.capped),
-          }
-        : null;
+      openTracks(
+        tracksIn(entries.map((entry) => ({ layer: { id: '' }, properties: { key: trackKey(entry) } }))),
+        touch,
+        {
+          truncated: truncated.length > 0,
+          // the total of the types that have more, if the API knows all of them
+          count: truncated.every((answer) => answer.count !== undefined)
+            ? {
+                count: truncated.reduce((sum, answer) => sum + (answer.count ?? 0), 0),
+                capped: truncated.some((answer) => answer.capped),
+              }
+            : null,
+        }
+      );
     })
     // the overlays are not critical: the click does nothing
     .catch(() => undefined);
@@ -4078,14 +3784,6 @@ const protectionAreas = useProtectionAreas({
   onCrossed: (areas) => emit('protection-areas-crossed', areas),
 });
 
-// the areas drawn by showProtectionAreas go with the card they came with
-let shownAreaCard: unknown = null;
-watch(protectionSheet, (shown) => {
-  if (!shownAreaCard || shown === shownAreaCard) return;
-  shownAreaCard = null;
-  (map?.getSource('protection-shown') as GeoJSONSource | undefined)?.setData(EMPTY_COLLECTION);
-});
-
 // is a place (longitude, latitude) on the screen? The extent alone holds, on a tilted or turned map, places beside it;
 // the screen alone, the ones behind the camera
 function isInView([lon, lat]: [number, number]): boolean {
@@ -4122,12 +3820,8 @@ function showProtectionAreas(ids: number[]) {
   } else if (!isInView([lon!, lat!])) {
     map.easeTo({ center: [lon!, lat!] });
   }
-  openProtectionCard(BiodivInformation, { data: JSON.parse(areas[0]!.properties!.biodivData as string) });
-  shownAreaCard = protectionSheet.value;
-  (map.getSource('protection-shown') as GeoJSONSource | undefined)?.setData({
-    type: 'FeatureCollection',
-    features: areas,
-  });
+  sheet.cancel();
+  openAreaCard(BiodivInformation, biodivData(areas[0]!), false, areas);
 }
 
 // --- full screen ---
@@ -4284,17 +3978,21 @@ function scaleMarkers3d() {
   if (map) map.getContainer().style.setProperty('--waypoint-marker-scale', String(waypointMarkerScale(map.getZoom())));
 }
 
+// the sheet of a document or of the tracks goes, with the list still looked up
+function closeDocuments() {
+  sheet.cancel();
+  sheet.close('document', 'tracks');
+}
+
 // a click on a 3D marker: what a click on its 2D one does (onClick)
 function onMarker3dClick(document: C2cDocument, key: string, event: MouseEvent, touch: boolean) {
   if (editor) return;
-  recentRequest?.abort();
-  closeTrackPanel();
   // Ctrl, Cmd, Shift: another tab, as a link; an outing of another site has no sheet: its page there
   if (isOtherSite(document) || (!touch && opensInNewTab(event))) {
-    closeSheet();
+    closeDocuments();
     openDocument(document, true);
   } else {
-    openSheet(document, key, touch);
+    sheet.openDocument(document, key, touch);
   }
 }
 
@@ -4501,10 +4199,9 @@ function open3d() {
     orthoLayerAt((west + east) / 2, (south + north) / 2) ??
     worldLayer
   ).title;
-  closeSheet();
+  closeDocuments();
   is3d.value = true;
   setHoveredKey(null);
-  closeTrackPanel();
   hideTrackTooltip();
   hideProfileCursor();
   map.setTerrain({ source: 'terrain', exaggeration: EXAGGERATION });
@@ -4523,7 +4220,7 @@ function open3d() {
 function close3d() {
   if (!map) return;
   void stopFlyover();
-  closeSheet();
+  sheet.close('document');
   map.off('zoom', scaleMarkers3d);
   is3d.value = false;
   redraw3dPending = false;
@@ -4823,7 +4520,7 @@ async function startFlyover() {
     hideDensity(type);
   });
   clearWaypointsOverlay();
-  closeTrackPanel();
+  closeDocuments();
   showFilterOutline(null);
   cursorEvent++;
   hideProfileCursor();
@@ -5385,8 +5082,6 @@ onMounted(() => {
   updateEditMapLink();
 
   stopListenFullscreen = listenFullscreen(onFullscreenChange);
-  document.addEventListener('click', onSheetOutsideClick);
-  window.addEventListener('resize', placeSheet);
   // scrolling the page past the map does not zoom or pan it; nothing to scroll in full screen
   stopScrollPassthrough = scrollPassthrough(
     mapElementEl.value!,
@@ -5411,11 +5106,7 @@ onBeforeUnmount(() => {
   resizeObserver.disconnect();
   clearTimeout(resizeTimer);
   clearTimeout(tapTimeout);
-  stopFollowSheet?.();
   stopRevealMap?.();
-  clearTimeout(sheetTimeout);
-  document.removeEventListener('click', onSheetOutsideClick);
-  window.removeEventListener('resize', placeSheet);
   showLayerSwitcher.value = false;
   stopScrollPassthrough?.();
   stopScrollPassthrough = null;
@@ -5440,7 +5131,7 @@ defineExpose({
   showProtectionAreas,
   // the sheet of a route, an outing or a waypoint of the page's lists
   openSheet: openDocumentSheet,
-  closeSheet,
+  closeSheet: () => sheet.close('document'),
   getExtent,
   highlightStop,
   goAndZoomOnStop,
@@ -6287,7 +5978,7 @@ button.ol-control-layer-switcher-close {
   }
 }
 
-/* docked at the bottom of the window, on a page that fills it: its height (placeSheet) leaves the map in sight */
+/* docked at the bottom of the window, on a page that fills it: its height (map-sheet.ts) leaves the map in sight */
 .c2c-map > .map-document-sheet.is-docked {
   position: fixed;
   bottom: var(--c2c-bottom-bar-height);
