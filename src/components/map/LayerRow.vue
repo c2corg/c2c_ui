@@ -1,6 +1,6 @@
 <template>
-  <!-- a row of tiles of the layer panel: on a phone it scrolls sideways (MapLayerPanel.vue), an arrow on the side where there
-       is more -->
+  <!-- a row of tiles of the layer panel: on a phone it scrolls sideways (MapLayerPanel.vue), an arrow on the side where
+       there is more -->
   <div class="layer-row">
     <div ref="row" class="layer-group layer-group--row" @scroll.passive="update">
       <slot />

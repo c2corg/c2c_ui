@@ -1,7 +1,7 @@
 // The sheet of the map: what a click, or the page, shows in it, one thing at a time. A document, the card of an overlay
 // (a sensitive area, the airspaces, a station, a feature of CampTopo), the tracks under a click ("Tracks here"), or the
-// ski routes selected, which are in the Yetix store. It also drops the answers that come too late for a click, places the
-// sheet below a low map or at the bottom of a window filled by the map, and closes it: Escape, a click outside it.
+// ski routes selected, which are in the Yetix store. It also drops the answers that come too late for a click, places
+// the sheet below a low map or at the bottom of a window filled by the map, and closes it: Escape, a click outside it.
 import type { Feature } from 'geojson';
 import { type Component, computed, markRaw, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 
@@ -26,18 +26,16 @@ export type TrackList = {
   count: { count: number; capped: boolean } | null;
 };
 
-export type CardSheet = {
+type CardSheet = {
   kind: 'card';
   component: Component;
   props: Record<string, unknown>;
   owner: SheetOwner;
-  // closed by the user, it drops what is still asked for a ski route under the same click
-  dropsRoutes?: boolean;
   // the areas outlined on the map with it (showProtectionAreas)
   areas?: Feature[];
 };
 
-export type MapSheet =
+type MapSheet =
   // `key`: the feature highlighted on the map. `behind`: the list it was opened from, with a way back to it
   { kind: 'document'; document: C2cDocument; key: string | null; behind: TrackList | null } | CardSheet | TrackList;
 
@@ -190,11 +188,10 @@ export function useMapSheet(options: {
     state.value = list;
   }
 
-  // closed by the user
+  // closed by the user: what the last click still asks for, ski routes included, is no longer wanted
   function dismiss() {
-    const withRoutes = !!routes.value.length;
-    newClick({ keepRoutes: !withRoutes && !card.value?.dropsRoutes });
-    if (withRoutes) clearRoutes();
+    newClick();
+    if (routes.value.length) clearRoutes();
     close();
   }
 
@@ -211,8 +208,8 @@ export function useMapSheet(options: {
     { flush: 'post' }
   );
 
-  // Escape closes it, or goes back to the "Tracks here" list it was opened from, as a dialog (unless a menu or the layers
-  // over it take the key first: escape-layer.ts)
+  // Escape closes it, or goes back to the "Tracks here" list it was opened from, as a dialog (unless a menu or the
+  // layers over it take the key first: escape-layer.ts)
   useEscapeLayer(
     () => !!shown.value,
     () => (documentSheet.value?.behind ? back() : dismiss())
@@ -220,8 +217,8 @@ export function useMapSheet(options: {
   // below the map, a click anywhere else in the page closes it too (on the map, the clicks of the map do)
   function onOutsideClick(event: MouseEvent) {
     const target = event.target as Node;
-    // gone from the page with its own click: a button of a sheet which opens another one. A click of the user is heard here
-    // after the page is drawn again
+    // gone from the page with its own click: a button of a sheet which opens another one. A click of the user is heard
+    // here after the page is drawn again
     if (!below.value || !target.isConnected || options.root()?.contains(target)) return;
     dismiss();
   }
@@ -279,6 +276,8 @@ export function useMapSheet(options: {
     window.removeEventListener('resize', place);
     unfollow();
     clearTimeout(guard);
+    // nor what the last click still asks for
+    click.abort();
   });
 
   // what every sheet is given

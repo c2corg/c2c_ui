@@ -19,7 +19,12 @@ vi.stubGlobal(
 );
 
 // the map, or a component rendering it
-export const mountMap = async (props: Record<string, unknown> = {}, component: Component = C2cMap, path = '/') => {
+export const mountMap = async (
+  props: Record<string, unknown> = {},
+  component: Component = C2cMap,
+  path = '/',
+  stubs: Record<string, boolean> = {}
+) => {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -82,6 +87,7 @@ export const mountMap = async (props: Record<string, unknown> = {}, component: C
         // the tiles without the arrows of the row (LayerRow.spec.ts): its observer would take the place of that of the
         // map in the specs which fake ResizeObserver
         LayerRow: { template: '<div class="layer-group layer-group--row"><slot /></div>' },
+        ...stubs,
       },
       directives: { translate: {} },
     },

@@ -54,8 +54,8 @@
             <strong>{{ $gettext(line.title, 'Map layer') }}</strong>: {{ line.status }}
           </p>
         </div>
-        <!-- the sections, in the order of layerSections: those of the owner of the map (a header and a .layer-group each),
-             then the common ones -->
+        <!-- the sections, in the order of layerSections: those of the owner of the map (a header and a .layer-group
+             each), then the common ones -->
         <template v-for="section of layerPanelSections" :key="section">
           <template v-if="section === 'owner'"><slot name="layer-sections" /></template>
           <template v-else-if="section === 'basemaps'">
@@ -71,7 +71,7 @@
               </label>
             </header>
             <layer-row>
-              <template v-for="layer of shownBases">
+              <template v-for="layer of bases.shown">
                 <camp-topo-tile
                   v-if="layer.title === CAMPTOPO_TITLE"
                   :key="layer.title"
@@ -87,7 +87,7 @@
                   v-else
                   :key="layer.title"
                   :layer="layer"
-                  :selected="layer.title === (state.is3d ? state.base3d : state.shownBase)"
+                  :selected="layer.title === state.selectedBase"
                   :outside="!appliesHere(layer)"
                   :grey="state.greyShown"
                   title-context="Map layer"
@@ -95,10 +95,10 @@
                 />
               </template>
               <hidden-layers-tile
-                v-if="outsideBases.length"
-                :count="outsideBases.length"
-                :expanded="showOutsideBases"
-                @click="showOutsideBases = !showOutsideBases"
+                v-if="bases.outside.length"
+                :count="bases.outside.length"
+                :expanded="bases.expanded"
+                @click="bases.expanded = !bases.expanded"
               />
             </layer-row>
           </template>
@@ -107,7 +107,7 @@
             <header v-translate>Slopes</header>
             <layer-row>
               <layer-button
-                v-for="layer of rowSlopes"
+                v-for="layer of slopes.shown"
                 :key="layer.title"
                 :layer="layer"
                 :selected="state.slopes.includes(layer.title)"
@@ -118,10 +118,10 @@
                 @update:opacity="state.slopesOpacity = { ...state.slopesOpacity, [layer.title]: $event }"
               />
               <hidden-layers-tile
-                v-if="outsideSlopes.length"
-                :count="outsideSlopes.length"
-                :expanded="showOutsideSlopes"
-                @click="showOutsideSlopes = !showOutsideSlopes"
+                v-if="slopes.outside.length"
+                :count="slopes.outside.length"
+                :expanded="slopes.expanded"
+                @click="slopes.expanded = !slopes.expanded"
               />
             </layer-row>
           </template>
@@ -214,7 +214,7 @@
 <script setup lang="ts">
 // The layers button and its panel: the base layers, the slopes, the overlays, the terrain (useMapLayers: what one map
 // shows). Its roots are in the map, and the panel moves over the page or into it (teleports)
-import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, reactive, ref, useTemplateRef, watch } from 'vue';
 
 import CampTopoTile from './CampTopoTile.vue';
 import HiddenLayersTile from './HiddenLayersTile.vue';
@@ -257,50 +257,45 @@ const protectionAreasLayerButton = { title: 'Sensitive areas', image: 'fauna.jpg
 
 // --- the tiles ---
 
-// a national layer far from the view is greyed out in the layer switcher, still a choice (the category it sets serves the
-// next documents); the layer shown never is
+// a national layer far from the view is greyed out in the layer switcher, still a choice (the category it sets serves
+// the next documents); the layer shown never is
 function appliesHere(layer: MapLayer): boolean {
   const place = state.is3d ? state.viewCenter : state.viewExtent;
   return !place || layerCovers(layer, place);
 }
 
-// the layers with no tiles where the map is leave their row for one tile (HiddenLayersTile), the one shown excepted
-const showOutsideBases = ref(false);
-const showOutsideSlopes = ref(false);
-const outsideBases = computed(() =>
-  state.rowBases.filter((layer) => {
-    const selected =
-      layer.title === CAMPTOPO_TITLE
-        ? state.campTopoSelected
-        : layer.title === (state.is3d ? state.base3d : state.shownBase);
-    return !selected && !appliesHere(layer);
-  })
+// a row of tiles: the layers with no tiles where the map is leave it for one tile (HiddenLayersTile), which brings them
+// back, those chosen excepted
+function tiles(layers: () => MapLayer[], isSelected: (layer: MapLayer) => boolean) {
+  const expanded = ref(false);
+  const outside = computed(() => layers().filter((layer) => !isSelected(layer) && !appliesHere(layer)));
+  const shown = computed(() =>
+    expanded.value ? layers() : layers().filter((layer) => !outside.value.includes(layer))
+  );
+  return reactive({ expanded, outside, shown });
+}
+const bases = tiles(
+  () => state.rowBases,
+  (layer) => layer.title === state.selectedBase
 );
-const shownBases = computed(() =>
-  showOutsideBases.value ? state.rowBases : state.rowBases.filter((layer) => !outsideBases.value.includes(layer))
-);
-const outsideSlopes = computed(() =>
-  state.offeredSlopes.filter((layer) => !state.slopes.includes(layer.title) && !appliesHere(layer))
-);
-const rowSlopes = computed(() =>
-  showOutsideSlopes.value
-    ? state.offeredSlopes
-    : state.offeredSlopes.filter((layer) => !outsideSlopes.value.includes(layer))
+const slopes = tiles(
+  () => state.offeredSlopes,
+  (layer) => state.slopes.includes(layer.title)
 );
 
 // --- the panel ---
 
-// the form of the panel, from the size of the map: a drawer in a big map, on its left or at its bottom, the layers chosen
-// seen on it; over the page for a small one (a document page), a dialog on the right of the map, the whole screen on a
-// phone (c2corg/c2c_ui#5429)
+// the form of the panel, from the size of the map: a drawer in a big map, on its left or at its bottom, the layers
+// chosen seen on it; over the page for a small one (a document page), a dialog on the right of the map, the whole
+// screen on a phone (c2corg/c2c_ui#5429)
 const layerPanelForm = computed(() => {
   const { width, height } = props.mapSize;
   if (Math.min(width, height) >= 300) return width >= height ? 'drawer-left' : 'drawer-bottom';
   return window.innerWidth < PHONE_BREAKPOINT || window.innerHeight < 500 ? 'fullscreen' : 'modal';
 });
 const layerPanelInMap = computed(() => layerPanelForm.value.startsWith('drawer'));
-// the panel in the page of the owner, outside the full screen: the fullscreen element is the map, so there the panel and
-// its button are those of the map, and the embedded one comes back after
+// the panel in the page of the owner, outside the full screen: the fullscreen element is the map, so there the panel
+// and its button are those of the map, and the embedded one comes back after
 const embeddedPanel = computed(() => !!props.target && !props.fullscreen);
 const layerPanelSections = computed(() => layerPanelOrder(props.sections));
 // where the dialog goes, on the right of the map
@@ -603,27 +598,15 @@ function showLayerPanel() {
     scroll-snap-type: x proximity;
     /* the arrows of LayerRow tell there is more */
     scrollbar-width: none;
-  }
 
-  :is(
-      .ol-control-layer-switcher--drawer-bottom,
-      .ol-control-layer-switcher--fullscreen,
-      .ol-control-layer-switcher--embedded
-    )
-    .ol-control-layer-switcher-layers
-    :deep(.layer-group--row::-webkit-scrollbar) {
-    display: none;
-  }
+    &::-webkit-scrollbar {
+      display: none;
+    }
 
-  :is(
-      .ol-control-layer-switcher--drawer-bottom,
-      .ol-control-layer-switcher--fullscreen,
-      .ol-control-layer-switcher--embedded
-    )
-    .ol-control-layer-switcher-layers
-    :deep(.layer-group--row > *) {
-    flex: none;
-    scroll-snap-align: start;
+    > * {
+      flex: none;
+      scroll-snap-align: start;
+    }
   }
 }
 

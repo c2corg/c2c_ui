@@ -1089,6 +1089,7 @@ const {
   base3d,
   campTopoMode,
   shownBase,
+  selectedBase,
   underBase,
   shownCampTopoMode,
   campTopoFailed,
@@ -1176,7 +1177,6 @@ let features: DocumentFeature[] = [];
 const featuresByKey = new Map<string, DocumentFeature>();
 // the feature under the pointer (or of the list item hovered), and the stop highlighted by the page
 const hoveredKey = ref<string | null>(null);
-// the feature whose sheet is open (a tap): highlighted until the sheet closes, whatever the hover
 // --- the sheet: a document, the card of an overlay, the tracks or the ski routes under a click (map-sheet.ts) ---
 
 const sheet = useMapSheet({
@@ -1633,7 +1633,7 @@ const backgroundColor = computed(() => {
 function showLayers() {
   if (!map) return;
   const set = (id: string, visible: boolean) => map!.setLayoutProperty(id, 'visibility', visibility(visible));
-  let visibleBase = is3d.value ? base3d.value : shownBase.value;
+  let visibleBase = selectedBase.value;
   const awaited = !is3d.value && visibleBase === CAMPTOPO_TITLE && !vectorShown?.campTopo;
   if (awaited) visibleBase = lastRaster;
   else if (!is3d.value && visibleBase !== CAMPTOPO_TITLE) lastRaster = visibleBase;
@@ -1724,7 +1724,7 @@ const VECTOR_PREFIX = 'vector-';
 const LABELS_BEFORE = DENSITY_TYPES.flatMap(densityLayers)[0].id;
 
 // CampTopo, its layers on the map, in 2D or in 3D
-const campTopoDrawn = () => (is3d.value ? base3d.value : shownBase.value) === CAMPTOPO_TITLE && !!vectorShown?.campTopo;
+const campTopoDrawn = () => selectedBase.value === CAMPTOPO_TITLE && !!vectorShown?.campTopo;
 
 // The order of what greys and shades the map. Under CampTopo, the shading and the slopes go inside its style, at its
 // anchor (over the land cover, under the water, the paths and the names), and with slopes the grey under them, which then
@@ -2181,8 +2181,8 @@ function hasDocumentAt(event: MapMouseEvent) {
 }
 
 // The card of a sensitive area is in the sheet of the documents (one sheet at a time): below a low map, from the bottom
-// of a large one, it hides neither the area nor the map, on a phone either. The airspaces have their card there too (the
-// `sheet` of the overlays)
+// of a large one, it hides neither the area nor the map, on a phone either. The airspaces have their card there too
+// (the `sheet` of the overlays)
 function openAreaCard(component: Component, data: unknown, touch = false, areas?: Feature[]) {
   sheet.openCard({ component, props: { data }, owner: component, areas }, touch);
 }
@@ -2296,10 +2296,10 @@ function onProtectionClick(event: MapMouseEvent) {
   identified = null;
   if (is3d.value || !protectionAreasVisible.value) return false;
   const touch = isTouch(event);
-  const { clickedTracks, hit, document } = pickAt(event.point, touch ? TOUCH_HIT_TOLERANCE : HIT_TOLERANCE, [
-    'protection-fill',
-  ]);
-  if (document || clickedTracks.length) return false;
+  const tolerance = touch ? TOUCH_HIT_TOLERANCE : HIT_TOLERANCE;
+  const { clickedTracks, hit, document } = pickAt(event.point, tolerance, ['protection-fill']);
+  // the documents and the tracks, those of the GPS files too, have the click (onDocumentsClick)
+  if (document || clickedTracks.length || userTrackAt(event.point, tolerance)) return false;
   // a feature of CampTopo under the pointer wins over the areas, which cover large surfaces
   if (campTopoAt(event)) return false;
   if (hit?.layer.id === 'protection-fill') {
@@ -2394,8 +2394,6 @@ function openCampTopoCard(event: MapMouseEvent, { hit, kind }: { hit: CampTopoHi
         onOpenWaypoint: openDocumentSheet,
       },
       owner: CAMPTOPO_CARD,
-      // closed, it takes with it what was asked for a ski route under the same click
-      dropsRoutes: true,
     },
     isTouch(event)
   );
@@ -4849,91 +4847,6 @@ defineExpose({
   opacity: 0.8;
 }
 
-.ol-track-panel {
-  .track-panel-link {
-    align-self: flex-start;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--c2c-primary-text);
-    font: inherit;
-    font-size: 0.9rem;
-    cursor: pointer;
-
-    &:hover {
-      text-decoration: underline;
-    }
-  }
-
-  .track-panel-heading {
-    margin: 0;
-    padding-top: 0.75rem;
-    border-top: 1px solid var(--c2c-grey-lighter);
-    font-size: 1.1rem;
-    font-weight: 700;
-  }
-
-  /* below a low map, the page scrolls: not under the navigation */
-  &.is-below .track-panel-heading {
-    scroll-margin-top: var(--c2c-navbar-height);
-  }
-
-  .track-panel-truncated {
-    margin: 0;
-    color: var(--c2c-grey-darker);
-    font-size: 0.9rem;
-  }
-
-  ul {
-    margin: 0 -1rem;
-    padding: 0;
-    list-style: none;
-  }
-
-  li {
-    display: flex;
-    align-items: center;
-    gap: 0.6em;
-    padding: 6px 1rem;
-
-    &:hover {
-      background: var(--c2c-hover-background);
-    }
-
-    & + li {
-      border-top: 1px solid var(--c2c-grey-lightest);
-    }
-  }
-
-  .track-swatch {
-    flex: none;
-    width: 1.4em;
-    height: 0.7em;
-    border: 2px solid;
-    border-radius: 4px;
-  }
-
-  .track-description {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .track-meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0 0.7em;
-    color: var(--app-text-muted);
-    font-size: 0.85em;
-  }
-}
-
-@media (pointer: coarse) {
-  .ol-track-panel li {
-    min-height: 44px;
-  }
-}
-
 .c2c-map > .map-document-sheet {
   z-index: 3;
   /* more than the 30rem of a sheet on a large map */
@@ -4979,15 +4892,7 @@ defineExpose({
   color: black;
   font-size: 12px;
   pointer-events: none;
-  text-shadow:
-    -1.5px -1.5px 0 white,
-    0 -1.5px 0 white,
-    1.5px -1.5px 0 white,
-    1.5px 0 0 white,
-    1.5px 1.5px 0 white,
-    0 1.5px 0 white,
-    -1.5px 1.5px 0 white,
-    -1.5px 0 0 white;
+  text-shadow: var(--map-label-halo);
 
   &.c2c-map-label-large {
     font-size: 17px;
@@ -5040,15 +4945,7 @@ defineExpose({
     transform: translateY(-50%);
     color: black;
     font-size: 12px;
-    text-shadow:
-      -1.5px -1.5px 0 white,
-      0 -1.5px 0 white,
-      1.5px -1.5px 0 white,
-      1.5px 0 0 white,
-      1.5px 1.5px 0 white,
-      0 1.5px 0 white,
-      -1.5px 1.5px 0 white,
-      -1.5px 0 0 white;
+    text-shadow: var(--map-label-halo);
   }
 
   &:hover,

@@ -270,9 +270,9 @@ export function mapStyle(backgroundColor: string) {
   return { version: 8 as const, sources, layers };
 }
 
-// The owner of the map adds its layers when the style is loaded, once: the style is made once and then changed in place.
-// The base layer, 2D and 3D, the slopes and the overlays show and hide layers, and the vector map of the 3D view adds its
-// own under the names (showVectorMap): the layers of the owner stay, in their place
+// The owner of the map adds its layers when the style is loaded, once: the style is made once and then changed in
+// place. The base layer, 2D and 3D, the slopes and the overlays show and hide layers, and the vector map of the 3D view
+// adds its own under the names (showVectorMap): the layers of the owner stay, in their place
 export const MAP_STYLE_ANCHORS: MapAnchors = {
   overlays: 'filter-outline',
   lines: documentsLayers[0].id,

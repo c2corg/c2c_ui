@@ -76,7 +76,8 @@ function search() {
 
 function close() {
   open.value = false;
-  inputEl.value!.value = '';
+  // gone already when the focus leaves as the page goes
+  if (inputEl.value) inputEl.value.value = '';
 }
 
 // the focus gone from the field and the propositions

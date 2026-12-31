@@ -16,15 +16,7 @@
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     line-height: 1.2;
-    text-shadow:
-      -1.5px -1.5px 0 white,
-      0 -1.5px 0 white,
-      1.5px -1.5px 0 white,
-      1.5px 0 0 white,
-      1.5px 1.5px 0 white,
-      0 1.5px 0 white,
-      -1.5px 1.5px 0 white,
-      -1.5px 0 0 white;
+    text-shadow: var(--map-label-halo);
   }
 
   .track-time-dot {

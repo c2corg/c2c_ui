@@ -1,6 +1,6 @@
 // What one map shows and how, as its layer panel (MapLayerPanel.vue) sets it: the base layer, the slopes, the grey, the
-// shading, the protection areas, the overlays, and what stays of them without a network. Kept on this device and written
-// in the URL from here; C2cMap draws it. One per map: there are several
+// shading, the protection areas, the overlays, and what stays of them without a network. Kept on this device and
+// written in the URL from here; C2cMap draws it. One per map: there are several
 import { computed, reactive, ref, watch, type Reactive, type Ref } from 'vue';
 import { useRoute } from 'vue-router';
 
@@ -137,11 +137,11 @@ export function useMapLayers(options: {
   // --- without a network ---
 
   // the layers downloaded with the offline topos of the map (OpenTopoMap for each, SwissTopo and the slopes for some,
-  // src/pwa/offline-assets.ts); no protection areas, no 3D. The base layer chosen stays, at best effort, when the map had
-  // the network: the tiles it already loaded are still in its memory (not kept on the device: the licence of the IGN maps
-  // forbids it), the downloaded OpenTopoMap under it where it has none. A map opened without a network has nothing in
-  // memory: the downloaded layer instead. A layer chosen offline is not kept: back to the one chosen before when the
-  // network comes back
+  // src/pwa/offline-assets.ts); no protection areas, no 3D. The base layer chosen stays, at best effort, when the map
+  // had the network: the tiles it already loaded are still in its memory (not kept on the device: the licence of the
+  // IGN maps forbids it), the downloaded OpenTopoMap under it where it has none. A map opened without a network has
+  // nothing in memory: the downloaded layer instead. A layer chosen offline is not kept: back to the one chosen before
+  // when the network comes back
   const offline = useOfflineStore();
   const online = computed(() => offline.online);
   const downloadedLayers = computed(() => {
@@ -235,7 +235,9 @@ export function useMapLayers(options: {
 
   // --- the base layer and CampTopo ---
 
-  const campTopoSelected = computed(() => (is3d.value ? base3d.value : shownBase.value) === CAMPTOPO_TITLE);
+  // the base layer of the view, the one of 3D there
+  const selectedBase = computed(() => (is3d.value ? base3d.value : shownBase.value));
+  const campTopoSelected = computed(() => selectedBase.value === CAMPTOPO_TITLE);
 
   // a click on a base layer, in 2D or in 3D: its category is kept. A layer chosen in 3D that 2D has not (Sentinel-2)
   // gives 2D the layer of its category
@@ -363,7 +365,8 @@ export function useMapLayers(options: {
     options.writeUrl();
   }
 
-  // the "Waypoints" one: offered by every map, as the protection areas, but the comparison of two versions of a document
+  // the "Waypoints" one: offered by every map, as the protection areas, but the comparison of two versions of a
+  // document
   const showWaypointsOverlay = computed(() => !props.oldDocument && !props.newDocument);
   const waypointsScope: WaypointsOverlayScope = props.overlayScope ?? 'document';
   // the state asked for by the link of the page, else the one kept on this device for this type of page
@@ -401,6 +404,7 @@ export function useMapLayers(options: {
     base3d,
     campTopoMode,
     shownBase,
+    selectedBase,
     underBase,
     rowBases,
     campTopoSelected,

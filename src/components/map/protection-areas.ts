@@ -1,5 +1,5 @@
-// The sensitive areas of Biodiv'Sports on a map: loaded around the view, drawn in the 'protection' source, and those the
-// document of the page crosses told to the page, for its warning
+// The sensitive areas of Biodiv'Sports on a map: loaded around the view, drawn in the 'protection' source, and those
+// the document of the page crosses told to the page, for its warning
 import type { Feature, Geometry } from 'geojson';
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
 
