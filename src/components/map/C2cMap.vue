@@ -244,36 +244,12 @@
       </div>
     </teleport>
 
-    <div
-      v-show="showRecenterOn && !is3d && online"
-      class="ol-control ol-control-recenter-on"
-      :class="{ 'ol-control-recenter-on_on-top': !filterControlShown }"
-    >
-      <input
-        type="text"
-        ref="recenterOnPropositionsInput"
-        :placeholder="$gettext('Recenter on...')"
-        @input="searchRecenterOnPropositions"
-        @focus="searchRecenterOnPropositions"
-        @blur="clearRecenterOnPropositions"
-      />
-    </div>
-
-    <div
-      v-show="showRecenterOnPropositions"
-      class="ol-control ol-control-recenter-on-propositions"
-      :class="{ 'ol-control-recenter-on-propositions_on-top': !filterControlShown }"
-    >
-      <ul v-if="recenterPropositions?.data?.features">
-        <li v-for="(item, i) of recenterPropositions.data.features" :key="i" @click="recenterOn(item)">
-          {{ item.properties.name }},
-          <small>
-            <template v-if="item.properties.state">{{ item.properties.state }}, </template>{{ item.properties.country }}
-          </small>
-        </li>
-      </ul>
-      <loading-animation v-else small />
-    </div>
+    <map-place-search
+      :shown="showRecenterOn && !is3d && online"
+      :on-top="!filterControlShown"
+      :center="() => map!.getCenter().toArray()"
+      @select="recenterOn"
+    />
 
     <!-- the colours of the slopes shown, one bar by layer over one scale: moved by MapLibre into its bottom-right corner
          (above the scale of the map), so that it keeps clear of the other controls whatever the size of the screen -->
@@ -494,6 +470,7 @@ import CampTopoFeatureSheet from './CampTopoFeatureSheet.vue';
 import MapDocumentSheet from './MapDocumentSheet.vue';
 import MapEditToolbar, { type MapEditAction } from './MapEditToolbar.vue';
 import MapLayerPanel from './MapLayerPanel.vue';
+import MapPlaceSearch, { type PhotonFeature } from './MapPlaceSearch.vue';
 import MapPositionLine from './MapPositionLine.vue';
 import SwissProtectionAreaInformation from './SwissProtectionAreaInformation.vue';
 import TracksHereSheet from './TracksHereSheet.vue';
@@ -648,7 +625,6 @@ import type { OverlayHost, YetiOverlay } from '@/components/yeti/maplibre/overla
 import type { SelectedBulletin } from '@/components/yeti/yetix-types';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
-import photon from '@/js/apis/photon';
 import respecterCestProtegerService from '@/js/apis/respectercestproteger-service';
 import { isAutomatedBrowser } from '@/js/automated-browser';
 import { useGlobalProperties } from '@/js/composables/global-properties';
@@ -734,12 +710,6 @@ export type MapEdit = {
    * several parts
    */
   newLineShown?: boolean;
-};
-
-// a place found by Photon, to recenter the map on
-type PhotonFeature = {
-  geometry: { coordinates: number[] };
-  properties: Record<string, string | undefined> & { extent?: number[] };
 };
 
 const props = defineProps({
@@ -1014,7 +984,6 @@ const trackTooltipEl = useTemplateRef<HTMLElement>('trackTooltip');
 
 const rootElementEl = useTemplateRef<HTMLElement>('rootElement');
 const mapElementEl = useTemplateRef<HTMLElement>('mapElement');
-const recenterOnPropositionsInputEl = useTemplateRef<HTMLInputElement>('recenterOnPropositionsInput');
 
 // the buttons are bigger on touch screens
 const isTouchDevice = 'ontouchstart' in window;
@@ -1089,8 +1058,6 @@ function removeFilter() {
   automaticBbox = false;
   filterDocumentsWithMap.value = false;
 }
-const recenterPropositions = ref<{ data?: { features: PhotonFeature[] } | null } | null>(null);
-const showRecenterOnPropositions = ref(false);
 const editMapLink = ref<string | null>(null);
 // the extent of the view, in longitude, latitude: what the attributions are about
 const viewExtent = shallowRef<Extent | null>(null);
@@ -3187,24 +3154,6 @@ function listRecentTracks(event: MapMouseEvent, touch: boolean) {
 
 // --- places ---
 
-function searchRecenterOnPropositions(event: Event) {
-  const query = (event.target as HTMLInputElement).value;
-  if (query?.length >= 3) {
-    const { lng, lat } = map!.getCenter();
-    recenterPropositions.value = photon.getPropositions(query, $language.current!, [lng, lat]);
-    showRecenterOnPropositions.value = true;
-  } else {
-    showRecenterOnPropositions.value = false;
-  }
-}
-
-function clearRecenterOnPropositions() {
-  setTimeout(() => {
-    showRecenterOnPropositions.value = false;
-    recenterOnPropositionsInputEl.value!.value = '';
-  }, 200);
-}
-
 // https://github.com/c2corg/v6_ui/blob/c9962a6c3bac0670eab732d563f9f480379f84d1/c2corg_ui/static/js/map/search.js#L194
 function recenterOn(item: PhotonFeature) {
   fitOnFirstDocuments = false;
@@ -3216,7 +3165,6 @@ function recenterOn(item: PhotonFeature) {
   } else {
     map!.jumpTo({ center: item.geometry.coordinates as [number, number], zoom: 15 });
   }
-  showRecenterOnPropositions.value = false;
 }
 
 // --- the stops of the public transport (NearbyStopsSection) ---
@@ -4835,51 +4783,9 @@ defineExpose({
 }
 
 /* the switch is one line, as tall as --map-filter-switch-height (the card of the sync call is taller): the search of the
-   place and its propositions go under it, whichever of the two is shown */
+   place and its propositions go under it (MapPlaceSearch.vue) */
 .c2c-map--sync-call {
   --map-filter-switch-height: 2.5rem;
-}
-
-.c2c-map--filter-switch .ol-control-recenter-on {
-  top: calc(0.5em + var(--map-filter-switch-height) + 0.5em + var(--map-inset-top));
-}
-
-.c2c-map--filter-switch .ol-control-recenter-on-propositions {
-  top: calc(0.5em + var(--map-filter-switch-height) + 0.5em + 22px + var(--map-inset-top));
-}
-
-.ol-control-recenter-on {
-  top: calc(35px + var(--map-inset-top));
-  left: calc(1em + var(--map-button-size));
-  width: var(--map-search-width);
-  opacity: 0.8;
-
-  input {
-    width: 100%;
-    border-radius: 4px;
-    border-style: none;
-  }
-}
-
-.ol-control-recenter-on_on-top {
-  top: calc(0.5em + var(--map-inset-top));
-}
-
-.ol-control-recenter-on-propositions {
-  top: calc(57px + var(--map-inset-top));
-  left: calc(1em + var(--map-button-size));
-  background: var(--app-surface);
-  color: var(--c2c-text);
-  padding: 5px;
-
-  li:hover {
-    background: var(--c2c-hover-background);
-    cursor: pointer;
-  }
-}
-
-.ol-control-recenter-on-propositions_on-top {
-  top: calc(27px + var(--map-inset-top));
 }
 
 /* the hint of the "Waypoints" overlay (zoom in), at the bottom, out of the way of the controls; the map stays usable
