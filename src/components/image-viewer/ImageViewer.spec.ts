@@ -248,6 +248,19 @@ describe('ImageViewer', () => {
       wrapper.unmount();
     });
 
+    it('turns back on a slow scroll the other way, once it adds up', async () => {
+      const { wrapper, swiperElement } = await showViewer();
+      swiperElement.swiper.slideTo(0, 0);
+      await flushPromises();
+
+      await wheel({ deltaY: 30 });
+      await wheel({ deltaY: -10 }, 16);
+      await wheel({ deltaY: -10 }, 16);
+
+      expect(title(wrapper)).toBe('image 1');
+      wrapper.unmount();
+    });
+
     // jsdom has no layout: an image of 800 x 600 in a slide of 1000 x 800, clipped from a zoom of 1.34
     const layOut = (wrapper: Awaited<ReturnType<typeof showViewer>>['wrapper']) => {
       const slide = (
@@ -290,6 +303,22 @@ describe('ImageViewer', () => {
       await wheel({ deltaY: -100 }, 16);
 
       expect(title(wrapper)).toBe('image 2');
+      wrapper.unmount();
+    });
+
+    it('does not move the incoming image while the slides are moving', async () => {
+      const { wrapper, swiperElement } = await showViewer();
+      const container = layOut(wrapper);
+      // the zoom is still the one of the image that leaves, until the transition ends
+      swiperElement.swiper.zoom.scale = 2;
+      (swiperElement.swiper as unknown as { animating: boolean }).animating = true;
+
+      // too short to turn the image, which would change the active slide
+      await wheel({ deltaY: -10 });
+      await wheel({ ctrlKey: true, deltaY: -50 }, 16);
+
+      expect(container.style.transform).toBe('');
+      expect(swiperElement.swiper.zoom.scale).toBe(2);
       wrapper.unmount();
     });
 

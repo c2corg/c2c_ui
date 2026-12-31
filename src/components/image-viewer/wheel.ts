@@ -90,10 +90,12 @@ function createGestures() {
         if (backwards < MIN_SCROLL) {
           return 0;
         }
+        // the new gesture starts with all of the way back, not its last event only
         const { axis } = used;
+        const back = -used.way! * backwards;
         restart();
-        x = axis === 'x' ? delta : 0;
-        y = axis === 'y' ? delta : 0;
+        x = axis === 'x' ? back : 0;
+        y = axis === 'y' ? back : 0;
       }
 
       sumX += x;
@@ -121,12 +123,15 @@ export function createViewerWheel() {
       return;
     }
     const { x, y } = wheelPixels(event);
+    // while the slides move, the zoom is still the one of the image that leaves, and the active slide the next one
     if (event.ctrlKey) {
-      zoomBy(swiper, y);
+      if (!swiper.animating) {
+        zoomBy(swiper, y);
+      }
       return;
     }
 
-    const image = swiper.zoom.scale > 1 ? zoomedImage(swiper) : null;
+    const image = !swiper.animating && swiper.zoom.scale > 1 ? zoomedImage(swiper) : null;
     if (image && (image.maxX > 0 || image.maxY > 0)) {
       image.wrapper.style.transitionDuration = '0ms';
       moveTo(image, image.x - x, image.y - y);
