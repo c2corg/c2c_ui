@@ -96,8 +96,21 @@ const WINTER_LINE_WIDTH = ['interpolate', ['linear'], ['zoom'], 12, 0.5, 16, 1.1
 
 type Properties = Record<string, unknown>;
 
-/** A layer of the style as a setting draws it, its names in the language `language` of the UI */
-export function campTopoLayer(layer: LayerSpecification, mode: CampTopoMode, language: string): LayerSpecification {
+// the stops of the style, hidden under those of the public transport overlay (transport-overlay.ts)
+const TRANSPORT_STOPS = ['poi-bus', 'poi-station'];
+/** Whether the overlay of the public transport draws what a layer of the style does */
+export const isCampTopoStop = (id: string) => TRANSPORT_STOPS.includes(id.slice(id.indexOf(':') + 1));
+
+/**
+ * A layer of the style as a setting draws it, its names in the language `language` of the UI; without the stops when
+ * the overlay of the public transport draws them
+ */
+export function campTopoLayer(
+  layer: LayerSpecification,
+  mode: CampTopoMode,
+  language: string,
+  transportShown = false
+): LayerSpecification {
   const name = layer.id.slice(CAMPTOPO_PREFIX.length);
   const metadata = (layer.metadata ?? {}) as Properties;
   const layout: Properties = { ...(layer.layout as Properties | undefined) };
@@ -118,6 +131,7 @@ export function campTopoLayer(layer: LayerSpecification, mode: CampTopoMode, lan
       }
     }
   }
+  if (transportShown && isCampTopoStop(layer.id)) layout.visibility = 'none';
   if (layout['text-field'] !== undefined) {
     layout['text-field'] = translate(layout['text-field'], language === 'zh_CN' ? 'zh' : language);
   }

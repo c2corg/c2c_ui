@@ -21,6 +21,75 @@ export type DocumentsStopareas = {
   documentResults: Record<string, boolean>;
 };
 
+type LinkedDocument = { document_id: number; title?: string | null };
+
+/** The waypoints, routes and outings that a stop or a line of the transport map leads to */
+export type LinkedDocuments = {
+  waypoints: (LinkedDocument & { waypoint_type: string; distance: number })[];
+  // all the waypoints, nearest first: the lists of routes and outings filter on them
+  waypoint_ids: number[];
+  routes: LinkedDocument[];
+  outings: (LinkedDocument & { date_end: string })[];
+};
+
+/** Seven days, from Monday or from today: YYYY-MM-DD. Fewer for a line with too many departures */
+type Period = { first_day: string; last_day: string };
+
+/** `days`: the days of the week it runs, 1 for Monday, 7 for Sunday */
+export type Departure = { time: string; days: number[]; on_demand: boolean };
+
+/** `times`: the time at each stop, null where the trip does not call */
+export type Trip = { times: (string | null)[]; days: number[]; on_demand: boolean };
+
+export type StopSchedules = Period & {
+  stop_area: { id: string; name?: string | null; lon: number; lat: number };
+  lines: {
+    line_id: string | null;
+    route_id: string | null;
+    code: string | null;
+    name: string | null;
+    color: string | null;
+    text_color: string | null;
+    network: string | null;
+    mode: string | null;
+    direction: string | null;
+    departures: Departure[];
+  }[];
+  // false: Navitia has no timetable for that week yet, which is not a week without service
+  published: boolean;
+  // the next day with a departure, when there is none in these days: null unless `search_next` was asked for
+  next_date: string | null;
+  associations: LinkedDocuments;
+};
+
+export type LineSchedules = Period & {
+  line: {
+    line_id: string;
+    code: string | null;
+    name: string | null;
+    network: string | null;
+    mode: string | null;
+  };
+  directions: {
+    direction: string | null;
+    // label: the name, then the town in brackets
+    stops: { id: string | null; name: string | null; label?: string | null; stop_area_id: string | null }[];
+    trips: Trip[];
+  }[];
+  published: boolean;
+  next_date: string | null;
+  associations: LinkedDocuments;
+};
+
+type ScheduleQuery = {
+  navitia_id: string;
+  // a day of the week asked for
+  date: string;
+  lang?: string;
+  // when nothing runs that week, look for the next day of service (one more paid call to Navitia)
+  search_next?: true;
+};
+
 /**
  * The access waypoints whose stops tell whether public transport goes to a document: an access waypoint itself, else
  * the access waypoints associated with it (a route, an outing, another waypoint)
@@ -46,6 +115,16 @@ class TransportService {
   /** Retrieves public transport stops for a given waypoint */
   getStopareas(waypointId: DocumentId) {
     return limit(() => this.http.get<{ stopareas?: Stoparea[] }>(`/waypoints/${waypointId}/stopareas`));
+  }
+
+  /** The planned departures of a stop of the transport map in a week, and the documents it leads to */
+  getStopSchedules(params: ScheduleQuery) {
+    return this.http.get<StopSchedules>('/transport/stops/schedules', { params }).then((response) => response.data);
+  }
+
+  /** The planned timetable of a line of the transport map in a week, and the documents its stops lead to */
+  getLineSchedules(params: ScheduleQuery) {
+    return this.http.get<LineSchedules>('/transport/lines/schedules', { params }).then((response) => response.data);
   }
 
   /** Get list of waypoint ids that are accessible in TC for a route */

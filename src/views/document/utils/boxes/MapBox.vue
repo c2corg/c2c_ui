@@ -28,6 +28,7 @@
           :documents="new Array(document)"
           :snow-overlays="snowOverlays"
           airspaces-overlay
+          transport-overlay
           :check-protection-areas="['r', 'w', 'o', 'x', 'i'].includes(document.type!)"
           :protection-areas-by-default="['r', 'w', 'o'].includes(document.type!)"
           :tracks-filters="overlayFilters.outing"

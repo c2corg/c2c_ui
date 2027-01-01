@@ -519,6 +519,7 @@ import {
   campTopoLayer,
   fetchCampTopo,
   isCampTopoName,
+  isCampTopoStop,
 } from './map-camptopo';
 import {
   CAMPTOPO_LINE_NAMES,
@@ -611,6 +612,7 @@ import { scrollPassthrough } from './scroll-passthrough';
 import { TrackEditor, type TrackEditorState } from './track-editor';
 import { useTrackTimeMarkers } from './track-time-markers';
 import { trackpadRotation } from './trackpad-rotation';
+import { transportOverlay as newTransportOverlay } from './transport-overlay';
 import {
   defaultWaypointsOverlay,
   isResultsScope,
@@ -622,6 +624,7 @@ import {
 
 import ModalCard from '@/components/generics/modals/ModalCard.vue';
 import type { OverlayHost, YetiOverlay } from '@/components/yeti/maplibre/overlay';
+import { useYetixStore } from '@/components/yeti/yetix';
 import type { SelectedBulletin } from '@/components/yeti/yetix-types';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
@@ -731,6 +734,12 @@ const props = defineProps({
   // on: a map of a document, of a list or /map, which offers the airspaces of openAIP (airspaces-overlay.ts), off
   // until the user shows them. Not offered, they are neither drawn, fetched, clickable nor written in the URL
   airspacesOverlay: {
+    type: Boolean,
+    default: false,
+  },
+  // on: a map of the same pages, which offers the public transport lines and stops (transport-overlay.ts) where their
+  // tiles are served, off until the user shows them
+  transportOverlay: {
     type: Boolean,
     default: false,
   },
@@ -1111,6 +1120,7 @@ const {
   waypointsScope,
   waypointsEnabled,
   initialWaypointsOverlay,
+  transportOffered,
   pointOverlays,
 } = layers;
 watch(protectionAreasVisible, (visible) => emit('protection-areas', visible), { immediate: true });
@@ -1817,8 +1827,11 @@ async function vectorContent(title: string) {
   return { ...campTopo, ground: layers, labels: [] as LayerSpecification[] };
 }
 
+// its stops are then those of the overlay
+const Yetix = useYetixStore();
+const transportShown = () => mapContext.transportOverlay() && Yetix.showTransport;
 const drawCampTopo = (layer: LayerSpecification) =>
-  campTopoLayer(layer, shownCampTopoMode.value, $language.current ?? 'en');
+  campTopoLayer(layer, shownCampTopoMode.value, $language.current ?? 'en', transportShown());
 
 async function showVectorMap() {
   const created = map;
@@ -2321,7 +2334,7 @@ const CAMPTOPO_CARD = Symbol('camptopo');
 // none while the editor of the map, or a handler of its owner (the point of the forecast), takes the clicks
 const shownHitLayers = (target: CampTopoTarget) =>
   map && campTopoDrawn() && !editorBusy.value && !handlers.list().some((handler) => handler.takesAllClicks?.())
-    ? campTopoHitLayerIds(target).filter((id) => map!.getLayer(id))
+    ? campTopoHitLayerIds(target).filter((id) => map!.getLayer(id) && !(transportShown() && isCampTopoStop(id)))
     : [];
 
 function pickCampTopo(event: MapMouseEvent, target: CampTopoTarget, hits: MapGeoJSONFeature[]) {
@@ -2450,7 +2463,7 @@ const campTopoHandler = (priority: number, target: CampTopoTarget): MapPointerHa
 
 // --- the overlays of the map (default-overlays.ts), removed with it ---
 
-const mapOverlays: YetiOverlay[] = [...defaultOverlays($gettext), newAirspacesOverlay()];
+const mapOverlays: YetiOverlay[] = [...defaultOverlays($gettext), newAirspacesOverlay(), newTransportOverlay()];
 onBeforeUnmount(() => mapOverlays.forEach((overlay) => overlay.remove()));
 
 // whether the last click of the map was with Shift
@@ -2459,6 +2472,7 @@ const mapContext: MapContext = {
   snowOverlays: () => props.snowOverlays,
   // hidden while the flyover plays (the choice is kept: they are back after it)
   airspacesOverlay: () => props.airspacesOverlay && !flyover.value,
+  transportOverlay: () => transportOffered.value && !flyover.value,
   skiRoutesSelectable: () => props.skiRoutesSelectable,
   resetCount: sheet.resetCount,
   hasDocumentAt,
@@ -4096,7 +4110,7 @@ watch(
   }
 );
 watch([is3d, base3d, flyover, shownBase, online], () => showVectorMap());
-watch([shownCampTopoMode, () => $language.current], updateCampTopo);
+watch([shownCampTopoMode, () => $language.current, transportShown], updateCampTopo);
 // the background follows the theme, once the style is loaded: the system may change it at any time
 watch(
   () => appSettings.effectiveTheme,

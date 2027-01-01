@@ -32,6 +32,7 @@ import {
 import { storedWaypointsOverlay, storeWaypointsOverlay, type WaypointsOverlayScope } from './waypoints-overlay';
 
 import { useGlobalProperties } from '@/js/composables/global-properties';
+import config from '@/js/config';
 import { tracksOverlayEnabled } from '@/js/tracks-overlay';
 import type { C2cDocument } from '@/js/vue-plugins/document-utils';
 import { useOfflineStore } from '@/stores/offline';
@@ -59,6 +60,7 @@ type LayerProps = {
   protectionAreasByDefault: boolean;
   snowOverlays: boolean;
   airspacesOverlay: boolean;
+  transportOverlay: boolean;
   ownerDrawsBulletinsAndRoutes: boolean;
 };
 
@@ -383,9 +385,12 @@ export function useMapLayers(options: {
     options.writeUrl();
   }
 
+  // the public transport, where its tiles are served
+  const transportOffered = computed(() => props.transportOverlay && !!config.urls.transportTiles);
   const pointOverlays = useDefaultOverlayButtons({
     snow: () => props.snowOverlays,
     airspaces: () => props.airspacesOverlay,
+    transport: () => transportOffered.value,
     onYeti: () => props.ownerDrawsBulletinsAndRoutes,
   });
   // what the link of the page says of them, else what this device shows (the store keeps it)
@@ -438,6 +443,7 @@ export function useMapLayers(options: {
     waypointsEnabled,
     initialWaypointsOverlay,
     toggleWaypoints,
+    transportOffered,
     pointOverlays,
     overlayButtons: pointOverlays.buttons,
     toggleOverlay,

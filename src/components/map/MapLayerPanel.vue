@@ -170,7 +170,7 @@
                 v-model:opacity="state.protectionAreasOpacity"
                 @click="state.protectionAreasVisible = !state.protectionAreasVisible"
               />
-              <!-- $gettext('Avalanche bulletins') $gettext('Data-Avalanche') $gettext('Winter hiking routes') $gettext('Weather stations') $gettext('ROMMA stations') $gettext('FlowCapt sensors') $gettext('FFVL beacons') $gettext('Airspaces') -->
+              <!-- $gettext('Avalanche bulletins') $gettext('Data-Avalanche') $gettext('Winter hiking routes') $gettext('Weather stations') $gettext('ROMMA stations') $gettext('FlowCapt sensors') $gettext('FFVL beacons') $gettext('Airspaces') $gettext('Public transport lines') -->
               <overlay-chip
                 v-for="overlay of state.overlayButtons"
                 :key="overlay.name"

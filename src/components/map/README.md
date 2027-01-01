@@ -44,6 +44,10 @@ The Yeti portal is on it too (`YetiMap.vue`): OpenLayers is no longer used.
   Yeti) a click selects a ski route, shown in `WinterRouteSheet.vue`, whose `route-actions` slot is what the page does
   with it. A document or a track under the pointer has the click. Yeti draws the bulletins and the routes itself
   (`ownerDrawsBulletinsAndRoutes`, `yeti-overlays.ts`); its coverage is one more id of `?overlays=`, on its map only.
+- The public transport lines and stops (`transport-overlay.ts`, their tiles in `transport.ts`), on the maps that say so
+  (`transportOverlay`: those of the airspaces) and only where `transportTiles` is configured (`C2C_TRANSPORT_TILES_URL`:
+  tiles made by `transport_tiles/` of the API). A click opens `TransportInformation.vue`, with the timetable the API
+  asks Navitia for. While shown, they replace the bus stops and the stations of CampTopo.
 - Yeti and the other maps do not share what they show: the switches of the overlays of points are in one store (`yetix.ts`),
   which puts those of the other maps aside when Yeti opens (`setDefault`) and gives them back when it is left (`leave`).
   Only the choices made on Yeti are stored.
@@ -52,7 +56,8 @@ The Yeti portal is on it too (`YetiMap.vue`): OpenLayers is no longer used.
 anchors.lines)`) and the sheet of the map (`OverlaySheet`: the cards of the overlays of points and of the bulletins
   are `DocumentSheet`s). The style is made once and changed in place, so the layers added then stay. `addPointerHandler`
   adds a handler to the ordered chain of the clicks and hovers (the first that returns `true` has the event: editor 0,
-  3D view 10, the icon overlays 40 to 44, ski routes 45, protection areas 48, bulletins 50, documents 100, airspaces
+  3D view 10, the icon overlays 40 to 44, ski routes 45, public transport 46, protection areas
+  48, bulletins 50, documents 100, airspaces
   110; the 3D view lets its clicks go on). The `context` of the `loaded` event tells an overlay of the owner what the
   map offers, its clicks and whether a document is under the pointer. The `layer-sections` slot adds sections to the
   layer panel and `layerSections` orders them (`owner`, `basemaps`, `slopes`, `overlays`, `terrain`), `layerPanelTarget`

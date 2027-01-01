@@ -142,6 +142,16 @@ for (const urls of Object.values(config.urlsConfigurations)) {
   urls.campTopoTiles = process.env.C2C_CAMPTOPO_TILES_URL ?? 'https://serveur.cartes.app/zxy';
 }
 
+// The public transport lines and stops (src/components/map/transport.ts): only where their tiles are served, given in
+// C2C_TRANSPORT_TILES_URL at build time or when the container starts. The preprod has its own: the previews of the pull
+// requests show them with ?backend=preprod
+config.urlsConfigurations.preprod.transportTiles = 'https://media.preprod.camptocamp.org/public-transport/lines';
+if (process.env.C2C_TRANSPORT_TILES_URL) {
+  for (const urls of Object.values(config.urlsConfigurations)) {
+    urls.transportTiles = process.env.C2C_TRANSPORT_TILES_URL;
+  }
+}
+
 // Selectable builds: the default backend of the dev server or of the build (e.g. C2C_BACKEND=localhost npm run serve),
 // which ?backend= or the selector of the navigation bar override in one tab (src/js/backend-selection.ts). Other
 // builds read C2C_BACKEND when the container starts (src/js/runtime-config.ts)

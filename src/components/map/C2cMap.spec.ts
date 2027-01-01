@@ -16,6 +16,7 @@ import biodivSportsService from '@/js/apis/biodivsports-service';
 import c2c from '@/js/apis/c2c';
 import type DocumentService from '@/js/apis/c2c/DocumentService';
 import respecterCestProtegerService from '@/js/apis/respectercestproteger-service';
+import config from '@/js/config';
 import bus from '@/js/event-bus';
 import { extentToLonLat, fromLonLat } from '@/js/geo/projection';
 import type { EditGeometry } from '@/js/geo/track-edit/track-ops';
@@ -2861,6 +2862,35 @@ describe('C2cMap', () => {
       expect(router.currentRoute.value.query.overlays).toBe('airspaces');
       useYetixStore().setShowAirspaces(false);
       wrapper.unmount();
+    });
+
+    it('offers the public transport only where the page says so and a server has its tiles', async () => {
+      const without = await mountMap({ documents: [], transportOverlay: true });
+      expect(chips(without.wrapper)).not.toContain('Public transport lines');
+      without.wrapper.unmount();
+
+      config.urls.transportTiles = 'https://tiles.example.org/transport';
+      try {
+        const elsewhere = await mountMap({ documents: [] });
+        expect(chips(elsewhere.wrapper)).not.toContain('Public transport lines');
+        elsewhere.wrapper.unmount();
+
+        const { wrapper, map, router } = await mountMap(
+          { documents: [], transportOverlay: true, syncUrl: true },
+          '/map'
+        );
+        await wrapper
+          .findAll('.overlay-chip')
+          .find((chip) => chip.find('.overlay-chip-title').text() === 'Public transport lines')!
+          .trigger('click');
+        await flushPromises();
+        expect(map.layout['transport-lines'].visibility).toBe('visible');
+        expect(router.currentRoute.value.query.overlays).toBe('transport');
+        wrapper.unmount();
+      } finally {
+        useYetixStore().setShowTransport(false);
+        delete config.urls.transportTiles;
+      }
     });
 
     it('opens the card of the airspaces in the sheet of the map, as that of a sensitive area', async () => {

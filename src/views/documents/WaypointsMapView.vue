@@ -18,6 +18,7 @@
         overlay-scope="map"
         snow-overlays
         airspaces-overlay
+        transport-overlay
         ski-routes-selectable
         sync-url
         force-filter

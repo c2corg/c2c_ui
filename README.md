@@ -59,20 +59,21 @@ Other tasks: `npm run lint`, `npm test` (unit tests), `npm run e2e` (Playwright)
 The backend (API, media, images...) is chosen when the app **starts**, not when it is built, so the same Docker image
 can serve any backend. Variables that are not set keep the production urls.
 
-| Variable                 | Meaning                                                                                |
-| ------------------------ | -------------------------------------------------------------------------------------- |
-| `C2C_BACKEND`            | A backend known to the build (`prod`, `preprod`, `localhost`)                          |
-| `C2C_API_URL`            | API, e.g. `https://api.example.org`                                                    |
-| `C2C_MEDIA_URL`          | Media (images) storage                                                                 |
-| `C2C_IMAGE_BACKEND_URL`  | Image upload backend                                                                   |
-| `C2C_TRACKING_URL`       | Tracking service                                                                       |
-| `C2C_MINIATURES_URL`     | Tracking miniatures storage                                                            |
-| `C2C_FORUM_URL`          | Forum                                                                                  |
-| `C2C_CAMPTOPO_STYLE_URL` | Style of the CampTopo map layer, else the published one                                |
-| `C2C_CAMPTOPO_TILES_URL` | Server of its vector tiles (a cache of those of cartes.app), else that of the style    |
-| `C2C_RECAPTCHA_KEY`      | Public reCAPTCHA key of the domain serving the app                                     |
-| `C2C_ENV_LABEL`          | Non-production environment name (`preprod`): shows a banner and prefixes the tab title |
-| `TRACKS_OVERLAY_ENABLED` | `false`, `0`, `no` or `off`: the Outings and Routes map overlays are not offered       |
+| Variable                  | Meaning                                                                                |
+| ------------------------- | -------------------------------------------------------------------------------------- |
+| `C2C_BACKEND`             | A backend known to the build (`prod`, `preprod`, `localhost`)                          |
+| `C2C_API_URL`             | API, e.g. `https://api.example.org`                                                    |
+| `C2C_MEDIA_URL`           | Media (images) storage                                                                 |
+| `C2C_IMAGE_BACKEND_URL`   | Image upload backend                                                                   |
+| `C2C_TRACKING_URL`        | Tracking service                                                                       |
+| `C2C_MINIATURES_URL`      | Tracking miniatures storage                                                            |
+| `C2C_FORUM_URL`           | Forum                                                                                  |
+| `C2C_CAMPTOPO_STYLE_URL`  | Style of the CampTopo map layer, else the published one                                |
+| `C2C_CAMPTOPO_TILES_URL`  | Server of its vector tiles (a cache of those of cartes.app), else that of the style    |
+| `C2C_TRANSPORT_TILES_URL` | Server of the tiles of the public transport lines and stops, not offered without       |
+| `C2C_RECAPTCHA_KEY`       | Public reCAPTCHA key of the domain serving the app                                     |
+| `C2C_ENV_LABEL`           | Non-production environment name (`preprod`): shows a banner and prefixes the tab title |
+| `TRACKS_OVERLAY_ENABLED`  | `false`, `0`, `no` or `off`: the Outings and Routes map overlays are not offered       |
 
 The API reads `TRACKS_OVERLAY_ENABLED` too (it answers 503 when it is off): set it on both to relieve the servers.
 
