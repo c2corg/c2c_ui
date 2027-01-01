@@ -50,7 +50,7 @@
     "file-saver": "2.0.5",
     "idb-keyval": "6.3.0",
     "maplibre-contour": "0.2.0",
-    "maplibre-gl": "6.23.0",
+    "maplibre-gl": "6.23.1",
     "mitt": "3.0.1",
     "pinia": "4.1.1",
     "swiper": "14.5.0",
