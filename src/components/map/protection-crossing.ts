@@ -325,7 +325,7 @@ function geometryLines(json: string | null | undefined): Position[][] {
 const positions = (json: string | null | undefined): Position[] => geometryLines(json).flat();
 
 // a document of the API, as far as its geometry and those of its waypoints go
-interface LocatedDocument {
+export interface LocatedDocument {
   type?: string;
   geometry?: { geom?: string | null; geom_detail?: string | null } | null;
   waypoint_type?: string | null;

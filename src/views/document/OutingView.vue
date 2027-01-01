@@ -135,6 +135,8 @@
             :date-end="document.date_end"
             @show-on-map="mapBox?.showProtectionAreas($event)"
           />
+          <!-- an outing of paragliding: the airspaces of its flight -->
+          <airspaces-notice :document="document" />
 
           <div style="clear: both" />
         </div>
@@ -153,6 +155,7 @@
 <script setup lang="ts">
 import { ref, useTemplateRef } from 'vue';
 
+import AirspacesNotice from './utils/AirspacesNotice.vue';
 import DocumentPrintLicense from './utils/DocumentPrintLicense.vue';
 import DocumentViewHeader from './utils/DocumentViewHeader.vue';
 import MaskedDocumentVersionInfo from './utils/MaskedDocumentVersionInfo.vue';

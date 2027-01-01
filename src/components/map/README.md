@@ -36,7 +36,9 @@ The Yeti portal is on it too (`YetiMap.vue`): OpenLayers is no longer used.
 - The overlays of points (`default-overlays.ts`; their code is in `src/components/yeti/maplibre/`): ROMMA, FlowCapt and
   FFVL beacons on every map; the airspaces of openAIP (`airspaces-overlay.ts`: vector tiles of the API, a card of those
   under a click, in the sheet of the map as that of a sensitive area) on the maps that say so (`airspacesOverlay`:
-  those of the documents and the lists, /map; not Yeti, the statistics of an outing nor the editor); Data-Avalanche,
+  those of the documents and the lists, /map; not Yeti, the statistics of an outing nor the editor), and those a
+  paragliding outing, route or take-off crosses under FL 115 in a notice of its page (`airspaces-crossing.ts`,
+  `AirspacesNotice.vue`, from `GET /airspaces` of the API: `src/js/apis/airspaces-service.ts`); Data-Avalanche,
   the weather stations, the avalanche bulletins and the winter hiking routes (ski routes) on the maps of winter only,
   those with `snowOverlays`. A page says so with `hasWinterActivity` (`src/js/winter-activities.ts`), /map, Yeti and
   the partner outings always. The choice of the user is kept where a
