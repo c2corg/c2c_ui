@@ -10,6 +10,9 @@ export type Image = {
   // the size of the original (image documents), for the size of the thumbnails
   width?: number | null;
   height?: number | null;
+  // an embedded image (getEmbeddedImage): its filename comes from the URL of a thumbnail, whose extension may not be the
+  // original's
+  filenameFromThumbnail?: boolean;
 };
 
 // the pause before each check of the AVIF thumbnails of a just uploaded image, in ms: they are published up to 20 s after
@@ -174,7 +177,11 @@ export const getEmbeddedImage = function (img: Element): Image {
   const url = img.getAttribute('c2c:url');
   if (url && config.urls.media && url.startsWith(`${config.urls.media}/`)) {
     // 123_456MI.jpg: 123_456.jpg (an SVG or AVIF original has JPG thumbnails, which getImageUrl gives from either name)
-    image.filename = url.slice(config.urls.media.length + 1).replace(/(SI|MI|BI)(\.[a-z0-9]+)$/i, '$2');
+    const file = url.slice(config.urls.media.length + 1);
+    image.filename = file.replace(/(SI|MI|BI)(\.[a-z0-9]+)$/i, '$2');
+    if (image.filename !== file) {
+      image.filenameFromThumbnail = true;
+    }
   }
   const width = Number(img.getAttribute('c2c:width'));
   const height = Number(img.getAttribute('c2c:height'));

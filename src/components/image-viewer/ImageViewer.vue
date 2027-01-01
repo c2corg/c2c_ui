@@ -64,6 +64,16 @@
           <fa-icon icon="edit" />
         </edit-link>
 
+        <button
+          v-if="screenFitsHd && isWorthHd(activeDocument)"
+          type="button"
+          class="image-viewer-hd"
+          :aria-pressed="hdOn"
+          :title="$gettext('High definition')"
+          @click="toggleHd"
+        >
+          HD
+        </button>
         <fa-icon class="has-cursor-pointer" icon="info-circle" @click="toggleImageInfo(activeDocument)" />
         <fa-icon
           v-if="canFullscreen"
@@ -85,10 +95,10 @@
     >
       <swiper-slide class="image-viewer-slide" v-for="image of images" :key="image.document_id">
         <div class="swiper-zoom-container">
-          <picture>
-            <source v-if="image.avifSrc" type="image/avif" :srcset="image.avifSrc" />
+          <picture :class="{ 'image-viewer-vector': showsHd(image) && mayBeSvg(image) }">
+            <source v-if="image.avifSrc && !showsHd(image)" type="image/avif" :srcset="image.avifSrc" />
             <img
-              :src="image.imgSrc"
+              :src="showsHd(image) ? image.hdSrc : image.imgSrc"
               :data-mi-src="image.miSrc"
               :data-mi-avif-src="image.miAvifSrc"
               :alt="image.locales[0].title ?? undefined"
@@ -128,7 +138,8 @@ import 'swiper/css/pagination';
 import 'swiper/css/zoom';
 import virtualStyles from 'swiper/element/css/virtual?inline';
 import { Keyboard, Navigation, Pagination, Virtual, Zoom } from 'swiper/modules';
-import { nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue';
+import { inject, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue';
+import { routerKey } from 'vue-router';
 import ZingTouch from 'zingtouch';
 
 import ImageInfo from './ImageInfo.vue';
@@ -161,6 +172,10 @@ type ShownImage = ViewerImage & {
   avifSrc?: string;
   miSrc?: string;
   miAvifSrc?: string;
+  // the original
+  hdSrc?: string;
+  // looked at with HD on: its original is shown, unless it failed to load
+  hd?: 'shown' | 'failed';
 };
 const { $screen, $user, $gettext, $language } = useGlobalProperties();
 
@@ -185,7 +200,63 @@ function sources(image: ViewerImage) {
     avifSrc: getImageUrl(image, 'BI', 'avif'),
     miSrc: getImageUrl(image, 'MI'),
     miAvifSrc: getImageUrl(image, 'MI', 'avif'),
+    // without the extension of the original (filenameFromThumbnail), the API proxy redirects to it
+    hdSrc: getImageUrl(image.filenameFromThumbnail ? { document_id: image.document_id } : image),
   };
+}
+
+// HD: the originals instead of the BI images. Offered on the screens and for the images where it shows: a large enough
+// window with more pixels than this, an original larger than this (the BI images fit in 1500 x 1500)
+const HD_PIXELS = 1900;
+
+function windowFitsHd() {
+  const long = Math.max(window.innerWidth, window.innerHeight);
+  const short = Math.min(window.innerWidth, window.innerHeight);
+  return long >= 1024 && short >= 500 && long * window.devicePixelRatio > HD_PIXELS;
+}
+
+const isSvg = ({ filename }: ViewerImage) => !!filename?.toLowerCase().endsWith('.svg');
+
+// an SVG, or maybe one: the extension of the original of an embedded image is not known
+const mayBeSvg = (image: ViewerImage) => isSvg(image) || !!image.filenameFromThumbnail;
+
+function isWorthHd(image: ViewerImage) {
+  const { width, height } = image;
+  // an SVG is sharp at any size; without the size of the original, it may be larger
+  return isSvg(image) || !width || !height || Math.max(width, height) > HD_PIXELS;
+}
+
+const screenFitsHd = ref(windowFitsHd());
+const updateScreenFitsHd = () => (screenFitsHd.value = windowFitsHd());
+window.addEventListener('resize', updateScreenFitsHd);
+
+// in memory only: kept when the viewer is closed, off again on another page
+const hdOn = ref(false);
+const router = inject(routerKey, null);
+watch(
+  () => router?.currentRoute.value.path,
+  () => (hdOn.value = false)
+);
+
+// an original is loaded once its image is looked at, never the ones of the neighbours in advance. The image then keeps
+// it: back to BI when left, it would visibly shrink during the swipe
+const showsHd = (image: ShownImage) => hdOn.value && screenFitsHd.value && image.hd === 'shown';
+
+watch(
+  () => (visible.value && hdOn.value && screenFitsHd.value ? activeDocument.value : null),
+  (image) => {
+    if (image && !image.hd && isWorthHd(image)) {
+      image.hd = 'shown';
+    }
+  }
+);
+
+function toggleHd() {
+  hdOn.value = !hdOn.value;
+  // switched on again: the images looked at from then on, and the originals that failed are tried again
+  for (const image of images.value) {
+    delete image.hd;
+  }
 }
 
 function push(image: ViewerImage) {
@@ -195,13 +266,22 @@ function push(image: ViewerImage) {
 }
 
 // the AVIF image may be missing (just uploaded, or never built): the JPG one. Listened to on the swiper (error events
-// don't bubble, hence capture), as the virtual slides are rendered by Swiper from their HTML, without Vue listeners
+// don't bubble, hence capture), once for all the virtual slides, that Swiper moves in and out of the page
 // Then, when the BI image fails too, the MI one: offline, only the MI images of the documents saved offline are kept
 // (src/pwa/offline-assets.ts), AVIF where it exists, so its JPG one again if that fails. Once the MI JPG one is shown,
 // nothing more to try.
+// An original that fails (offline, AVIF in a browser without it) first goes back to the BI image, and its fallbacks
 function onImageError(event: Event) {
   const img = event.target;
-  if (!(img instanceof HTMLImageElement) || fallBackToBasicImage(img)) {
+  if (!(img instanceof HTMLImageElement)) {
+    return;
+  }
+  const original = images.value.find((image) => image.hdSrc === img.getAttribute('src'));
+  if (original) {
+    original.hd = 'failed';
+    return;
+  }
+  if (fallBackToBasicImage(img)) {
     return;
   }
   const { miSrc, miAvifSrc } = img.dataset;
@@ -454,6 +534,7 @@ const stopListenFullscreen = onFullscreenChange(updateFullscreen);
 
 onBeforeUnmount(() => {
   window.removeEventListener('wheel', onWheel);
+  window.removeEventListener('resize', updateScreenFitsHd);
   registerImageViewer(null);
   stopListenFullscreen();
 });
@@ -603,6 +684,30 @@ onBeforeUnmount(() => {
     }
   }
 
+  .image-viewer-hd {
+    padding: 0 0.3rem;
+    border: 2px solid currentcolor;
+    border-radius: 4px;
+    background: none;
+    color: inherit;
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.4;
+    vertical-align: 0.25rem;
+    cursor: pointer;
+
+    &:hover {
+      color: white;
+    }
+
+    /* pressed: filled, dark text */
+    &[aria-pressed='true'] {
+      border-color: hsl(0, 0%, 86%);
+      background: hsl(0, 0%, 86%);
+      color: black;
+    }
+  }
+
   .image-viewer-buttons > *:not(:last-child) {
     margin-right: 0.75rem;
   }
@@ -639,6 +744,21 @@ onBeforeUnmount(() => {
   img {
     /* initially avoid overlap with title & scroll, but this is overridden when zooming */
     max-height: calc(100dvh - 3rem - 30px);
+  }
+
+  /* an SVG original may have no size of its own (a viewBox only): it fills the slide, whatever its size */
+  .image-viewer-vector {
+    /* a box of its own: the one Swiper zooms */
+    display: flex;
+    align-items: center;
+    width: 100%;
+    height: 100%;
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
   }
 }
 
