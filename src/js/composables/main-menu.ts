@@ -92,6 +92,7 @@ export function useMainMenuItems() {
     {
       key: 'yeti',
       label: label($gettext('yeti')),
+      detail: $gettext('Avalanche risk management'),
       to: { name: 'yeti' },
       match: ['yeti'],
       iconComponent: IconYeti,
