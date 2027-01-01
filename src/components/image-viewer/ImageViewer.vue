@@ -174,8 +174,8 @@ type ShownImage = ViewerImage & {
   miAvifSrc?: string;
   // the original
   hdSrc?: string;
-  // looked at with HD on: its original is shown, unless it failed to load
-  hd?: 'shown' | 'failed';
+  // looked at with HD on: its original is shown once loaded
+  hd?: 'loading' | 'shown' | 'failed';
 };
 const { $screen, $user, $gettext, $language } = useGlobalProperties();
 
@@ -246,10 +246,20 @@ watch(
   () => (visible.value && hdOn.value && screenFitsHd.value ? activeDocument.value : null),
   (image) => {
     if (image && !image.hd && isWorthHd(image)) {
-      image.hd = 'shown';
+      loadOriginal(image);
     }
   }
 );
+
+// loaded aside: the BI image is left untouched until the original is there. Changed while it loads, an HDR photo would
+// be shown without its HDR
+function loadOriginal(image: ShownImage) {
+  image.hd = 'loading';
+  const probe = new Image();
+  probe.onload = () => (image.hd = 'shown');
+  probe.onerror = () => (image.hd = 'failed');
+  probe.src = image.hdSrc!;
+}
 
 function toggleHd() {
   hdOn.value = !hdOn.value;

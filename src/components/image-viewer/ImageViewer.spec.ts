@@ -738,7 +738,33 @@ describe('ImageViewer', () => {
       await flushPromises();
     };
 
-    beforeEach(() => resize(2560, 1440));
+    // the originals are loaded aside, which jsdom doesn't do: they load at once, but the ones failing or held back
+    const failing = new Set<string>();
+    const held = new Map<string, () => void>();
+    let holding = false;
+    const requested: string[] = [];
+    class LoadedImage {
+      onload = () => {};
+      onerror = () => {};
+      set src(url: string) {
+        requested.push(url);
+        const done = () => (failing.has(url) ? this.onerror() : this.onload());
+        if (holding) {
+          held.set(url, done);
+        } else {
+          queueMicrotask(done);
+        }
+      }
+    }
+
+    beforeEach(async () => {
+      failing.clear();
+      held.clear();
+      holding = false;
+      requested.length = 0;
+      vi.stubGlobal('Image', LoadedImage);
+      await resize(2560, 1440);
+    });
     afterEach(() => vi.unstubAllGlobals());
 
     const button = (wrapper: Wrapper) => wrapper.find('.image-viewer-hd');
@@ -762,6 +788,44 @@ describe('ImageViewer', () => {
       (wrapper.vm as unknown as ImageViewerApi).show(image(id));
       await flushPromises();
     };
+
+    it('leaves the BI image and its AVIF one untouched until the original is loaded', async () => {
+      holding = true;
+      config.urls.modernThumbnailsTimestamp = 1;
+      const { wrapper } = await showViewer({ shown: { ...image(2), filename: '1700000000_2.jpg' } });
+      const shown = () => img(wrapper, 2).element.parentElement!.innerHTML;
+      const before = shown();
+      expect(before).toContain('1700000000_2BI.avif');
+
+      await toggle(wrapper);
+
+      expect(requested).toEqual([`${MEDIA}/1700000000_2.jpg`]);
+      expect(shown()).toBe(before);
+
+      held.get(`${MEDIA}/1700000000_2.jpg`)!();
+      await flushPromises();
+
+      expect(src(wrapper, 2)).toBe(`${MEDIA}/1700000000_2.jpg`);
+      expect(img(wrapper, 2).element.parentElement!.querySelector('source')).toBeNull();
+      wrapper.unmount();
+      config.urls.modernThumbnailsTimestamp = 0;
+    });
+
+    it('stays on the BI image of an original that cannot be loaded, until switched off and on', async () => {
+      failing.add(original(2));
+      const { wrapper } = await showViewer();
+
+      await toggle(wrapper);
+
+      expect(src(wrapper, 2)).toBe(big(2));
+
+      failing.clear();
+      await toggle(wrapper);
+      await toggle(wrapper);
+
+      expect(src(wrapper, 2)).toBe(original(2));
+      wrapper.unmount();
+    });
 
     it.each([
       [1920, 1080, 1, true],
