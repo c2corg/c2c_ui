@@ -1,13 +1,29 @@
 <template>
-  <div class="content markdown-content" ref="container" />
+  <div v-bind="$attrs" class="content markdown-content" ref="container" />
+  <!-- the modules of the text (layout-blocks.ts), in their place: outside of the element whose content is replaced -->
+  <teleport v-for="slot of moduleSlots" :key="slot.key" :to="slot.element">
+    <component :is="slot.component" v-bind="slot.props" />
+  </teleport>
+  <!-- the previews of the documents of the cards (layout-blocks.ts): each teleports into its card -->
+  <document-preview-card v-for="slot of previewSlots" :key="slot.key" v-bind="slot.props" />
   <!-- TODO find a way without aditionnal element
     <div style="clear:both"/> -->
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, onUnmounted, useTemplateRef, watch } from 'vue';
+import {
+  type Component,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  onUnmounted,
+  shallowRef,
+  useTemplateRef,
+  watch,
+} from 'vue';
 import { useRouter } from 'vue-router';
 
+import DocumentPreviewCard from '@/components/link-preview/DocumentPreviewCard.vue';
 import c2c from '@/js/apis/c2c';
 import { markArchiveLinks } from '@/js/archive-links';
 import { useGlobalProperties } from '@/js/composables/global-properties';
@@ -20,10 +36,21 @@ import {
   getThumbnailSize,
   type ImageSize,
 } from '@/js/image-urls';
+import { type CardKind, layoutCards, layoutTabs, readModules } from '@/js/layout-blocks';
 import { injectLinkMarks, linkMarkRoute, markLinks } from '@/js/link-marks';
-import { addLinkPreview, closeGoneLinkPreview } from '@/js/link-preview-loader';
+import type { LinkTarget } from '@/js/link-preview';
+import { addLinkPreview, closeGoneLinkPreview, PREVIEWED_TYPES } from '@/js/link-preview-loader';
+import { moduleOf } from '@/js/markdown-modules';
 import { loadSanitizer } from '@/js/sanitizer';
-import { addPlayButtons, addThumbnails, applyCredits, videoKeys } from '@/js/video-links';
+import {
+  addPlayButtons,
+  addThumbnails,
+  applyCredits,
+  playButtonOf,
+  readVideoLink,
+  videoKey,
+  videoKeys,
+} from '@/js/video-links';
 import type { ViewerImage } from '@/js/vue-plugins/image-viewer';
 
 // copied from vue router : https://github.com/vuejs/vue-router/blob/dev/src/components/link.js
@@ -81,7 +108,18 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  // the document of the text, for its modules (the ideas of outings of the page of a town...)
+  documentId: {
+    type: Number,
+    default: undefined,
+  },
 });
+
+defineOptions({ inheritAttrs: false });
+
+type MountedModule = { key: number; element: HTMLElement; component: Component; props: Record<string, unknown> };
+const moduleSlots = shallowRef<MountedModule[]>([]);
+const previewSlots = shallowRef<{ key: number; props: InstanceType<typeof DocumentPreviewCard>['$props'] }[]>([]);
 
 const router = useRouter();
 const { $imageViewer, $language, $gettext, $dateUtils } = useGlobalProperties();
@@ -116,8 +154,23 @@ function loadAllImages() {
   }
 }
 
+/** The icons of the thumbnails of the cards (layout-blocks.ts), by the kind of the card */
+function cardIcons(): Partial<Record<CardKind, string>> {
+  return {
+    video: iconSvg('play'),
+    forum: iconSvg('comments'),
+    article: iconSvg('newspaper'),
+    document: iconSvg('file-lines'),
+    outing: iconSvg('flag-checkered'),
+    route: iconSvg('route'),
+    link: iconSvg('link'),
+  };
+}
+
 // the last content asked: a content changed while DOMPurify loads is not shown
 let computing = 0;
+// stops following the width of the rows of cards of the last content (layoutCards)
+let stopCardRows = () => {};
 
 async function compute() {
   const asked = ++computing;
@@ -135,6 +188,18 @@ async function compute() {
     }
   };
 
+  // the modules leave the elements that are replaced
+  if (previewSlots.value.length) {
+    previewSlots.value = [];
+  }
+  if (moduleSlots.value.length) {
+    moduleSlots.value = [];
+    await nextTick();
+    if (asked !== computing) {
+      return;
+    }
+  }
+
   // props.content comes from wiki articles converted from user-authored markdown:
   // sanitize it before injecting it in the DOM to prevent stored XSS.
   container.innerHTML = sanitizeRichHtml(props.content);
@@ -144,12 +209,64 @@ async function compute() {
     computeFigures(container.querySelectorAll('figure[c2c\\:role=embedded-figure]'));
     computeImages(container.querySelectorAll<EmbeddedImage>('img[c2c\\:role=embedded-image]'));
     computeEmojis(container.querySelectorAll<HTMLImageElement>('img[c2c\\:role=emoji]'));
-    computeAnchors(container.querySelectorAll<HTMLAnchorElement>('a[c2c\\:role=internal-link]'));
+    const targets = computeAnchors(container.querySelectorAll<HTMLAnchorElement>('a[c2c\\:role=internal-link]'));
 
     addClasses('div[c2c\\:role=info]', ['notification', 'is-info']);
     addClasses('div[c2c\\:role=warning]', ['notification', 'is-warning']);
     addClasses('div[c2c\\:role=danger]', ['notification', 'is-danger']);
     addClasses('table[c2c\\:role=ltag]', ['table']);
+
+    // the layout blocks (layout-blocks.ts): before the play buttons, which go with the links of the cards
+    stopCardRows();
+    stopCardRows = layoutCards(container, {
+      thumbnailUrl: (link) => {
+        const ref = readVideoLink(link);
+        return ref ? c2c.videoThumbnailUrl(videoKey(ref)) : null;
+      },
+      icons: cardIcons(),
+      play: (link) => playButtonOf(link)?.click(),
+      preview: (link) => PREVIEWED_TYPES.includes(targets.get(link)?.documentType ?? ''),
+      scroll: {
+        previous: $gettext('Previous'),
+        next: $gettext('Next'),
+        previousIcon: iconSvg('chevron-left'),
+        nextIcon: iconSvg('chevron-right'),
+      },
+    });
+    previewSlots.value = Array.from(container.querySelectorAll<HTMLElement>('.markdown-card.has-preview')).flatMap(
+      (card, key) => {
+        const link = card.querySelector<HTMLAnchorElement>('.markdown-card-title a');
+        const target = link && targets.get(link);
+        const photo = card.querySelector<HTMLElement>('.markdown-card-photo');
+        const body = card.querySelector<HTMLElement>('.markdown-card-body');
+        if (!target || !photo || !body) {
+          return [];
+        }
+        const { documentType, id, lang } = target;
+        const hasDescription = !!card.querySelector('.markdown-card-description');
+        return [{ key, props: { photo, body, target: { documentType, id, lang }, hasDescription } }];
+      }
+    );
+    // the popup of the links, but on the cards that show the preview of their document already
+    for (const [anchor, target] of targets) {
+      if (!anchor.closest('.markdown-card.has-preview .markdown-card-title')) {
+        addLinkPreview(anchor, target);
+      }
+    }
+    layoutTabs(container, { tabs: $gettext('Tabs') });
+    moduleSlots.value = readModules(container).flatMap((slot, key) => {
+      const module = moduleOf(slot.name);
+      return module
+        ? [
+            {
+              key,
+              element: slot.element,
+              component: module.component,
+              props: module.props(slot.options, props.documentId),
+            },
+          ]
+        : [];
+    });
   }
 
   // the links of videos: from the sanitized content, which turns the old players into links (sanitize-html.ts)
@@ -330,7 +447,9 @@ function computeImages(images: Iterable<EmbeddedImage>) {
   }
 }
 
-function computeAnchors(anchors: Iterable<HTMLAnchorElement>) {
+/** Gives the links to documents their address; the documents they lead to, for their previews */
+function computeAnchors(anchors: Iterable<HTMLAnchorElement>): Map<HTMLAnchorElement, LinkTarget> {
+  const targets = new Map<HTMLAnchorElement, LinkTarget>();
   for (const anchor of anchors) {
     const attribute = (name: string) => anchor.attributes.getNamedItem(name)?.value;
 
@@ -358,13 +477,14 @@ function computeAnchors(anchors: Iterable<HTMLAnchorElement>) {
         router.push(fullPath);
       }
     });
-    addLinkPreview(anchor, {
+    targets.set(anchor, {
       documentType: resolved.name as string,
       id: Number(resolved.params.id),
       lang: attribute('c2c:lang') ?? $language.current!,
       path: fullPath,
     });
   }
+  return targets;
 }
 
 watch(
@@ -384,6 +504,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('beforeprint', loadAllImages);
+  stopCardRows();
 });
 
 // its links are out of the page then
@@ -451,6 +572,295 @@ a.link-mark {
 
   @media print {
     display: none !important;
+  }
+}
+
+/* the layout blocks (layout-blocks.ts) */
+div[c2c\:role='columns'] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+  gap: 1.5rem;
+  margin-bottom: 1rem;
+}
+
+/* the cards: a grid, or a row that scrolls when they do not fit on one line (layout-blocks.ts) */
+.markdown-cards {
+  position: relative;
+  margin-bottom: 1rem;
+}
+
+div[c2c\:role='cards'] {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+  gap: 0.75rem;
+
+  &.is-scrolling {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: calc((100% - (var(--markdown-cards-shown) - 1) * 0.75rem) / var(--markdown-cards-shown));
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    /* the room of the shadows of the cards, which the scrolling would cut */
+    margin: -0.5rem;
+    padding: 0.5rem;
+    scroll-padding: 0.5rem;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+
+    > .markdown-card {
+      scroll-snap-align: start;
+    }
+  }
+}
+
+/* round, white and shadowed, as the icons of the activities: blue under the mouse */
+.markdown-cards-previous,
+.markdown-cards-next {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--app-surface);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 25%);
+  color: var(--c2c-grey-darker);
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+
+  svg {
+    height: 1.1rem;
+  }
+
+  &:hover,
+  &:focus-visible {
+    background: var(--c2c-primary);
+    color: var(--c2c-white);
+  }
+
+  &[hidden] {
+    display: none;
+  }
+
+  @media print {
+    display: none;
+  }
+}
+
+.markdown-cards-previous {
+  left: -0.5rem;
+}
+
+.markdown-cards-next {
+  right: -0.5rem;
+}
+
+.markdown-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--c2c-radius, 6px);
+  background: var(--c2c-white, #fff);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 12%);
+  transition: box-shadow 0.15s;
+
+  &:hover,
+  &:focus-within {
+    box-shadow: 0 3px 10px rgb(0 0 0 / 18%);
+  }
+}
+
+/* the cards of the films and events to look at: the image of the video, else the icon of the kind. 16/9 as the photos
+   of the other cards: the image of a video (4/3, black bands) is cut, not the box stretched to it */
+.markdown-card-thumbnail {
+  display: flex;
+  overflow: hidden;
+  align-items: center;
+  justify-content: center;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  background: var(--c2c-primary-light);
+  color: var(--c2c-primary);
+  font-size: 2.5rem;
+
+  svg {
+    height: 1em;
+  }
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  &.has-image {
+    position: relative;
+    z-index: 1;
+    cursor: pointer;
+
+    /* a YouTube image is 4/3 with black bands as high as the 16/9 cuts: their blurred edge showed as a dark line */
+    img {
+      transform: scale(1.04);
+    }
+
+    /* the play mark over the image */
+    &::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 3.5rem;
+      height: 3.5rem;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      background: rgb(0 0 0 / 60%);
+    }
+
+    &::before {
+      content: '';
+      position: absolute;
+      z-index: 1;
+      top: 50%;
+      left: 50%;
+      border-style: solid;
+      border-width: 0.7rem 0 0.7rem 1.2rem;
+      border-color: transparent transparent transparent var(--c2c-white);
+      transform: translate(-35%, -50%);
+    }
+  }
+}
+
+/* the photo of the document of a card (DocumentPreviewCard.vue), else the icon of its type */
+.markdown-card-photo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  background: var(--c2c-grey-lightest);
+
+  /* the thumbnail is a picture around its image: both fill the band */
+  picture,
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  img {
+    object-fit: cover;
+  }
+}
+
+/* the image of a video plays it: no button of its own */
+.markdown-card:has(.markdown-card-thumbnail.has-image) .video-play {
+  display: none;
+}
+
+/* the video plays in the card, in place of its image */
+.markdown-card:has(.video-player) .markdown-card-thumbnail {
+  display: none;
+}
+
+.markdown-card-title .video-player {
+  margin-top: 0.5rem;
+}
+
+.markdown-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.75rem 1rem;
+}
+
+.markdown-card-title {
+  font-weight: 600;
+
+  /* the title and the facts of the document on two lines at most, the description on three: the cards of a row keep
+     the same shape */
+  > a {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+
+  /* the whole card leads where its link does; a video plays with its own button, over it */
+  > a:not([c2c\:role='video'])::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+}
+
+.markdown-card-body:has(.document-preview-card-facts) .markdown-card-title > a {
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+}
+
+/* the description the author wrote: under the facts of the document, where its summary would be */
+.markdown-card-description {
+  display: -webkit-box;
+  order: 1;
+  overflow: hidden;
+  font-size: 0.9rem;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+/* the lines of a card are spaced by its body: not the margin of the paragraphs of a text (.content p), an empty line */
+.markdown-card .markdown-card-body > p:not(:last-child) {
+  margin-bottom: 0;
+}
+
+/* over the link of the whole card: the other links of the line, the marks of the moderators, the play button */
+.markdown-card-description a,
+.markdown-card-title > :not(a) {
+  position: relative;
+  z-index: 1;
+}
+
+div[c2c\:role='tabs'] {
+  margin-bottom: 1rem;
+}
+
+.markdown-tablist {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-bottom: 0.75rem;
+  border-bottom: 2px solid var(--c2c-grey-lighter);
+}
+
+.markdown-tab {
+  margin-bottom: -2px;
+  padding: 0.5rem 1rem;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--c2c-grey-darker);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+
+  &[aria-selected='true'] {
+    border-bottom-color: var(--c2c-primary);
+    color: var(--c2c-primary);
   }
 }
 

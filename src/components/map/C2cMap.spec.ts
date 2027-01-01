@@ -561,8 +561,18 @@ describe('C2cMap', () => {
       await flushPromises();
       expect((map.data['user-tracks'] as FeatureCollection).features[0].properties!.highlighted).toBe(false);
 
-      (wrapper.vm as unknown as { fitLonLat(extent: number[]): void }).fitLonLat([6.8, 45.9, 6.81, 45.91]);
+      const exposed = wrapper.vm as unknown as {
+        fitLonLat(extent: number[], padding?: object): void;
+        isMovedByUser(): boolean;
+      };
+      exposed.fitLonLat([6.8, 45.9, 6.81, 45.91]);
       expect(map.cameras.at(-1)).toMatchObject({ bounds: [6.8, 45.9, 6.81, 45.91], padding: 40, maxZoom: 15 });
+      // the view the page chose stays: not fitted on the documents again after a resize
+      expect(exposed.isMovedByUser()).toBe(true);
+      // a padding by side: room for the labels written right of their points
+      const padding = { top: 90, right: 110, bottom: 40, left: 60 };
+      exposed.fitLonLat([6.8, 45.9, 6.81, 45.91], padding);
+      expect(map.cameras.at(-1)).toMatchObject({ padding });
       wrapper.unmount();
     });
 
@@ -615,6 +625,42 @@ describe('C2cMap', () => {
       expect(wrapper.find('.map-document-sheet').exists()).toBe(false);
       wrapper.unmount();
     });
+  });
+
+  it('names the points of a journey always, as on the signs of a line', async () => {
+    const board = {
+      document_id: 'itinevert-outbound-board-1',
+      type: 'p',
+      // with an elevation and a time, as the points of a track
+      geometry: { geom: JSON.stringify({ type: 'Point', coordinates: [...fromLonLat([5.715, 45.191]), 0, 0] }) },
+      properties: { name: '07:01 T75', alwaysLabel: true, nonInteractive: true, color: '#FFFFFF' },
+    };
+    await mountMap({ documents: [route, board] });
+    const labels = state.markers.filter((marker) => marker.added && !marker.removed);
+    expect(labels.map((m) => m.element?.textContent)).toEqual(['07:01 T75']);
+    // MapLibre refuses a position of 4 numbers: the label would not be drawn
+    expect(labels[0].lngLat).toHaveLength(2);
+  });
+
+  it('draws a line of a journey in its colour on a wide white casing, its walks dashed', async () => {
+    const section = (id: string, properties: object) => ({
+      document_id: id,
+      type: 'r',
+      geometry: { geom: null, geom_detail: line([5.71, 45.19], [5.72, 45.2]) },
+      properties: { nonInteractive: true, ...properties },
+    });
+    const { wrapper, map } = await mountMap({
+      documents: [
+        section('bus', { color: 'E07020', name: 'T75' }),
+        section('walk', { color: '00008B', isWalking: true }),
+      ],
+    });
+    const [bus, walk] = drawn(map);
+    // wider than the tracks of the documents (2.5 on 4.5): it reads on the topographic maps, among the markers
+    expect(bus.properties).toMatchObject({ casing: 'white', casingWidth: 8.5, stroke: '#E07020', strokeWidth: 4.5 });
+    expect(bus.properties).not.toHaveProperty('dashed');
+    expect(walk.properties).toMatchObject({ stroke: '#00008B', casingWidth: 8.5, dashed: true });
+    wrapper.unmount();
   });
 
   it('highlights a stop with its name, then not', async () => {
@@ -2149,6 +2195,52 @@ describe('C2cMap', () => {
         expect(queryOf(wrapper).bbox).toBeUndefined();
         wrapper.unmount();
       } finally {
+        vi.stubGlobal('ResizeObserver', observer);
+      }
+    });
+
+    it('fits the extent a page asked while the map was hidden once it is shown, not its documents', async () => {
+      let resized: (width: number, height: number) => void = () => {};
+      const observer = globalThis.ResizeObserver;
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(
+            callback: (entries: { contentRect: { width: number; height: number }; target: Element }[]) => void
+          ) {
+            resized = (width, height) =>
+              callback([{ contentRect: { width, height }, target: document.createElement('div') }]);
+          }
+          observe() {}
+          disconnect() {}
+        }
+      );
+      vi.useFakeTimers();
+      try {
+        const { wrapper, map } = await mountMap({ documents: [route], showFilterControl: true }, '/routes');
+        const height = (value: number) =>
+          Object.defineProperty(map.getContainer(), 'clientHeight', { value, configurable: true });
+        height(600);
+        resized(600, 600);
+        // the list of a phone: the map hidden, and the documents of the page change (a journey added)
+        height(0);
+        resized(0, 0);
+        await wrapper.setProps({ documents: [route, { ...route, document_id: 2 }] });
+        await flushPromises();
+        const exposed = wrapper.vm as unknown as { fitLonLat(extent: number[], padding?: object): void };
+        const cameras = map.cameras.length;
+        exposed.fitLonLat([5.7, 45.05, 5.94, 45.19], { top: 90, right: 170, bottom: 40, left: 60 });
+        expect(map.cameras).toHaveLength(cameras);
+
+        // shown: on the extent asked, with its padding
+        height(600);
+        resized(390, 600);
+        vi.advanceTimersByTime(300);
+        await flushPromises();
+        expect(map.cameras.at(-1)).toMatchObject({ bounds: [5.7, 45.05, 5.94, 45.19], padding: { right: 170 } });
+        wrapper.unmount();
+      } finally {
+        vi.useRealTimers();
         vi.stubGlobal('ResizeObserver', observer);
       }
     });

@@ -17,7 +17,6 @@ const STORED_UNDER: Record<string, string> = {
   'src/components/itinevert/ItinevertResultView.vue': 'ItinevertResultView',
   'src/components/yeti/YetiMap.vue': 'Yeti',
   'src/views/documents/DocumentsView.vue': 'DocumentsView',
-  'src/views/portals/ItinevertView.vue': 'ItinevertView',
   'src/views/portals/HomeView.vue': 'HomeView',
   'src/views/portals/YetiView.vue': 'Yeti',
 };

@@ -439,6 +439,7 @@ import {
   type MapGeoJSONFeature,
   MapMouseEvent,
   Marker,
+  type PaddingOptions,
   type Point as Point2D,
   type RasterTileSource,
   ScaleControl,
@@ -2907,9 +2908,22 @@ function highlightOverlayTrack(type: string | null, documentId: number | null) {
 }
 
 /** The view fits this extent, in degrees ([west, south, east, north]) */
-function fitLonLat(extent: number[]) {
+// a padding by side keeps clear of the controls of the map, or leaves room for labels
+// asked while the map is hidden (the list of a phone): it has no size to fit, it fits when it is shown
+let pendingFit: { extent: number[]; padding: number | PaddingOptions } | null = null;
+function fitLonLat(extent: number[], padding: number | PaddingOptions = 40) {
   if (!map || !isFiniteExtent(extent)) return;
-  fitBounds(extent as Extent, { padding: 40, maxZoom: 15 });
+  // the view the page chose: kept after a resize, and when results come (fitMapToDocuments); in place of the fit on
+  // the documents the map would make when it is shown
+  userMoved = true;
+  fitOnFirstDocuments = false;
+  refitWhenShown = false;
+  if (mapIsHidden()) {
+    pendingFit = { extent, padding };
+    return;
+  }
+  pendingFit = null;
+  fitBounds(extent as Extent, { padding, maxZoom: 15 });
 }
 // what each overlay shows (as a heatmap or as its tracks), its request, and the request that runs
 const shownDensity: Partial<Record<DensityType, string>> = {};
@@ -4061,6 +4075,10 @@ const resizeObserver = new ResizeObserver(([entry]) => {
     // also when the page turned the filter on at the same time (the map alone): it is the fitted extent that filters
     // the flag is consumed by the timer that survives (a later resize replaces this one)
     resizeTimer = setTimeout(() => {
+      if (pendingFit && !mapIsHidden()) {
+        fitLonLat(pendingFit.extent, pendingFit.padding);
+        return;
+      }
       const force = refitWhenShown && !mapCollapsed.value;
       if (force) refitWhenShown = false;
       void fitMapToDocuments(force).then(() => {
@@ -4160,6 +4178,7 @@ watch(
       // the map does not filter the results: it encloses the new ones each time the search changes, in 2D and in 3D (the
       // fit differs, the trigger does). Hidden (the list of a phone), it has no size to fit: it fits when it is shown
       userMoved = false;
+      pendingFit = null;
       if (is3d.value) {
         const { lines, markers } = documents3d();
         frame3d = frame3dOf(markers, lines);

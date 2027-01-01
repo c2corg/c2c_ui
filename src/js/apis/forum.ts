@@ -19,6 +19,11 @@ type Topic = z.input<typeof topic>;
 
 const latestTopics = z.object({ users: z.array(forumUser), topic_list: z.object({ topics: z.array(topic) }) });
 
+// the topics of a tag (the soft mobility events of Itinévert), the latest activity first
+const taggedTopic = z.object({ id: z.number(), title: z.string(), slug: z.string(), created_at: z.string() });
+export type TaggedTopic = z.output<typeof taggedTopic>;
+const taggedTopics = z.object({ topic_list: z.object({ topics: z.array(taggedTopic) }) });
+
 // the announcements show a post of their topic, when the topic has the visible tag
 // post_type: 1 for a regular post; Discourse adds a small action post (3) for each moderation action on the topic
 // (unlisted, pinned, closed...), and moderator action posts (2) for some
@@ -76,6 +81,24 @@ class Forum extends BaseApi {
 
   get url() {
     return config.urls.forum;
+  }
+
+  /** The topics of a tag, the latest activity first; none while nobody has used the tag (Discourse answers 404) */
+  getTaggedTopics(tag: string): Promise<TaggedTopic[]> {
+    const path = `/tag/${encodeURIComponent(tag)}.json`;
+    return this.http.get(path).then(
+      ({ data }) => checkResponse(taggedTopics, data, `GET ${path}`).topic_list.topics,
+      (error: unknown) => {
+        if ((error as { response?: { status?: number } })?.response?.status === 404) {
+          return [];
+        }
+        throw error;
+      }
+    );
+  }
+
+  topicUrl(topic: { id: number; slug: string }): string {
+    return `${this.url}/t/${topic.slug}/${topic.id}`;
   }
 
   getTopic(topicId: number | string) {

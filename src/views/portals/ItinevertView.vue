@@ -1,210 +1,123 @@
 <template>
-  <div class="section">
-    <html-header :title="$gettext('Itinevert')" />
-    <!-- Discover view description -->
-    <div class="box intro" :class="{ 'itinevert-result-header': wizardView === 'result' }">
-      <div class="feed-title has-cursor-pointer">
-        <span class="title is-4 itinevert-title" :class="{ 'is-marginless': !visible }" v-translate>Itinevert</span>
-        <div class="title is-4" v-if="canStartAgain">
-          <button
-            class="start-again-button button tooltip-container"
-            data-tooltip="left"
-            @click="() => changeView('form')"
-          >
-            <fa-icon class="back-icon" icon="arrow-left" aria-hidden="true"></fa-icon>
-            <span v-translate>Start a search again</span>
-            <span class="tooltip" v-translate>The current criteria will be retained</span>
-          </button>
-        </div>
-        <fa-icon
-          v-if="!canStartAgain"
-          class="is-size-6 no-print accordion-icon mt-2"
-          icon="angle-down"
-          :rotation="visible ? 180 : undefined"
-          @click="toggleProperty('visible')"
-        />
-      </div>
-      <itinevert-banner v-show="visible && !canStartAgain" />
-    </div>
-    <div class="box wizard">
-      <itinevert-wizard :view="wizardView" @change-view="changeView"></itinevert-wizard>
-    </div>
+  <div class="section itinevert-page">
+    <html-header :title="title || $gettext('Itinévert')" />
+
+    <header class="itinevert-hero">
+      <img class="itinevert-logo" src="@/assets/img/logo_itinévert_orange.svg" alt="Itinévert" />
+      <h1 class="title is-3">{{ title || $gettext('Itinévert: soft mobility, ready to go') }}</h1>
+      <router-link
+        v-if="articleId"
+        :to="{ name: 'article-edit', params: { id: articleId, lang: $language.current } }"
+        class="itinevert-edit"
+      >
+        <fa-icon icon="edit" aria-hidden="true" />
+        <span>{{ $gettext('Edit this page') }}</span>
+      </router-link>
+    </header>
+
+    <p v-if="!articleId || (loaded && !content && !failed)" class="notification is-info">
+      {{ $gettext('This page is not written yet.') }}
+    </p>
+    <p v-else-if="failed" class="notification is-danger">{{ $gettext('The page could not be loaded.') }}</p>
+    <p v-else-if="!loaded" class="itinevert-loading">
+      <fa-icon icon="circle-notch" spin aria-hidden="true" />
+    </p>
+    <markdown v-else class="itinevert-content" :content="content" :document-id="articleId" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { ref, watch } from 'vue';
 
-import ItinevertBanner from '../../components/itinevert/ItinevertBanner.vue';
-import ItinevertWizard from '../../components/itinevert/ItinevertWizard.vue';
-
+import c2c from '@/js/apis/c2c';
+import type DocumentService from '@/js/apis/c2c/DocumentService';
 import { useGlobalProperties } from '@/js/composables/global-properties';
-import { getPreferences } from '@/js/vue-plugins/local-storage';
+import config from '@/js/config';
 
-// stored under the component name, as before: existing preferences are kept
-const preferences = getPreferences('ItinevertView');
+/**
+ * The Itinévert page: a collaborative article of the wiki, laid out by the members with the layout blocks (cards, tabs,
+ * columns) and the modules of the site (the search, the latest outings...: markdown-modules.ts). Its id differs from
+ * one environment to another: in the configuration of each backend (vite.config.ts).
+ */
+const { $language } = useGlobalProperties();
 
-const { $user } = useGlobalProperties();
+const articleId = config.urls.itinevertArticleId;
+const title = ref('');
+const content = ref('');
+// the request is over, whether the article has a content or not
+const loaded = ref(false);
+const failed = ref(false);
+// the last request: the answer of one asked for another language no longer replaces the article
+let requests = 0;
 
-// the banner is shown to the visitors, hidden to the users
-const visible = ref<boolean>(!$user.isLogged);
-const wizardView = ref('form');
-
-const canStartAgain = computed(
-  () => wizardView.value === 'result' || wizardView.value === 'filter' || wizardView.value === 'loading'
-);
-
-function handlePopstate() {
-  // whenever user press back button in itinevert, we go back to form view
-  if (wizardView.value !== 'form') {
-    changeView('form');
-  } else {
-    history.back();
+function load() {
+  if (!articleId) {
+    return;
   }
+  const request = ++requests;
+  loaded.value = false;
+  failed.value = false;
+  (c2c.article as DocumentService)
+    .getCooked(articleId, $language.current!)
+    .then(({ data }) => {
+      if (request !== requests) {
+        return;
+      }
+      // the locale cooked in the language asked (getCooked)
+      const { cooked } = data as { cooked?: { title?: string | null; description?: string | null } };
+      title.value = cooked?.title ?? '';
+      content.value = cooked?.description ?? '';
+      loaded.value = true;
+    })
+    .catch(() => {
+      if (request === requests) {
+        failed.value = true;
+        loaded.value = true;
+      }
+    });
 }
 
-function changeView(view: string) {
-  // user has clicked on start again, so we are not pushing a new state to history
-  if (view === 'form') {
-    wizardView.value = view;
-  } else if (view === 'filter' || (wizardView.value === 'form' && view === 'result')) {
-    // allow the user to press back button to go back to form view when
-    // he went from form to filter view
-    // he went from form to result view
-    history.pushState(null, 'Itinevert', window.location.href);
-    wizardView.value = view;
-  } else {
-    wizardView.value = view;
-  }
-}
-
-// only the banner is toggled
-function toggleProperty(property: 'visible') {
-  visible.value = !visible.value;
-  preferences.set(`itinevert_${property}`, visible.value);
-}
-
-onMounted(() => {
-  const stored = preferences.get('itinevert_visible');
-  if (stored !== null) {
-    visible.value = stored;
-  }
-  window.addEventListener('popstate', handlePopstate);
-});
-
-onBeforeUnmount(() => {
-  window.removeEventListener('popstate', handlePopstate);
-});
+load();
+// the language changes in place (the language selector)
+watch(() => $language.current, load);
 </script>
 
 <style scoped>
-@import '@/assets/css/media.css';
+.itinevert-page {
+  max-width: 80rem;
+  margin: 0 auto;
+}
 
-@media screen and (--c2c-max-tablet) {
-  .feed-title {
-    padding-left: 0;
-    padding-right: 0;
-  }
-
-  .section {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .itinevert-result-header {
-    position: fixed;
-    width: 100%;
-    top: 3.25rem;
-    left: 0;
-    background: var(--app-bar);
-    /* under the site notice (20, App.vue) */
-    z-index: 19;
-  }
-
-  .wizard {
-    flex-grow: 1;
-  }
-
-  .tooltip-container {
-    display: none;
-  }
+.itinevert-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.5rem;
+  margin-bottom: 1rem;
 
   .title {
-    width: 100%;
-  }
-
-  .start-again-button {
-    font-size: 12px;
-    margin-top: 0px;
+    flex: 1;
+    margin-bottom: 0;
   }
 }
 
-.feed-title {
-  display: flex;
+.itinevert-logo {
+  width: 6rem;
+  flex-shrink: 0;
+}
+
+.itinevert-edit {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  margin-bottom: 0;
-  .itinevert-title {
-    margin-bottom: 0px !important;
-  }
-
-  span:first-child {
-    flex-grow: 1;
-  }
+  gap: 0.4rem;
 }
 
-.intro {
-  margin-bottom: var(--c2c-size-6);
+.itinevert-loading {
+  font-size: 2rem;
+  text-align: center;
 }
 
-.start-again-button {
-  font-weight: bold;
-  border: 1px solid black;
-}
-
-.tooltip-container {
-  position: relative;
-  display: inline-block;
-  cursor: pointer;
-}
-
-/* base tooltip */
-.tooltip {
-  position: absolute;
-  opacity: 0;
-  transition: 0.2s;
-  background: rgba(0, 0, 0, 0.8);
-  color: var(--c2c-white);
-  padding: 5px 10px;
-  border-radius: 4px;
-  white-space: nowrap;
-  pointer-events: none;
-}
-
-/* show on hover */
-.tooltip-container:hover .tooltip {
-  opacity: 1;
-}
-
-/* LEFT position */
-[data-tooltip='left'] .tooltip {
-  top: 50%;
-  right: calc(100% + 8px);
-  transform: translateY(-50%);
-}
-
-[data-tooltip='left'] .tooltip::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 100%;
-  transform: translateY(-50%);
-  border-left: 6px solid rgba(0, 0, 0, 0.8);
-  border-top: 6px solid transparent;
-  border-bottom: 6px solid transparent;
-}
-
-.back-icon {
-  padding-right: 1rem;
+.itinevert-content {
+  font-size: 1.05rem;
 }
 </style>
