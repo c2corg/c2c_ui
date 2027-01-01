@@ -262,14 +262,21 @@ describe('ImageViewer', () => {
     });
 
     // the gestures of a trackpad: the fingers speed up, then the momentum slows down, until the next swipe
-    const swipeThenMomentum = [3, 10, 28, 55, 70, 60, 45, 32, 23, 16, 11, 8, 6];
+    const momentumTail = [5, 4, 4, 3, 3, 2, 2, 2, 1, 1, 1, 1, 1];
+    const swipeThenMomentum = [3, 10, 28, 55, 70, 60, 45, 32, 23, 16, 11, 8, 6, ...momentumTail];
 
     it.each([
       ['swipes that start during the momentum of the previous one', Array(3).fill(swipeThenMomentum).flat(), 16, 3],
-      ['swipes that start before the momentum slowed much', [...swipeThenMomentum.slice(0, 9), 35, 55, 60], 16, 2],
-      ['notches of a mouse wheel', [100, 100, 100], 120, 3],
+      [
+        'swipes that start before the momentum slowed much',
+        [...swipeThenMomentum.slice(0, 9), ...Array<number>(18).fill(23), 35, 55, 60],
+        16,
+        2,
+      ],
+      ['notches of a mouse wheel', [100, 100, 100], 450, 3],
+      ['turns allowed to quick notches of a mouse wheel, one every 400 ms', Array<number>(5).fill(100), 120, 2],
       ['frames that add up two events of the momentum', [...swipeThenMomentum, 12, 4, 3, 6, 2, 2], 16, 1],
-      ['a finger that slows down and speeds up again a little', [30, 60, 45, 28, 33, 38, 30], 16, 1],
+      ['a finger that slows down and speeds up again a little', [30, 60, 45, 28, 33, 38, 30], 100, 1],
     ])('turns as many images as there are %s', async (_name, deltas, pause, turns) => {
       const { wrapper, swiperElement } = await showViewer();
       // stubbed: without a layout, Swiper goes past the last image
@@ -282,6 +289,25 @@ describe('ImageViewer', () => {
       }
 
       expect(slideNext).toHaveBeenCalledTimes(turns);
+      wrapper.unmount();
+    });
+
+    it('turns no image again within 400 ms, and drops the swipe made meanwhile', async () => {
+      const { wrapper, swiperElement } = await showViewer();
+      const slideNext = vi
+        .spyOn(swiperElement.swiper as unknown as { slideNext(): void }, 'slideNext')
+        .mockImplementation(() => {});
+
+      await wheel({ deltaY: 30 });
+      // another gesture, too soon, whose momentum goes on after the 400 ms
+      await wheel({ deltaY: 30 }, 250);
+      for (let i = 0; i < 12; i++) {
+        await wheel({ deltaY: 30 }, 16);
+      }
+      expect(slideNext).toHaveBeenCalledTimes(1);
+
+      await wheel({ deltaY: 30 });
+      expect(slideNext).toHaveBeenCalledTimes(2);
       wrapper.unmount();
     });
 

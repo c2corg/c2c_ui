@@ -16,6 +16,9 @@ const MIN_NOTCH = 40;
 const NOTCH_PAUSE = 40;
 // a gesture shorter than this is a shaky finger
 const MIN_SCROLL = 20;
+// the shortest time between two turns the same way: a quick flick, whose uneven speed can look like several swipes,
+// doesn't run through the images
+const TURN_PAUSE = 400;
 
 // the parts of the active slide, and how far the image can be moved each way from its centre
 function zoomedImage(swiper: Swiper) {
@@ -75,6 +78,8 @@ function createGestures() {
   let peak = 0;
   let low = 0;
   let rises = 0;
+  let lastTurn = -Infinity;
+  let lastWay = 0;
 
   // whether this event starts another gesture, within the events of the one that turned the image
   const startsAgain = (size: number, pause: number) => {
@@ -139,6 +144,13 @@ function createGestures() {
       used = { axis, way };
       peak = low = size;
       rises = 0;
+      // too soon: the gesture is used all the same, or the rest of it would turn the image later. Going back is not
+      // limited: the momentum never does
+      if (way === lastWay && now - lastTurn < TURN_PAUSE) {
+        return 0;
+      }
+      lastTurn = now;
+      lastWay = way;
       return way;
     },
   };
