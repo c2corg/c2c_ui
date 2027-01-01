@@ -251,11 +251,15 @@ describe('upload-file uploadFile', () => {
   // the server answers the size it stores and, when asked, a preview
   const PREVIEW = 'data:image/jpeg;base64,/9j/';
   const upload = async (file: File, angle = 0, stored: Record<string, number> = {}) => {
-    const send = vi.spyOn(c2c, 'uploadImage').mockImplementation((data, _progress, onSuccess, _onFailure, options) => {
-      const preview = options?.preview ? { preview: PREVIEW } : {};
-      onSuccess({ data: { filename: '1_2.jpg', ...stored, ...preview } } as Parameters<typeof onSuccess>[0]);
-      return Promise.resolve() as ReturnType<typeof c2c.uploadImage>;
-    });
+    // the spy is shared by the uploads of a test: only what this upload sent
+    const send = vi
+      .spyOn(c2c, 'uploadImage')
+      .mockClear()
+      .mockImplementation((data, _progress, onSuccess, _onFailure, options) => {
+        const preview = options?.preview ? { preview: PREVIEW } : {};
+        onSuccess({ data: { filename: '1_2.jpg', ...stored, ...preview } } as Parameters<typeof onSuccess>[0]);
+        return Promise.resolve() as ReturnType<typeof c2c.uploadImage>;
+      });
     const dataUrls: (string | null)[] = [];
     const document = await new Promise<Record<string, unknown>>((resolve, reject) =>
       uploadFile(file, angle, (dataUrl) => dataUrls.push(dataUrl), vi.fn(), resolve, reject)
