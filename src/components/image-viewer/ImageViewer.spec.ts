@@ -96,12 +96,12 @@ let page = 0;
 type User = { isLogged: boolean; isModerator: boolean; id: number | null };
 const loggedOut: User = { isLogged: false, isModerator: false, id: null };
 
-async function showViewer({ isMobile = false, shown = image(2) as ViewerImage, user = loggedOut } = {}) {
+async function showViewer({ isMobile = false, shown = image(2) as ViewerImage, user = loggedOut, routed = true } = {}) {
   await router.push(`/articles/${++page}`);
   const wrapper = mount(ImageViewer, {
     attachTo: document.body,
     global: {
-      plugins: [router],
+      plugins: routed ? [router] : [],
       stubs: {
         DocumentLink: true,
         EditLink: true,
@@ -721,6 +721,350 @@ describe('ImageViewer', () => {
     img.dispatchEvent(new Event('error'));
     expect(img.getAttribute('src')).toBe('https://media.example.org/1588000000_2MI.jpg');
     wrapper.unmount();
+  });
+
+  describe('HD', () => {
+    const MEDIA = 'https://media.example.org';
+    const original = (id: number) => `${MEDIA}/1588000000_${id}.jpg`;
+    const big = (id: number) => `${MEDIA}/1588000000_${id}BI.jpg`;
+
+    type Wrapper = Awaited<ReturnType<typeof showViewer>>['wrapper'];
+
+    const resize = async (width: number, height: number, ratio = 1) => {
+      vi.stubGlobal('innerWidth', width);
+      vi.stubGlobal('innerHeight', height);
+      vi.stubGlobal('devicePixelRatio', ratio);
+      window.dispatchEvent(new Event('resize'));
+      await flushPromises();
+    };
+
+    // the originals are loaded aside, which jsdom doesn't do: they load at once, but the ones failing or held back
+    const failing = new Set<string>();
+    const held = new Map<string, () => void>();
+    let holding = false;
+    const requested: string[] = [];
+    class LoadedImage {
+      onload = () => {};
+      onerror = () => {};
+      set src(url: string) {
+        requested.push(url);
+        const done = () => (failing.has(url) ? this.onerror() : this.onload());
+        if (holding) {
+          held.set(url, done);
+        } else {
+          queueMicrotask(done);
+        }
+      }
+    }
+
+    beforeEach(async () => {
+      failing.clear();
+      held.clear();
+      holding = false;
+      requested.length = 0;
+      vi.stubGlobal('Image', LoadedImage);
+      await resize(2560, 1440);
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    const button = (wrapper: Wrapper) => wrapper.find('.image-viewer-hd');
+    const img = (wrapper: Wrapper, id: number) => wrapper.find<HTMLImageElement>(`img[alt="image ${id}"]`);
+    const src = (wrapper: Wrapper, id: number) => img(wrapper, id).attributes('src');
+    const toggle = async (wrapper: Wrapper) => {
+      await button(wrapper).trigger('click');
+      await flushPromises();
+    };
+    const fail = async (wrapper: Wrapper, id: number) => {
+      img(wrapper, id).element.dispatchEvent(new Event('error'));
+      await flushPromises();
+    };
+    const close = async () => {
+      const back = popstate();
+      escape();
+      await back;
+      await flushPromises();
+    };
+    const show = async (wrapper: Wrapper, id: number) => {
+      (wrapper.vm as unknown as ImageViewerApi).show(image(id));
+      await flushPromises();
+    };
+
+    it('leaves the BI image and its AVIF one untouched until the original is loaded', async () => {
+      holding = true;
+      config.urls.modernThumbnailsTimestamp = 1;
+      const { wrapper } = await showViewer({ shown: { ...image(2), filename: '1700000000_2.jpg' } });
+      const shown = () => img(wrapper, 2).element.parentElement!.innerHTML;
+      const before = shown();
+      expect(before).toContain('1700000000_2BI.avif');
+
+      await toggle(wrapper);
+
+      expect(requested).toEqual([`${MEDIA}/1700000000_2.jpg`]);
+      expect(shown()).toBe(before);
+
+      held.get(`${MEDIA}/1700000000_2.jpg`)!();
+      await flushPromises();
+
+      expect(src(wrapper, 2)).toBe(`${MEDIA}/1700000000_2.jpg`);
+      expect(img(wrapper, 2).element.parentElement!.querySelector('source')).toBeNull();
+      wrapper.unmount();
+      config.urls.modernThumbnailsTimestamp = 0;
+    });
+
+    it('stays on the BI image of an original that cannot be loaded, until switched off and on', async () => {
+      failing.add(original(2));
+      const { wrapper } = await showViewer();
+
+      await toggle(wrapper);
+
+      expect(src(wrapper, 2)).toBe(big(2));
+
+      failing.clear();
+      await toggle(wrapper);
+      await toggle(wrapper);
+
+      expect(src(wrapper, 2)).toBe(original(2));
+      wrapper.unmount();
+    });
+
+    it.each([
+      [1920, 1080, 1, true],
+      [2560, 1440, 1, true],
+      // iPad, both ways
+      [1180, 820, 2, true],
+      [820, 1180, 2, true],
+      [1024, 500, 2, true],
+      // not more pixels than the BI image
+      [1366, 768, 1, false],
+      [1900, 1000, 1, false],
+      // a window too small: phones, both ways, however dense
+      [390, 844, 3, false],
+      [844, 390, 3, false],
+      [1023, 600, 2, false],
+      [1024, 499, 2, false],
+    ])('is offered in a window of %i x %i at a ratio of %f: %s', async (width, height, ratio, offered) => {
+      await resize(width, height, ratio);
+
+      const { wrapper } = await showViewer();
+
+      expect(button(wrapper).exists()).toBe(offered);
+      wrapper.unmount();
+    });
+
+    it.each([
+      ['a wide original', { width: 1901, height: 1000 }, true],
+      ['a tall original', { width: 1000, height: 3000 }, true],
+      ['an SVG', { width: 100, height: 100, filename: '1588000000_2.SVG' }, true],
+      ['an original of an unknown size', { width: null, height: null }, true],
+      ['an original no larger than the screen needs', { width: 1900, height: 1200 }, false],
+      ['a small original', { width: 800, height: 600 }, false],
+    ])('is offered for %s: %s', async (_name, size, offered) => {
+      const { wrapper } = await showViewer({ shown: { ...image(2), ...size } });
+
+      expect(button(wrapper).exists()).toBe(offered);
+      wrapper.unmount();
+    });
+
+    it('is off by default, and shows the original instead of the BI images once on', async () => {
+      config.urls.modernThumbnailsTimestamp = 1;
+      try {
+        const { wrapper } = await showViewer();
+        const sources = () => img(wrapper, 2).element.parentElement!.querySelectorAll('source');
+        expect(button(wrapper).attributes('aria-pressed')).toBe('false');
+        // named by its text, "HD", that the title only explains
+        expect(button(wrapper).text()).toBe('HD');
+        expect(button(wrapper).attributes('aria-label')).toBeUndefined();
+        expect(button(wrapper).attributes('title')).toBe('High definition');
+        expect(src(wrapper, 2)).toBe(big(2));
+
+        await toggle(wrapper);
+
+        expect(button(wrapper).attributes('aria-pressed')).toBe('true');
+        expect(src(wrapper, 2)).toBe(original(2));
+        // no AVIF BI image taking its place
+        expect(sources()).toHaveLength(0);
+
+        await toggle(wrapper);
+
+        expect(button(wrapper).attributes('aria-pressed')).toBe('false');
+        expect(src(wrapper, 2)).toBe(big(2));
+        expect(sources()[0].getAttribute('srcset')).toBe(`${MEDIA}/1588000000_2BI.avif`);
+        wrapper.unmount();
+      } finally {
+        config.urls.modernThumbnailsTimestamp = 0;
+      }
+    });
+
+    it('fills the slide with an SVG original, which may have no size of its own', async () => {
+      const { wrapper } = await showViewer({ shown: { ...image(2), filename: '1588000000_2.svg' } });
+      const picture = () => img(wrapper, 2).element.parentElement!;
+      expect(picture().className).toBe('');
+
+      await toggle(wrapper);
+
+      expect(src(wrapper, 2)).toBe(`${MEDIA}/1588000000_2.svg`);
+      expect(picture().className).toBe('image-viewer-vector');
+      wrapper.unmount();
+    });
+
+    it.each([
+      ['an unknown size', {}],
+      ['a known size', { width: 3000, height: 2000 }],
+    ])('takes the original of an embedded image of %s from the API proxy', async (_name, size) => {
+      // its file name is the one of its thumbnail: .jpg for an SVG or AVIF original too, whatever its size
+      const { wrapper } = await showViewer({ shown: { ...image(2), ...size, filenameFromThumbnail: true } });
+
+      await toggle(wrapper);
+
+      expect(src(wrapper, 2)).toBe('https://api.example.org/images/proxy/2');
+      expect(img(wrapper, 2).element.parentElement!.className).toBe('image-viewer-vector');
+      await fail(wrapper, 2);
+      expect(src(wrapper, 2)).toBe(big(2));
+      wrapper.unmount();
+    });
+
+    it('stays on the BI image of an image not worth the original, without a button', async () => {
+      const { wrapper, swiperElement } = await showViewer();
+      (wrapper.vm as unknown as ImageViewerApi).push({ ...image(3), width: 800, height: 600 });
+      await flushPromises();
+      await toggle(wrapper);
+
+      swiperElement.swiper.slideTo(2, 0);
+      await flushPromises();
+
+      expect(wrapper.find('.image-viewer-title').text()).toBe('image 3');
+      expect(src(wrapper, 3)).toBe(big(3));
+      expect(button(wrapper).exists()).toBe(false);
+      wrapper.unmount();
+    });
+
+    it('shows the original of the images looked at only, which keep it until it is switched off', async () => {
+      const { wrapper, swiperElement } = await showViewer();
+      (wrapper.vm as unknown as ImageViewerApi).push(image(3));
+      await flushPromises();
+
+      await toggle(wrapper);
+
+      // not the neighbours in advance
+      expect([src(wrapper, 1), src(wrapper, 2), src(wrapper, 3)]).toEqual([big(1), original(2), big(3)]);
+
+      swiperElement.swiper.slideTo(0, 0);
+      await flushPromises();
+
+      expect([src(wrapper, 1), src(wrapper, 2)]).toEqual([original(1), original(2)]);
+
+      await toggle(wrapper);
+
+      expect([src(wrapper, 1), src(wrapper, 2)]).toEqual([big(1), big(2)]);
+
+      // on again: the image shown, not the ones looked at before
+      await toggle(wrapper);
+
+      expect([src(wrapper, 1), src(wrapper, 2)]).toEqual([original(1), big(2)]);
+      wrapper.unmount();
+    });
+
+    it('goes back to the BI image when the original fails, and tries it again once switched on again', async () => {
+      const { wrapper } = await showViewer();
+      await toggle(wrapper);
+
+      await fail(wrapper, 2);
+
+      expect(src(wrapper, 2)).toBe(big(2));
+      // the fallbacks of the BI image still apply
+      await fail(wrapper, 2);
+      expect(src(wrapper, 2)).toBe(`${MEDIA}/1588000000_2MI.jpg`);
+
+      await toggle(wrapper);
+      await toggle(wrapper);
+
+      expect(src(wrapper, 2)).toBe(original(2));
+      wrapper.unmount();
+    });
+
+    it('goes back to the AVIF BI image when the original fails', async () => {
+      config.urls.modernThumbnailsTimestamp = 1;
+      try {
+        const { wrapper } = await showViewer();
+        await toggle(wrapper);
+
+        await fail(wrapper, 2);
+
+        const source = img(wrapper, 2).element.parentElement!.querySelector('source')!;
+        expect(source.getAttribute('srcset')).toBe(`${MEDIA}/1588000000_2BI.avif`);
+        expect(src(wrapper, 2)).toBe(big(2));
+        wrapper.unmount();
+      } finally {
+        config.urls.modernThumbnailsTimestamp = 0;
+      }
+    });
+
+    it('shows the BI images in a window made too small, and the originals again once large enough', async () => {
+      const { wrapper } = await showViewer();
+      await toggle(wrapper);
+
+      await resize(1280, 720);
+
+      expect(button(wrapper).exists()).toBe(false);
+      expect(src(wrapper, 2)).toBe(big(2));
+
+      await resize(2560, 1440);
+
+      expect(button(wrapper).attributes('aria-pressed')).toBe('true');
+      expect(src(wrapper, 2)).toBe(original(2));
+      wrapper.unmount();
+    });
+
+    it('stays on when the viewer is closed and opened again', async () => {
+      const { wrapper } = await showViewer();
+      await toggle(wrapper);
+
+      await close();
+      await show(wrapper, 1);
+
+      expect(button(wrapper).attributes('aria-pressed')).toBe('true');
+      expect(src(wrapper, 1)).toBe(original(1));
+      wrapper.unmount();
+    });
+
+    it.each([
+      ['query', { query: { lang: 'en' } }, 'true'],
+      ['hash', { hash: '#comments' }, 'true'],
+      ['path', { path: '/articles/another' }, 'false'],
+    ])('on a change of the %s of the page: pressed %s', async (_name, to, pressed) => {
+      const { wrapper } = await showViewer();
+      await toggle(wrapper);
+      await close();
+
+      await router.push({ path: router.currentRoute.value.path, ...to });
+      await flushPromises();
+      await show(wrapper, 2);
+
+      expect(button(wrapper).attributes('aria-pressed')).toBe(pressed);
+      expect(src(wrapper, 2)).toBe(pressed === 'true' ? original(2) : big(2));
+      wrapper.unmount();
+    });
+
+    it('is switched off by a link of the viewer to another page', async () => {
+      const { wrapper } = await showViewer();
+      await toggle(wrapper);
+
+      await router.push('/images/2');
+      await flushPromises();
+      await show(wrapper, 2);
+
+      expect(button(wrapper).attributes('aria-pressed')).toBe('false');
+      wrapper.unmount();
+    });
+
+    it('works without a router', async () => {
+      const { wrapper } = await showViewer({ routed: false });
+
+      await toggle(wrapper);
+
+      expect(src(wrapper, 2)).toBe(original(2));
+      wrapper.unmount();
+    });
   });
 
   describe('title', () => {

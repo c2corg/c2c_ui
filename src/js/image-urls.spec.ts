@@ -331,7 +331,14 @@ describe('getEmbeddedImage', () => {
           'c2c:height': '2000',
         })
       )
-    ).toEqual({ document_id: 12, filename: '1588000000_12.jpg', width: 3000, height: 2000 });
+    ).toEqual({
+      document_id: 12,
+      filename: '1588000000_12.jpg',
+      // the original of an SVG or of an AVIF image has another extension
+      filenameFromThumbnail: true,
+      width: 3000,
+      height: 2000,
+    });
     // an original ([img=12 orig])
     expect(
       getEmbeddedImage(img({ 'c2c:document-id': '12', 'c2c:url': `${config.urls.media}/1588000000_12.png` }))
