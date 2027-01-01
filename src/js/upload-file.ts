@@ -50,8 +50,12 @@ const REFERENCE_SIDE = 3072;
 const MIN_PIXELS = 4096 * 3072;
 const MAX_PIXELS = 20_000_000;
 const MAX_CANVAS_PIXELS = 4096 * 4096;
-// MAX_UPLOAD_SIZE of c2c_images: over it, the server answers 413
-const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
+// Keep in sync, the upload limit is in three places:
+// - here;
+// - c2c_images: MAX_UPLOAD_SIZE (src/config.ts), the same value: over it, the server answers 413;
+// - v6-docker-compose: std.cache_req_body (images/v7/c2corg_varnish/vcl/processing.vcl), a little more: it counts the
+//   whole request, with the form around the file, and closes the connection without an answer over it.
+const MAX_UPLOAD_BYTES = 10_000_000;
 // a drawing over it is drawn smaller, by the ratio of the sizes (the bytes of a PNG follow the pixels) and this margin
 const FIT_MARGIN = 0.95;
 const MAX_FIT_ATTEMPTS = 4;
