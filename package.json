@@ -82,7 +82,7 @@
     "@vitejs/plugin-vue": "6.1.2",
     "@vue/test-utils": "2.6.0",
     "@vue/tsconfig": "0.9.1",
-    "browserslist": "4.29.6",
+    "browserslist": "4.30.0",
     "cross-env": "10.1.0",
     "eslint": "10.17.0",
     "eslint-config-prettier": "10.2.0",
