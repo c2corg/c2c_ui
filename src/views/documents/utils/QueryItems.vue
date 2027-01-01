@@ -86,6 +86,13 @@
         hide-label
       />
 
+      <activity-query-item
+        v-if="fields.activities?.url"
+        :key="documentType"
+        :field="fields.activities"
+        class="query-item-component"
+      />
+
       <!-- the activities and the areas of the user: next to the filters they set -->
       <load-user-preferences-button class="is-hidden-mobile query-item-component" />
 
@@ -184,6 +191,7 @@ const documentsCache: Record<string, CachedDocument> = {};
 import { computed, reactive, ref, useTemplateRef, watch } from 'vue';
 import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router';
 
+import ActivityQueryItem from './ActivityQueryItem.vue';
 import AssociationQueryItem from './AssociationQueryItem.vue';
 import ExportCsvButton from './ExportCsvButton.vue';
 import LoadUserPreferencesButton from './LoadUserPreferencesButton.vue';
@@ -291,7 +299,8 @@ const categorizedFields = computed(() => {
 
     let addCategory = false;
 
-    for (const name of fieldsByCategory[documentType.value][category]) {
+    // the activities have their own button on the line of the filters
+    for (const name of fieldsByCategory[documentType.value][category].filter((name) => name !== 'activities')) {
       const field = fields.value[name];
       if (field !== undefined && field.url) {
         addCategory = true;
@@ -509,6 +518,17 @@ watch(() => JSON.stringify([route.path, withoutDisplaySettings(route.query), rou
   margin-bottom: 0.5rem;
 }
 
+/* the button of the activities, as high and as square as the other filters */
+.activity-query-item {
+  --picker-height: 2.214rem;
+  --picker-disc: 1.714rem;
+  --picker-overlap: 0.625rem;
+  --picker-padding: 0.0625rem;
+  --picker-radius: 0.375rem;
+
+  vertical-align: top;
+}
+
 .title-input {
   display: inline-flex;
   margin-bottom: 0 !important;
@@ -550,6 +570,13 @@ watch(() => JSON.stringify([route.path, withoutDisplaySettings(route.query), rou
 }
 
 @media screen and (--c2c-max-tablet) {
+  /* the buttons are small there (is-size-7-mobile) */
+  .activity-query-item {
+    --picker-height: 1.786rem;
+    --picker-disc: 1.357rem;
+    --picker-overlap: 0.5rem;
+  }
+
   .query-item-component {
     margin-right: 0.25em;
   }
