@@ -80,7 +80,7 @@ describe('riskOverlay', () => {
     expect(map.layout['yeti-risk'].visibility).toBe('none');
     expect(map.layout['yeti-extent-edge'].visibility).toBe('none');
   });
-  it('never gives the map a URL to fetch: the CSP of the site blocks a data: one', async () => {
+  it('gives the map the decoded image, never a URL to fetch', async () => {
     const Yetix = useYetixStore();
     const map = newMap();
     riskOverlay((text) => text).add(map as never, anchors, fakeHost());

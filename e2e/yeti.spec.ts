@@ -98,6 +98,9 @@ test('Yeti draws the risk under the Content-Security-Policy of the site', async 
   const canvas = page.locator('canvas.maplibregl-canvas').first();
   await expect(canvas).toBeVisible();
 
+  // MapLibre fetches the images it is given as data: URLs
+  expect(await page.evaluate(() => fetch('data:,ok').then((response) => response.text()))).toBe('ok');
+
   // the answer of the YETI service, given to the store: a blue image over the Alps
   await page.evaluate(() => {
     const canvas = document.createElement('canvas');
