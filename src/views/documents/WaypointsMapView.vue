@@ -272,7 +272,8 @@ const editColor = ref<string | undefined>(undefined);
 const findTrack = (id: string | null) =>
   id ? gpsFiles.files.flatMap((file) => file.tracks).find((track) => track.id === id) : undefined;
 
-const DRAWING_MODES: DrawingMode[] = ['paths', 'straight', 'freehand'];
+// the first one is the default
+const DRAWING_MODES: DrawingMode[] = ['straight', 'paths', 'freehand'];
 
 const edit = computed<MapEdit | null>(() =>
   editing.value

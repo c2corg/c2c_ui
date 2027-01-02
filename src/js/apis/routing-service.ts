@@ -1,5 +1,5 @@
 // The way between two places along the paths of OpenStreetMap: BRouter (https://github.com/abrensch/brouter), an open
-// source engine that can be hosted. Only the two positions are sent.
+// source engine that can be hosted, here the public server of cartes.app. Only the two positions are sent.
 
 import { HttpClient } from '@/js/apis/http';
 import { distance } from '@/js/geo/geometry';
@@ -19,7 +19,7 @@ const DECIMALS = 6;
 const TOLERANCE = 5;
 
 class RoutingService {
-  private http = new HttpClient({ baseURL: 'https://brouter.de' });
+  private http = new HttpClient({ baseURL: 'https://serveur.cartes.app' });
 
   /** The positions of the way ([longitude, latitude]), or null when there is none */
   findPath = async (from: number[], to: number[], signal?: AbortSignal): Promise<number[][] | null> => {
