@@ -3,6 +3,7 @@
 
 .has-hover-background:hover {
   background: var(--c2c-hover-background);
+  --link-backdrop: var(--c2c-hover-background);
 }
 
 /* a link to another site: the hover is tinted */
@@ -191,10 +192,6 @@
 .card,
 .modal-card-body {
   --link-backdrop: var(--app-surface);
-}
-
-.has-hover-background:hover {
-  --link-backdrop: var(--c2c-hover-background);
 }
 
 .has-visited-title .visited-title {
