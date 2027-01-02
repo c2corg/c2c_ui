@@ -1,5 +1,5 @@
 <template>
-  <div class="box no-print map-box" :class="{ 'is-edge-to-edge': !hasProfile }">
+  <div class="box no-print map-box" :class="{ 'is-edge-to-edge': !hasProfile, 'has-footer': hasFooter }">
     <div v-if="document.areas && document.areas.length" class="has-text-centered">
       <icon-area />
       <span>&nbsp;</span>
@@ -177,6 +177,16 @@ const hasMapLinks = computed(
   () => (props.document.maps && props.document.maps.length !== 0) || props.document.maps_info
 );
 
+// something under the map in the box (profile, links, buttons): the map then does not reach the bottom of the card
+const hasFooter = computed(
+  () =>
+    hasProfile.value ||
+    hasProtectionArea.value ||
+    showStatisticsLink.value ||
+    Boolean(showDownloadTraceButtons.value) ||
+    Boolean(hasMapLinks.value)
+);
+
 function onElevationProfile(event: unknown) {
   const { action, hide } = event as { action: string; hide: boolean };
   if (action === 'toggle_fullscreen') {
@@ -320,6 +330,22 @@ onBeforeUnmount(() => {
     > * {
       position: absolute;
       inset: 0;
+    }
+  }
+}
+
+/* a page with joined cards (helpers.css): the map up to the sides of its card, and to its bottom when nothing follows,
+   then inside the padding as the window widens. Not a pinned or full screen map, out of the card */
+@media screen and (--c2c-min-tablet) {
+  .is-joined-cards :not(:fullscreen) > .map-container.fill-parent {
+    margin-inline: calc(var(--joined-map-inset) - var(--joined-padding));
+  }
+
+  .is-joined-cards .map-box:not(.has-footer) {
+    /* the empty row of buttons under the map pulls the bottom of the card up by 0.5rem: none under the map while the
+       cards are joined, and the usual 1.4 times the inset of the sides (the margin of 1rem) once spaced */
+    :not(:fullscreen) > .map-container.fill-parent {
+      margin-bottom: calc(var(--joined-map-inset) * 1.4 + 0.5rem - var(--joined-padding));
     }
   }
 }

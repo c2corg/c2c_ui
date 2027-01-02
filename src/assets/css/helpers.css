@@ -200,3 +200,72 @@
     width: 70%;
   }
 }
+
+/*
+ * Document pages in two columns (map column and main column): on a narrow one (a phone held sideways, a small tablet),
+ * the cards are joined: a thin band between them, and between them and the side menu and the top bar. They go up to the
+ * right edge of the window, and the map up to the sides of its card (MapBox.vue). The usual spacing comes back as the
+ * window widens, all of it from 1100px. !important: over the phone spacing of App.vue, which includes 769px.
+ */
+@media screen and (--c2c-min-tablet) {
+  .section.is-joined-cards {
+    /* grows from the desktop breakpoint on; negative below it, where each clamp() keeps its first value */
+    --joined-ramp: calc(100vw - 1024px);
+    --joined-gap: clamp(4px, calc(4px + var(--joined-ramp) * 0.31), 1.5rem);
+    /* over the page, 2px of the line under the top bar: a gap is left to see below it */
+    --joined-top: clamp(6px, calc(6px + var(--joined-ramp) * 0.31), 1.5rem);
+    /* right and bottom: the left and the top keep a gap to the side menu and to the top bar */
+    --joined-edge: clamp(0px, calc(var(--joined-ramp) * 0.36), 1.5rem);
+    --joined-padding: clamp(0.75rem, calc(0.75rem + var(--joined-ramp) * 0.12), 1.25rem);
+    /* between a card and its map */
+    --joined-map-inset: clamp(0px, calc(var(--joined-ramp) * 0.31), 1.25rem);
+
+    padding: var(--joined-top) var(--joined-edge) var(--joined-edge) var(--joined-gap) !important;
+
+    > .columns {
+      /* half a gap out of each side, but on the right no further than the edge of the page: no horizontal scroll */
+      --joined-side: min(calc(var(--joined-gap) / 2), var(--joined-edge));
+
+      margin: calc(var(--joined-gap) / -2) calc(-1 * var(--joined-side)) calc(var(--joined-gap) / -2)
+        calc(var(--joined-gap) / -2);
+
+      &:not(:last-child) {
+        margin-bottom: calc(var(--joined-gap) / 2);
+      }
+
+      > .column {
+        padding: calc(var(--joined-gap) / 2);
+      }
+
+      > .column.is-9 {
+        padding-right: var(--joined-side);
+      }
+    }
+
+    .box {
+      padding: var(--joined-padding);
+    }
+
+    .box:not(:last-child),
+    .feed-card {
+      margin-bottom: var(--joined-gap) !important;
+    }
+
+    /* the notices between the cards (archived version, sensitive areas, fundraiser): as far as a card */
+    > .view-container > div > .notification,
+    > .columns > .column > .notification:not(:last-child) {
+      margin-bottom: var(--joined-gap);
+    }
+
+    /* the columns of the feed of a profile: a gap apart, and no further than the edge of the page either */
+    > .columns > .column > .columns {
+      column-gap: calc(var(--joined-gap) - 2 * var(--joined-side));
+      margin-inline: calc(-1 * var(--joined-side));
+
+      > .column {
+        flex-shrink: 1;
+        padding-inline: var(--joined-side);
+      }
+    }
+  }
+}
