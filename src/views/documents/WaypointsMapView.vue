@@ -113,6 +113,7 @@ import type { DensityTrack } from '@/components/map/density-overlays';
 import { PROTECTION_AREAS_MIN_ZOOM } from '@/components/map/map-layers';
 import { MONOCHROME_URL_KEY, withoutDisplaySettings } from '@/components/map/map-url-keys';
 import { overlayActivities, overlayActivityFilters } from '@/components/map/overlay-activities';
+import type { DrawingMode } from '@/components/map/track-editor';
 import { WAYPOINTS_LIMIT, waypointsZoomedIn } from '@/components/map/waypoints-overlay';
 import { winterRouteTitle } from '@/components/map/winter-route';
 import type { WinterRoute } from '@/components/yeti/yetix-types';
@@ -271,6 +272,9 @@ const editColor = ref<string | undefined>(undefined);
 const findTrack = (id: string | null) =>
   id ? gpsFiles.files.flatMap((file) => file.tracks).find((track) => track.id === id) : undefined;
 
+// the first one is the default
+const DRAWING_MODES: DrawingMode[] = ['straight', 'paths', 'freehand'];
+
 const edit = computed<MapEdit | null>(() =>
   editing.value
     ? {
@@ -281,6 +285,7 @@ const edit = computed<MapEdit | null>(() =>
         color: findTrack(editedTrackId.value)?.color ?? editColor.value,
         key: editSession.value,
         helpTarget: '.waypoints-map-view-help',
+        modes: DRAWING_MODES,
       }
     : null
 );
