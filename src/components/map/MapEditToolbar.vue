@@ -450,18 +450,20 @@ const hint = computed(() => {
     font-size: 0.78rem;
     font-weight: normal;
   }
+}
 
-  &:hover {
-    background: var(--c2c-white-ter);
-  }
+/* over the white text that map-controls.css gives the buttons of the map on hover and focus */
+.map-edit-modes.ol-control button:is(:hover, :focus) {
+  background: var(--c2c-white-ter);
+  color: var(--c2c-text);
+}
 
-  &.is-chosen {
-    background: var(--c2c-primary);
-    color: white;
+.map-edit-modes.ol-control button.is-chosen {
+  background: var(--c2c-primary);
+  color: white;
 
-    small {
-      color: inherit;
-    }
+  small {
+    color: inherit;
   }
 }
 

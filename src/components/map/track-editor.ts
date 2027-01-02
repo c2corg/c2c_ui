@@ -170,7 +170,7 @@ const boxContains = (outer: Box, inner: Box) =>
   inner[0] >= outer[0] && inner[1] >= outer[1] && inner[2] <= outer[2] && inner[3] <= outer[3];
 
 // a way looked for, between two positions next to each other. `path`: undefined until the answer, null without a way
-type Leg = { from: number[]; to: number[]; request: { path?: number[][] | null } };
+type Leg = { from: number[]; to: number[]; request: { path?: number[][] | null; told?: boolean } };
 
 // the ways looked for are those of the geometry: an undo or a redo gives them back to it, whose answer may have come since
 type Snapshot = { geometry: EditGeometry; selection: Selection; legs: Leg[] };
@@ -461,7 +461,7 @@ export class TrackEditor {
       this.selection = null;
       this.rectangle = false;
       this.cancelRectangle();
-    }
+    } else this.cancelStroke();
     this.clearHover();
     this.render();
     this.emitState();
@@ -471,6 +471,7 @@ export class TrackEditor {
   setMode(mode: DrawingMode) {
     this.mode = mode;
     this.cancelStroke();
+    this.stopMoving(true);
     this.setDrawing(true);
   }
 
@@ -496,6 +497,7 @@ export class TrackEditor {
       // no more dashed line to the next position, nor crosshair
       this.drawing = false;
       this.inserting = false;
+      this.cancelStroke();
       this.stopMoving(true);
     }
     this.render();
@@ -525,11 +527,15 @@ export class TrackEditor {
   }
 
   undo() {
+    // before the snapshot: a line being drawn is not part of it
+    this.cancelStroke();
     const snapshot = this.history.undo(this.snapshot());
     if (snapshot) this.restore(snapshot);
   }
 
   redo() {
+    // before the snapshot: a line being drawn is not part of it
+    this.cancelStroke();
     const snapshot = this.history.redo(this.snapshot());
     if (snapshot) this.restore(snapshot);
   }
@@ -717,6 +723,8 @@ export class TrackEditor {
     this.geometry = this.withMiddlePoint(before.geometry, geometry);
     this.selection = selection;
     if (selection?.kind !== 'vertex') this.inserting = false;
+    // the ways of the segments that are gone: not for a segment drawn later at the same place
+    this.legs = this.legs.filter((leg) => this.findLeg(leg));
     this.locate();
     this.render();
     this.emitState();
@@ -933,7 +941,6 @@ export class TrackEditor {
         request.path = path && path.length > 1 ? path : null;
         // undone since: the way waits for a redo
         if (!this.legs.some((leg) => leg.request === request)) return;
-        if (!request.path && this.options.texts?.noPath) this.options.onNotice?.(this.options.texts.noPath);
         this.publishLegs();
       });
   }
@@ -953,40 +960,55 @@ export class TrackEditor {
     this.askElevations();
   }
 
+  // the segment of a way: [line, index of its first position]
+  private findLeg({ from, to }: Leg): [number, number] | null {
+    const same = (a: number[] | undefined, b: number[]) => !!a && a[0] === b[0] && a[1] === b[1];
+    for (const [line, positions] of this.geometry.lines.entries()) {
+      const index = positions.findIndex((position, i) => same(position, from) && same(positions[i + 1], to));
+      if (index >= 0) return [line, index];
+    }
+    return null;
+  }
+
   // the line bent along the ways whose answer came. A way whose ends are no longer next to each other (one was moved or
   // deleted, a position was put between them) is dropped
   private applyLegs() {
-    const same = (a: number[] | undefined, b: number[]) => !!a && a[0] === b[0] && a[1] === b[1];
+    const same = (a: number[], b: number[]) => a[0] === b[0] && a[1] === b[1];
     while (true) {
       const leg = this.legs.find(({ request }) => request.path !== undefined);
       if (!leg) return;
       this.legs = this.legs.filter((other) => other !== leg);
       const path = leg.request.path;
-      if (!path) continue;
-      for (const [line, positions] of this.geometry.lines.entries()) {
-        const index = positions.findIndex((position, i) => same(position, leg.from) && same(positions[i + 1], leg.to));
-        if (index < 0) continue;
-        const added = path.map(([lon, lat]) => [lon, lat, NaN, NaN]);
-        // the ends go on the path: the first position drawn, and each last one. The ones between are already there
-        const [first, last] = [added[0], added.at(-1)!];
-        const start = index === 0 && distance(first, leg.from) <= SNAP_DISTANCE ? [] : [positions[index]];
-        const snapped = distance(last, leg.to) <= SNAP_DISTANCE;
-        if (start.length && distance(first, leg.from) < 1) added.shift();
-        const end = snapped ? [] : [positions[index + 1]];
-        const lines = [...this.geometry.lines];
-        lines[line] = [...positions.slice(0, index), ...start, ...added, ...end, ...positions.slice(index + 2)];
-        this.geometry = this.withMiddlePoint(this.geometry, { ...this.geometry, lines });
-        // the next way starts from where the position went
-        if (snapped) {
-          this.legs = this.legs.map((other) =>
-            same(other.from, leg.to) ? { ...other, from: last.slice(0, 2) } : other
-          );
-        }
-        // the indexes changed
-        this.selection = this.selection?.kind === 'point' ? this.selection : null;
-        this.inserting = false;
-        break;
+      const found = this.findLeg(leg);
+      if (!found) continue;
+      if (!path) {
+        // here and not when the answer comes: a way undone by then is told once a redo brings it back
+        if (!leg.request.told && this.options.texts?.noPath) this.options.onNotice?.(this.options.texts.noPath);
+        leg.request.told = true;
+        continue;
       }
+      const [line, index] = found;
+      const positions = this.geometry.lines[line];
+      const added = path.map(([lon, lat]) => [lon, lat, NaN, NaN]);
+      // the ends go on the path: the first position drawn, and each last one. The ones between are already there
+      const [first, last] = [added[0], added.at(-1)!];
+      const start = index === 0 && distance(first, leg.from) <= SNAP_DISTANCE ? [] : [positions[index]];
+      const snapped = distance(last, leg.to) <= SNAP_DISTANCE;
+      if (start.length && distance(first, leg.from) < 1) added.shift();
+      const end = snapped ? [] : [positions[index + 1]];
+      // the way to the next position, found first, starts where this one ends: one position for both
+      const next = positions[index + 2];
+      if (snapped && next && distance(last, next) < 1) added.pop();
+      const lines = [...this.geometry.lines];
+      lines[line] = [...positions.slice(0, index), ...start, ...added, ...end, ...positions.slice(index + 2)];
+      this.geometry = this.withMiddlePoint(this.geometry, { ...this.geometry, lines });
+      // the next way starts from where the position went
+      if (snapped) {
+        this.legs = this.legs.map((other) => (same(other.from, leg.to) ? { ...other, from: last.slice(0, 2) } : other));
+      }
+      // the indexes changed
+      this.selection = this.selection?.kind === 'point' ? this.selection : null;
+      this.inserting = false;
     }
   }
 

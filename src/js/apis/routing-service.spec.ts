@@ -43,6 +43,13 @@ describe('routingService', () => {
   it('gives null without a way, or when the engine does not answer', async () => {
     const get = vi.spyOn(HttpClient.prototype, 'get').mockResolvedValue(answer() as never);
     expect(await routingService.findPath([6, 45], [6.01, 45])).toBeNull();
+    get.mockResolvedValue(
+      answer([
+        [6, 45],
+        [null as unknown as number, 45],
+      ]) as never
+    );
+    expect(await routingService.findPath([6, 45], [6.01, 45])).toBeNull();
     get.mockRejectedValue(new Error('400'));
     expect(await routingService.findPath([6, 45], [6.01, 45])).toBeNull();
   });

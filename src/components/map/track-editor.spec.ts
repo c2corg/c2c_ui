@@ -1202,10 +1202,8 @@ describe('TrackEditor in a tilted view', () => {
         click(6.1, 45);
         click(6.2, 45);
         for (const i of order) await answers[i]([first, second][i]);
-        const line = positions(editor.getGeometry())[0];
-        expect(line[1]).toEqual([6.05, 45.02]);
-        expect(line.at(-2)).toEqual([6.15, 45.02]);
-        expect(line.at(-1)).toEqual([6.2, 45]);
+        // one position where the two ways meet
+        expect(positions(editor.getGeometry())).toEqual([[...first, ...second.slice(1)]]);
         editor.destroy();
       }
     });
@@ -1245,6 +1243,42 @@ describe('TrackEditor in a tilted view', () => {
       expect(onNotice).toHaveBeenCalledWith('No path');
       expect(positions(editor.getGeometry())[0]).toHaveLength(2);
       expect(editor.state.following).toBe(false);
+    });
+
+    it('says so when a redo brings back a way that was not found', async () => {
+      const onNotice = vi.fn();
+      const { editor, answers } = following({ onNotice, texts: { noPath: 'No path' } });
+      click(6, 45);
+      click(6.1, 45);
+      editor.undo();
+      await answers[0](null);
+      expect(onNotice).not.toHaveBeenCalled();
+      editor.redo();
+      expect(onNotice).toHaveBeenCalledWith('No path');
+      editor.undo();
+      editor.redo();
+      expect(onNotice).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not bend a segment drawn again where one was removed', async () => {
+      const { editor, answers } = following();
+      click(6, 45);
+      click(6.1, 45);
+      editor.clear();
+      editor.setMode('straight');
+      click(6, 45);
+      click(6.1, 45);
+      await answers[0]([
+        [6, 45],
+        [6.05, 45.02],
+        [6.1, 45],
+      ]);
+      expect(positions(editor.getGeometry())).toEqual([
+        [
+          [6, 45],
+          [6.1, 45],
+        ],
+      ]);
     });
 
     it('looks for no path in the straight mode', () => {
@@ -1296,6 +1330,25 @@ describe('TrackEditor in a tilted view', () => {
         expect(editor.getGeometry().lines).toHaveLength(1);
         editor.undo();
         expect(positions(editor.getGeometry())[0]).toEqual(line);
+      });
+
+      it('gives up the line being drawn when drawing stops, or with an undo', () => {
+        const { editor, onChange } = freehand();
+        click(6, 45);
+        onChange.mockClear();
+        pointer(container, 'pointerdown', 6010, 45000);
+        pointer(window, 'pointermove', 6050, 45000);
+        editor.setDrawing(false);
+        pointer(window, 'pointerup', 6050, 45000);
+        expect(positions(editor.getGeometry())).toEqual([[[6, 45]]]);
+        expect(onChange).not.toHaveBeenCalled();
+
+        editor.setDrawing(true);
+        pointer(container, 'pointerdown', 6010, 45000);
+        pointer(window, 'pointermove', 6050, 45000);
+        editor.undo();
+        editor.redo();
+        expect(positions(editor.getGeometry())).toEqual([[[6, 45]]]);
       });
 
       it('adds a point with a click, and gives the map to a second finger', () => {

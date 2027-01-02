@@ -45,8 +45,12 @@ class RoutingService {
         },
         signal: controller.signal,
       });
-      const positions = data?.features?.[0]?.geometry?.coordinates;
-      if (!positions || positions.length < 2) return null;
+      const geometry = data?.features?.[0]?.geometry;
+      const positions = geometry?.coordinates;
+      // the answer of another server: its type says nothing of what it holds
+      const valid = (position: number[]) => Number.isFinite(position?.[0]) && Number.isFinite(position?.[1]);
+      if (geometry?.type !== 'LineString' || !Array.isArray(positions) || positions.length < 2) return null;
+      if (!positions.every(valid)) return null;
       const lines = [positions.map(([lon, lat]) => normalizePosition([lon, lat]))];
       const span = { line: 0, start: 0, end: positions.length - 1 };
       return simplify({ ...EMPTY_GEOMETRY, lines }, span, TOLERANCE).lines[0].map(([lon, lat]) => [lon, lat]);
