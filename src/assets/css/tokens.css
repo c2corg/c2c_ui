@@ -27,6 +27,11 @@
   --c2c-visited-text-on-light: #6b6b6b;
   --c2c-visited-text-on-dark: #a8a8a8;
   --c2c-visited-text: var(--c2c-visited-text-on-light);
+  /* the same for a title that is a link among text (helpers.css): a darker blue than an unvisited link, lighter on dark
+     surfaces. On white 7.7:1; in the dark theme 9.1:1 on #2a2a2a */
+  --c2c-visited-link-text-on-light: #24567f;
+  --c2c-visited-link-text-on-dark: #a9d3fa;
+  --c2c-visited-link-text: var(--c2c-visited-link-text-on-light);
   --c2c-link-text: var(--c2c-blue-on-light);
   --c2c-primary-text: var(--c2c-blue-on-light);
   --c2c-primary-text-hover: var(--c2c-blue-on-light-hover);

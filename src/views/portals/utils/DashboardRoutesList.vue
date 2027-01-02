@@ -51,6 +51,7 @@ h6 > a:hover {
 }
 
 .dashboard-list > a:nth-child(2n + 1) {
+  --link-backdrop: var(--c2c-body-background-color);
   background-color: var(--c2c-body-background-color);
 }
 </style>

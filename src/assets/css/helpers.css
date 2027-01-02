@@ -175,17 +175,54 @@
 }
 
 /*
- * A document already visited: its title (.visited-title, inside a link that opts in with <document-link visited>) in the
- * muted --c2c-visited-text. :visited only lets a style change colors, and keeps the opacity of the unvisited one: no
- * underline or marker that appears with the visit (a transparent border or text-decoration stays transparent), only
- * this color. Menus and the other links are not concerned: mark the title of a document with .visited-title.
+ * A document already visited, marked on its title (.visited-title, inside a link that opts in with
+ * <document-link visited>): a darker blue with a dotted underline, so that it reads neither as plain text nor as a link
+ * not followed yet. On a card, the muted --c2c-visited-text only, with its edge (DocumentCard).
+ *
+ * :visited only lets a style change colors, and keeps the opacity of the unvisited one. So the underline is there on
+ * every such title, opaque, in the color of the background (--link-backdrop), and the visit only recolors it. A new
+ * background under these links has to set --link-backdrop to its color, or the underline of the unvisited ones shows.
  */
+:root {
+  --link-backdrop: var(--c2c-body-background-color);
+}
+
+.box,
+.card,
+.modal-card-body {
+  --link-backdrop: var(--app-surface);
+}
+
+.has-hover-background:hover {
+  --link-backdrop: var(--c2c-hover-background);
+}
+
+.has-visited-title .visited-title {
+  text-decoration: underline dotted 2px;
+  text-decoration-color: var(--link-backdrop);
+  text-underline-offset: 3px;
+}
+
 .has-visited-title:visited .visited-title {
-  color: var(--c2c-visited-text);
+  color: var(--c2c-visited-link-text);
+  text-decoration-color: var(--c2c-visited-link-text);
 }
 
 /* the hover of a link keeps its feedback */
 .has-visited-title:visited:hover .visited-title {
+  color: var(--c2c-grey-darker);
+}
+
+/* the title of a card: the whole card is the link, no underline */
+.card > .has-visited-title .visited-title {
+  text-decoration: none;
+}
+
+.card > .has-visited-title:visited .visited-title {
+  color: var(--c2c-visited-text);
+}
+
+.card > .has-visited-title:visited:hover .visited-title {
   color: var(--c2c-grey-darker);
 }
 
