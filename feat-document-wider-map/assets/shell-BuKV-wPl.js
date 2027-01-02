@@ -1,0 +1,2 @@
+var e=e=>new URL(`index.html`,e).href;async function t(t){let n=await caches.open(`c2c-shell`);if(await n.match(e(t)))return!0;let r=await fetch(t,{credentials:`same-origin`});return r.ok?(await n.put(e(t),r),!0):!1}export{t as keepShell};
+//# sourceMappingURL=shell-BuKV-wPl.js.map

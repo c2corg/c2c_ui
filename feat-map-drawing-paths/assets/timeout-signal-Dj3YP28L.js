@@ -1,0 +1,1 @@
+function e(e){if(typeof AbortSignal.timeout==`function`)return AbortSignal.timeout(e);let t=new AbortController;return setTimeout(()=>t.abort(new DOMException(`signal timed out`,`TimeoutError`)),e),t.signal}export{e as t};

@@ -1,0 +1,1 @@
+import{$i as e,Ca as t,Hi as n,Ji as r}from"./vendor-CnUKy-r8.js";function i(n){let r=t([]);return e(n,{register:e=>r.value.push(e),unregister:e=>{let t=r.value.indexOf(e);t!==-1&&r.value.splice(t,1)}}),{formFields:r}}function a(e,t){let i=n(e,null);i&&(i.register(t),r(()=>i.unregister(t)))}export{a as n,i as t};

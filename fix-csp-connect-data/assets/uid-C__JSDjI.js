@@ -1,0 +1,1 @@
+var e=0;function t(){return++e}function n(){return{uid:t()}}export{n,t};

@@ -1,0 +1,1 @@
+var e=6378137;function t(t,n,r){let i=n*Math.PI/180,a=e*(t*Math.PI/180),o=e*Math.log(Math.tan(Math.PI/4+i/2)),s=r*1e3/Math.max(Math.cos(i),.1);return[a-s,o-s,a+s,o+s].map(Math.floor).join(`,`)}export{t};

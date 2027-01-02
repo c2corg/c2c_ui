@@ -1,0 +1,1 @@
+import{Bi as e}from"./vendor-CnUKy-r8.js";function t(){return e().appContext.config.globalProperties}export{t};

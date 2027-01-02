@@ -1,0 +1,1 @@
+html[data-fullscreen-lock]{overflow:hidden!important}[data-fullscreen=window]{background:var(--app-surface,white);z-index:999!important;width:100%!important;height:100dvh!important;max-height:none!important;margin:0!important;position:fixed!important;inset:0!important}

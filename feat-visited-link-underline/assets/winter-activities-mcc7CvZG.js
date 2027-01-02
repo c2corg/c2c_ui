@@ -1,0 +1,1 @@
+var e=[`skitouring`,`snowshoeing`,`snow_ice_mixed`,`ice_climbing`],t=t=>!!t?.some(t=>e.includes(t));export{t as n,e as t};

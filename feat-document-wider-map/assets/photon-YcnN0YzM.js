@@ -1,0 +1,2 @@
+import{n as e}from"./BaseApi-DBiblFHQ.js";var t=new class extends e{constructor(){super(`https://photon.komoot.io/api/`)}getPropositions(e,t,n){let r={q:e};return n&&(r.lon=n[0],r.lat=n[1]),[`en`,`de`,`fr`].includes(t)&&(r.lang=t),this.get(`/`,{params:r})}reverseGeocodeUserLocation(e,t,n){return fetch(`https://photon.komoot.io/reverse?lon=${e}&lat=${t}&lang=${n}`)}};export{t};
+//# sourceMappingURL=photon-YcnN0YzM.js.map

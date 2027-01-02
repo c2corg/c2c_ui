@@ -1,0 +1,1 @@
+import{Oi as e}from"./vendor-CPcsDB1C.js";function t(){return e().appContext.config.globalProperties}export{t};

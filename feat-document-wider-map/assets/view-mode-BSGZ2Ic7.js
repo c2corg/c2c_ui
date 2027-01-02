@@ -1,0 +1,2 @@
+import{Gr as e,pi as t}from"./vendor-DQfnKN4I.js";function n(e){let t=e.endsWith(`-version`),n=e.endsWith(`-edit`)||e.endsWith(`-add`),r=e.endsWith(`-print`);return{isVersionView:t,isDraftView:n,isPrintingView:r,isNormalView:!n&&!t&&!r}}function r(){let r=e(),i=t(()=>n(String(r.name??``)));return{isVersionView:t(()=>i.value.isVersionView),isDraftView:t(()=>i.value.isDraftView),isPrintingView:t(()=>i.value.isPrintingView),isNormalView:t(()=>i.value.isNormalView)}}export{n,r as t};
+//# sourceMappingURL=view-mode-BSGZ2Ic7.js.map

@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Camptocamp.org development builds</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bulma/0.7.4/css/bulma.min.css">
+    <script defer src="https://use.fontawesome.com/releases/v5.3.1/js/all.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.7.16/dist/vue.min.js"></script>
+    <style>
+      li { margin-bottom: 0.3em; }
+      .dead { opacity: 0.6; }
+    </style>
+  </head>
+  <body>
+    <section id="app" class="section">
+      <div class="container">
+        <h1 class="title">Camptocamp.org UI - Build list</h1>
+        <p class="subtitle">
+          master first, then the previews by their pull request's last update, the dead ones (no build, closed pull
+          request, or deleted branch) at the bottom
+        </p>
+        <div class="notification is-danger" v-if="error">{{ error }}</div>
+        <div class="notification is-info" v-else-if="!entries">Loading</div>
+        <template v-else>
+          <h2 class="title is-5" v-if="dead.length">Live</h2>
+          <ul>
+            <li v-for="entry of live" :key="entry.folder"><build-entry :entry="entry"></build-entry></li>
+          </ul>
+          <template v-if="dead.length">
+            <h2 class="title is-5" style="margin-top: 1.5em">Dead</h2>
+            <ul class="dead">
+              <li v-for="entry of dead" :key="entry.folder"><build-entry :entry="entry"></build-entry></li>
+            </ul>
+          </template>
+        </template>
+      </div>
+    </section>
+    <script>
+      const ORG_NAME = 'c2corg';
+      const REPO_NAME = 'c2c_ui';
+      const REPO_SLUG = `${ORG_NAME}/${REPO_NAME}`;
+      const API = `https://api.github.com/repos/${REPO_SLUG}`;
+      // same folder names as .github/workflows/ci.yml: pr-<number> for a fork, else the branch with "/" as "-"
+      const folderOf = (branch) => branch.replace(/\//g, '-');
+
+      const getJson = (url) =>
+        fetch(url).then((response) => {
+          if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
+          return response.json();
+        });
+
+      const ago = (date) => {
+        const days = Math.floor((Date.now() - new Date(date)) / 86400000);
+        return days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`;
+      };
+
+      Vue.component('build-entry', {
+        props: ['entry'],
+        methods: { ago },
+        template: `
+          <span>
+            <span v-if="entry.built" class="icon has-text-success"><i class="fas fa-check-circle"></i></span>
+            <span v-else class="icon has-text-danger"><i class="fas fa-skull"></i></span>
+            <a v-if="entry.built" :href="'https://${ORG_NAME}.github.io/${REPO_NAME}/' + entry.folder + '/'">
+              <strong>{{ entry.name }}</strong>
+            </a>
+            <strong v-else>{{ entry.name }}</strong>
+            <span>-></span>
+            <em v-if="entry.master" class="has-text-grey">latest merged code</em>
+            <em v-else-if="!entry.pull" class="has-text-grey">no pull request</em>
+            <span v-else>
+              <a :href="entry.pull.html_url">#{{ entry.pull.number }}</a>
+              <span v-if="entry.pull.merged_at" class="tag is-link">merged</span>
+              <span v-else-if="entry.pull.state === 'closed'" class="tag is-danger">closed</span>
+              <span v-else-if="entry.pull.draft" class="tag">draft</span>
+              by <a :href="entry.pull.user.html_url">{{ entry.pull.user.login }}</a>:
+              <em>{{ entry.pull.title }}</em>
+            </span>
+            <span v-if="entry.date" class="has-text-grey">({{ ago(entry.date) }})</span>
+          </span>`,
+      });
+
+      new Vue({
+        el: '#app',
+        data: { entries: null, error: null },
+        computed: {
+          live() {
+            return this.entries.filter((entry) => !entry.dead);
+          },
+          dead() {
+            return this.entries.filter((entry) => entry.dead);
+          },
+        },
+        created() {
+          // 3 requests: the anonymous GitHub API allows 60 an hour
+          Promise.all([
+            getJson(`${API}/branches?per_page=100`),
+            getJson(`${API}/contents?ref=gh-pages`),
+            // the last updated ones, closed included: they tell which leftover previews are dead
+            getJson(`${API}/pulls?state=all&sort=updated&direction=desc&per_page=100`),
+          ])
+            .then(([branches, contents, pulls]) => this.build(branches, contents, pulls))
+            .catch((error) => {
+              this.error = `Could not list the builds: ${error.message}`;
+            });
+        },
+        methods: {
+          build(branches, contents, pulls) {
+            const folders = new Set(contents.filter((item) => item.type === 'dir').map((item) => item.name));
+            const branchNames = new Set(branches.map((branch) => branch.name).filter((name) => name !== 'gh-pages'));
+            // pulls are sorted by last update: the first one found for a branch is its latest
+            const pullOf = new Map();
+            for (const pull of pulls) {
+              const fork = pull.head.repo?.full_name !== REPO_SLUG;
+              const folder = fork ? `pr-${pull.number}` : folderOf(pull.head.ref);
+              if (!pullOf.has(folder)) pullOf.set(folder, pull);
+            }
+
+            const entries = new Map();
+            for (const name of branchNames) entries.set(folderOf(name), { name, branch: true });
+            for (const folder of folders) {
+              if (!entries.has(folder)) entries.set(folder, { name: folder, branch: false });
+            }
+
+            this.entries = [...entries].map(([folder, entry]) => {
+              const pull = pullOf.get(folder) || null;
+              const built = folders.has(folder);
+              const master = entry.name === 'master';
+              const open = pull && pull.state === 'open';
+              // a fork's folder has no branch here: alive while its pull request is open
+              const dead = !master && (!built || (pull ? !open : !entry.branch));
+              return { ...entry, folder, pull, built, master, dead, date: pull && pull.updated_at };
+            });
+            this.entries.sort(
+              (a, b) => b.master - a.master || (b.date || '').localeCompare(a.date || '') || a.name.localeCompare(b.name)
+            );
+          },
+        },
+      });
+    </script>
+  </body>
+</html>

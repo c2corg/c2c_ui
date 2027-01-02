@@ -1,0 +1,1 @@
+import{Li as e}from"./vendor-BM-F5O88.js";function t(){return e().appContext.config.globalProperties}export{t};

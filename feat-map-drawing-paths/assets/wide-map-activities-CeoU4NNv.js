@@ -1,0 +1,1 @@
+var e=[`rock_climbing`,`ice_climbing`,`mountain_climbing`,`snow_ice_mixed`];function t(t){let n=t?.filter(e=>!!e)??[];return n.length>0&&!n.some(t=>e.includes(t))}export{t};

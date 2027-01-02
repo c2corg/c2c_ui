@@ -1,0 +1,1 @@
+import{Ii as e}from"./vendor-vjeCNRjq.js";function t(){return e().appContext.config.globalProperties}export{t};

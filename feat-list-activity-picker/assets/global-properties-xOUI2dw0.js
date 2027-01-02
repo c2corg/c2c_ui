@@ -1,0 +1,1 @@
+import{Fi as e}from"./vendor-BKjpIkAr.js";function t(){return e().appContext.config.globalProperties}export{t};
